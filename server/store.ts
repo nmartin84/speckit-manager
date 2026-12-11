@@ -106,6 +106,7 @@ export class WorkspaceStore {
     `)
     this.transaction(() => {
       const columns = {
+        stage_progress: { accepted_task_inputs: 'TEXT' },
         document_history: { approved: 'TEXT' },
         framework_setup: { worker_pid: 'INTEGER' },
         projects: { model: "TEXT DEFAULT ''", effort: "TEXT DEFAULT ''", writable: 'INTEGER DEFAULT 0', framework: "TEXT NOT NULL DEFAULT ''" },

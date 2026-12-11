@@ -118,6 +118,9 @@ function pathsFor(pattern: string, fw: NativeFramework, f: Feature, projectScope
 }
 
 type Carry = { turn: string | null; inputs: string | null; skipped: number }
+function taskInputBaseline(workflow: string, evidence: Carry, inputs: string) {
+  return digest([workflow, evidence.turn, evidence.inputs, inputs])
+}
 type Evaluation = GuidedStage & { inputs: string; inputFiles: string[]; instruction?: string; readOnly?: boolean; evidence: Carry }
 export function evaluate(store: WorkspaceStore, project: string, fw: NativeFramework, f: Feature, workflow: string, remember = false, carry = new Map<string, Carry>()): Evaluation[] {
   const stages = loadTemplate(store, project, fw, workflow).stages.filter(s => s.enabled)
@@ -125,6 +128,7 @@ export function evaluate(store: WorkspaceStore, project: string, fw: NativeFrame
   const projectRow = store.project(project)
   const doc = evidence(String(projectRow.root))
   const results: Evaluation[] = []
+  const reusableArtifacts = new Set<string>()
   const runs = store.db.prepare(`SELECT t.id,t.status,t.stage,t.stage_inputs,t.workflow,v.template,COALESCE(fc.scope,c.scope) AS scope,t.detail,
     CASE WHEN t.status IN ('failed','cancelled','interrupted') THEN t.prompt END AS retry FROM turns t JOIN chats c ON c.id=t.chat
     LEFT JOIN feature_creations fc ON fc.turn=t.id
@@ -163,13 +167,20 @@ export function evaluate(store: WorkspaceStore, project: string, fw: NativeFrame
     ])].sort()
     const inputs = digest(inputFiles.map(file => [file, doc(file)?.revision]))
     const previous = (run?.status === 'complete' && run.stage_inputs) || saved?.inputs || inherited?.inputs
-    const stale = stage.kind !== 'artifact' && !!previous && inputs !== previous
+    const stageEvidence = { turn: run ? String(run.id) : null, inputs: previous ? String(previous) : null, skipped }
+    const taskBaseline = !custom && fw.name !== 'SpecDD' && id === 'tasks'
+      ? taskInputBaseline(workflow, stageEvidence, inputs) : undefined
+    const stale = stage.kind !== 'artifact' && !!previous && inputs !== previous &&
+      !(taskBaseline && saved?.accepted_task_inputs === taskBaseline)
     const absent = missing(stage.outputs, stageFiles)
     const required = missing(inputPatterns, stageFiles)
+    const nativeImplementation = !custom && fw.name !== 'SpecDD' && rule === 'implement'
+    const resumeFromTasks = nativeImplementation && !!f.tasks?.total &&
+      (f.tasks.done > 0 || run?.workflow === workflow)
     const blocked: string[] = []
     if (required.length) blocked.push('Missing required artifacts: ' + required.join(', '))
-    const dependencies = results.filter(r => stage.needs.includes(r.id) && !['completed','skipped'].includes(r.state))
-    if (dependencies.length) blocked.push(dependencies[0].label + ' — ' + dependencies[0].reason)
+    const dependencies = results.filter(r => stage.needs.includes(r.id) && !['completed','skipped'].includes(r.state) &&
+      !(resumeFromTasks && reusableArtifacts.has(r.id)))
     const reviewDocuments = new Set<string>()
     const pendingReview = new Set<string>()
     if (stage.kind === 'review' || stage.validation === 'approved') {
@@ -196,7 +207,7 @@ export function evaluate(store: WorkspaceStore, project: string, fw: NativeFrame
         }
       }
     }
-    if (rule === 'implement') {
+    if (rule === 'implement' && !nativeImplementation) {
       for (const file of files('checklists/*.md')) {
         const checklist = doc(file)
         if (!checklist || documentLines(checklist.content, false).some(l => /^\s*[-*+]\s+\[ \]/.test(l)))
@@ -209,9 +220,20 @@ export function evaluate(store: WorkspaceStore, project: string, fw: NativeFrame
     if ((['specify','create'].includes(rule) || stage.validation === 'resolved') && f.outstanding?.length) issue = f.outstanding[0]
     if (rule === 'tasks' && !absent.length && !f.tasks?.total) issue = 'Add native task checkboxes to tasks.md.'
     if (stage.validation === 'tasks' && !f.tasks?.total) issue = 'Define tasks for this feature.'
-    if ((rule === 'implement' || stage.validation === 'tasks') && f.tasks && f.tasks.done < f.tasks.total) issue = (f.tasks.total - f.tasks.done) + ' unfinished tasks.'
+    if ((rule === 'implement' || stage.validation === 'tasks') && f.tasks && f.tasks.done < f.tasks.total) {
+      const remaining = f.tasks.total - f.tasks.done
+      issue = remaining + (remaining === 1 ? ' unfinished task.' : ' unfinished tasks.')
+    }
     const outputStage = stage.completion === 'artifacts'
     const complete = !absent.length && !issue && (run?.status === 'complete' || (outputStage && !run))
+    // Existing planning documents can support a resume even if their generation inputs changed.
+    // Keep genuine validation failures and non-artifact checkpoints as prerequisites.
+    if (outputStage && complete && !blocked.length && dependencies.every(d => reusableArtifacts.has(d.id)))
+      reusableArtifacts.add(id)
+    if (dependencies.length) blocked.unshift(dependencies[0].label + ' — ' + dependencies[0].reason)
+    const keepTasksToken = taskBaseline && stale && complete && !blocked.length
+      ? digest([taskBaseline, doc(stageFiles('tasks.md')[0])?.revision]) : undefined
+    if (keepTasksToken) reviewDocuments.add(stageFiles('tasks.md')[0])
     const invocation = stage.kind === 'review' ? stage.instruction || 'I reviewed ' + stage.label + '.' :
       stage.kind === 'prompt' ? stage.instruction : native?.invocation
     const available = !!invocation
@@ -219,8 +241,14 @@ export function evaluate(store: WorkspaceStore, project: string, fw: NativeFrame
     if (run?.status === 'running') { state = 'active'; reason = 'Execution in progress.' }
     else if (blocked.length) { state = 'blocked'; reason = blocked.join(' ') }
     else if (skipped && stage.optional) { state = 'skipped'; reason = 'Skipped by user.' }
+    else if (resumeFromTasks && (run?.retry || issue)) {
+      state = 'outstanding'
+      reason = issue ? 'Resume from tasks.md. ' + issue : 'All tasks are checked. Resume final validation.'
+    }
     else if (run && run.status !== 'complete') { state = 'outstanding'; reason = String(run.detail || ('Last execution ' + run.status + '.')) }
-    else if (stale) { state = 'outstanding'; reason = 'Upstream artifacts changed. Revisit this stage.' }
+    else if (stale) { state = 'outstanding'; reason = keepTasksToken
+      ? 'Planning inputs changed. Open Generate tasks to keep the existing task list or prepare a new one.'
+      : 'Upstream artifacts changed. Revisit this stage.' }
     else if (issue) { state = 'outstanding'; reason = issue }
     else if (complete) { state = 'completed'; reason = run ? 'Execution and current checks passed.' : 'Validated repository artifacts.' }
     else if (stage.kind === 'artifact' && absent.length) { state = 'blocked'; reason = 'Missing outputs: ' + absent.join(', ') }
@@ -233,15 +261,17 @@ export function evaluate(store: WorkspaceStore, project: string, fw: NativeFrame
       else store.db.prepare(`INSERT INTO stage_progress(project,scope,framework,stage,inputs) VALUES(?,?,?,?,?)
         ON CONFLICT(project,scope,framework,stage) DO UPDATE SET inputs=excluded.inputs`).run(project, scope, fw.name, id, inputs)
     }
+    const resume = resumeFromTasks && state === 'outstanding' && !blocked.length && available
     const prompt = !blocked.length && invocation && run?.status !== 'running' ?
-      String(run?.retry || [invocation, 'Project: ' + projectRow.name, scope && 'Feature: ' + f.name,
+      String((!resume && run?.retry) || [invocation, resume && 'Resume from the current tasks.md.', 'Project: ' + projectRow.name, scope && 'Feature: ' + f.name,
         scope && (fw.name === 'SpecDD' ? files('*.sdd').join(', ') : f.key.slice(8)),
         custom && stage.inputs.length && 'Inputs: ' + stage.inputs.join(', '), custom && stage.outputs.length && 'Expected outputs: ' + stage.outputs.join(', ')].filter(Boolean).join('\n')) : undefined
     results.push({ id, label: stage.label, optional: stage.optional, scope: stage.scope, state, reason, retry: !!run?.retry,
+      resume,
       stale: stale || dependencies.some(d => d.stale), prompt, inputs, inputFiles, instruction: stage.kind === 'prompt' ? stage.instruction : undefined,
       readOnly: stage.readOnly, manual: stage.kind === 'review', command: native?.id, description: stage.description, next: stage.next,
-      outputs: stage.outputs, reviewDocuments: [...new Set([...pendingReview, ...reviewDocuments])],
-      evidence: { turn: run ? String(run.id) : null, inputs: previous ? String(previous) : null, skipped } })
+      outputs: stage.outputs, keepTasksToken, reviewDocuments: [...new Set([...pendingReview, ...reviewDocuments])],
+      evidence: stageEvidence })
   }
   return stages.map(s => results.find(r => r.id === s.id)!)
 }
@@ -262,6 +292,16 @@ export function changeWorkflow(store: WorkspaceStore, project: string, fw: Nativ
   const scope = feature?.key ?? ''
   const current = selection(store, project, scope, fw)
   if (data.expected !== current) throw new RequestError(409, 'Workflow changed. Refresh and review again.')
+  if (data.operation === 'keepTasks') {
+    const stage = feature && evaluate(store, project, fw, feature, current).find(s => s.id === 'tasks')
+    if (!stage?.keepTasksToken || stage.keepTasksToken !== data.token)
+      throw new RequestError(409, 'The task list or its prerequisites changed. Review the current tasks again.')
+    const baseline = taskInputBaseline(current, stage.evidence, stage.inputs)
+    store.db.prepare(`INSERT INTO stage_progress(project,scope,framework,stage,accepted_task_inputs) VALUES(?,?,?,'tasks',?)
+      ON CONFLICT(project,scope,framework,stage) DO UPDATE SET accepted_task_inputs=excluded.accepted_task_inputs`)
+      .run(project, scope, fw.name, baseline)
+    return {}
+  }
   if (data.operation === 'skip') {
     const stage = feature && evaluate(store, project, fw, feature, current).find(s => s.id === data.stage)
     if (!stage || !stage.optional || stage.scope !== 'feature') throw new RequestError(409, 'Choose an optional feature stage.')

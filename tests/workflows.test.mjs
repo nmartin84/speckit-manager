@@ -99,6 +99,101 @@ test('custom command bindings follow the installed adapter and project checkpoin
   assert.equal(store.history(chat)[0].workflow,v1.id)
 })
 
+test('implementation can resume with the existing task list after a quickstart edit and timeout', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'resume-implementation-'))
+  const database = path.join(root, 'workspace.sqlite')
+  let store = new WorkspaceStore(database)
+  t.after(async () => { store.db.close(); await fs.rm(root, { recursive: true, force: true }) })
+  const dir = 'specs/search'
+  const scope = 'speckit:' + dir
+  const taskFile = path.join(root, dir, 'tasks.md')
+  const quickstart = path.join(root, dir, 'quickstart.md')
+  await fs.mkdir(path.join(root, dir), { recursive: true })
+  await fs.mkdir(path.join(root, '.specify/memory'), { recursive: true })
+  await fs.writeFile(path.join(root, '.specify/memory/constitution.md'), '# Ratified')
+  for (const name of ['tasks', 'implement']) {
+    const skill = path.join(root, '.agents/skills/speckit-' + name)
+    await fs.mkdir(skill, { recursive: true })
+    await fs.writeFile(path.join(skill, 'SKILL.md'), name)
+  }
+  for (const file of ['spec', 'plan', 'data-model', 'research', 'quickstart'])
+    await fs.writeFile(path.join(root, dir, file + '.md'), '# ' + file)
+  await fs.writeFile(taskFile, '- [ ] Build\n- [ ] Verify')
+  const id = store.register(root, 'Search').id
+  store.configureAgent(id, '', 'Codex', 'Codex', { model: '', effort: '' }, true, false)
+  const workspace = async () => (await projectWorkspace(store, id)).frameworks[0]
+  let fw = await workspace()
+  const tasks = () => fw.features[0].guidance.stages.find(s => s.id === 'tasks')
+  const chat = store.chats(id, scope, 'Codex')[0].id
+  async function record(stage, status, prompt = '$speckit-' + stage) {
+    const request = await prepareTurn(store, id, scope, prompt)
+    const turn = store.beginTurn(id, chat, prompt, { model: '', effort: '' }, stage, 'Workspace edits enabled')
+    store.db.prepare('UPDATE turns SET workflow=?,stage_inputs=? WHERE id=?').run(request.workflow, request.inputs, turn)
+    store.updateTurn(turn, status, '', status === 'failed' ? 'Agent exceeded the 15-minute run limit.' : '')
+  }
+  await record('tasks', 'complete')
+  await record('implement', 'failed', '$speckit-implement Only build the first task.')
+  const partial = '- [x] Build\n- [ ] Verify'
+  await fs.writeFile(taskFile, partial)
+  fw = await workspace()
+  assert.equal(tasks().state, 'completed')
+  await fs.appendFile(quickstart, '\nFirst launch verified.')
+  const implementation = () => fw.features[0].guidance.stages.find(s => s.id === 'implement')
+  fw = await workspace()
+  assert.equal(tasks().stale, true)
+  assert.equal(implementation().resume, true)
+  assert.doesNotMatch(implementation().prompt, /Only build the first task/)
+  assert.match(implementation().reason, /1 unfinished tasks?\./)
+  store.db.close()
+  store = new WorkspaceStore(database)
+  fw = await workspace()
+  const selected = { framework: fw.name, id: 'implement', workflow: fw.features[0].guidance.workflow }
+  for (const action of [undefined, selected]) {
+    const request = await prepareTurn(store, id, scope, '$speckit-implement Resume verification', action)
+    assert.equal(request.stage, 'implement')
+    assert.match(request.context, /Preserve checked tasks/)
+  }
+  const planFile = dir + '/plan.md'
+  store.setWorkflowReview(id, planFile, { approvalRequired: true, openComments: 1, approvedRevision: null })
+  await assert.rejects(prepareTurn(store, id, scope, '$speckit-implement'), /outstanding review comments/)
+  store.setWorkflowReview(id, planFile, { approvalRequired: true, openComments: 0, approvedRevision: readDocument(root, planFile).revision })
+  await fs.writeFile(taskFile, '# Tasks pending')
+  await assert.rejects(prepareTurn(store, id, scope, '$speckit-implement'), /Generate tasks/)
+  await fs.writeFile(taskFile, partial)
+  // The explicit planning action is still available independently of resuming the turn.
+  function keep(token) {
+    return store.transaction(() => changeWorkflow(store, id, fw, fw.features[0], {
+      operation: 'keepTasks', expected: fw.features[0].guidance.workflow, token,
+    }))
+  }
+  assert.deepEqual(tasks().reviewDocuments, [dir + '/tasks.md'])
+  const oldToken = tasks().keepTasksToken
+  await fs.appendFile(taskFile, '\n')
+  assert.throws(() => keep(oldToken), /changed/)
+  fw = await workspace()
+  keep(tasks().keepTasksToken)
+  store.db.close()
+  store = new WorkspaceStore(database)
+  fw = await workspace()
+  assert.equal(tasks().state, 'completed')
+  assert.equal((await prepareTurn(store, id, scope, '$speckit-implement ')).stage, 'implement')
+  assert.equal(await fs.readFile(taskFile, 'utf8'), partial + '\n')
+  assert.deepEqual(store.history(chat).map(turn => turn.status), ['complete', 'failed'])
+  await fs.appendFile(quickstart, '\nNew deployment requirements.')
+  await fs.appendFile(path.join(root, dir, 'spec.md'), '\nApproved new requirement.')
+  fw = await workspace()
+  assert.equal(tasks().state, 'blocked')
+  assert.equal(implementation().resume, true)
+  await record('implement', 'complete')
+  fw = await workspace()
+  assert.equal(implementation().resume, true)
+  await fs.writeFile(taskFile, '- [X] Build\n- [X] Verify')
+  await record('implement', 'complete')
+  fw = await workspace()
+  assert.equal(implementation().state, 'completed')
+  assert.equal(implementation().resume, false)
+})
+
 for (const lean of [false, true]) test((lean ? 'Lean' : 'Standard') + ' checks prerequisites, approvals, skips and upstream revisions across restart', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'guided-workflow-'))
   const state = path.join(root, 'workspace.sqlite')
@@ -147,10 +242,16 @@ for (const lean of [false, true]) test((lean ? 'Lean' : 'Standard') + ' checks p
   await assert.rejects(prepareTurn(store, id, scope, '$speckit-tasks'), /outstanding review comments/)
   store.setWorkflowReview(id, spec, { ...review, openComments: 0 })
   await write('specs/search/checklists/readiness.md', '- [ ] Confirm acceptance criteria')
-  await assert.rejects(prepareTurn(store, id, scope, '$speckit-implement'), /readiness.md/)
+  // With fresh planning inputs the native implementation command asks about unchecked checklists.
+  fw = await workspace()
+  const taskStage = stage(fw, 'tasks')
+  store.transaction(() => changeWorkflow(store, id, fw, fw.features[0], {
+    operation: 'keepTasks', expected: fw.defaultWorkflow, token: taskStage.keepTasksToken,
+  }))
+  assert.match((await prepareTurn(store, id, scope, '$speckit-implement')).context, /ask whether to proceed/)
   await write('specs/search/checklists/readiness.md', '- [x] Confirm acceptance criteria')
   fw = await workspace()
-  assert.match(stage(fw, 'implement').reason, /unfinished tasks|Upstream artifacts changed/)
+  assert.match(stage(fw, 'implement').reason, /unfinished task/)
   const feature = fw.features[0]
   const expected = feature.guidance.workflow
   store.transaction(() => changeWorkflow(store, id, fw, feature, { expected, operation: 'skip', stage: 'clarify' }))

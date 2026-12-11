@@ -12,6 +12,7 @@ Use [project settings and environment discovery](02-environment-and-onboarding.m
 - [x] Run Codex App Server in the registered project directory with native sign-in, streamed events, explicit thread resumption and a read-only sandbox by default.
 - [x] Implement the Claude Code and Devin CLI adapters. Expose agent capabilities and normalize streaming text, tool and file events, usage, questions, approvals, cancellation and errors where supported. Verify credential handling across adapters.
 - [x] Connect chat to live Codex turns. Display the project agent, native-default settings and turn status. Support turn-specific cancellation and one active run per project.
+- [x] Let agent turns run without an elapsed-time cutoff, including while waiting for a permission decision or an answer. Use the [chat composer](10-feature-navigation-and-chat.md) to indicate long-running turns.
 - [x] Display selected and agent-reported model and reasoning values. Label unreported values as native defaults. Route answers and approvals to the originating run and enforce workspace write protection for writable runs.
 - [x] Create, name and switch between project and feature chats. Persist agent identity, prompts, replies, turn outcomes and the Codex thread ID. Pass the selected feature’s document paths and resume by thread ID.
 - [x] Create one default chat per feature and agent when a new native feature is discovered. Support rename, archive and stage association, and persist each turn’s effective settings.
@@ -22,6 +23,7 @@ Use [project settings and environment discovery](02-environment-and-onboarding.m
 
 - [x] Verify that a real Codex conversation recalls the first turn after reopening SQLite and resuming the same native thread.
 - [x] Verify project and feature chat selection in the browser. Test chat ownership, the per-project execution lock and cancellation of a specific turn.
+- [x] Advance the clock past 15 minutes with a native question pending, answer it and verify the same turn completes.
 - [x] Exercise Devin through the app and verify a native permission request, cancellation of that request and Ask-mode write restrictions. Verify Claude’s sign-in error through the app and its stream, question and approval handling with protocol fixtures.
 - [ ] Exercise Claude’s tool permissions and questions in an authenticated live conversation.
 - [x] Reopen two feature chats after a server restart and verify distinct histories. Verify Codex and Devin native resumption and isolation of feature model overrides.

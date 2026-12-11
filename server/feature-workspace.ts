@@ -167,7 +167,9 @@ export async function prepareTurn(store: WorkspaceStore, project: string, scope:
       baseline: files.filter(f => fw.name === 'SpecDD' ? f.endsWith('.sdd') : f.endsWith('/spec.md')) }
   }
   return { context: [context, fw.name === 'SpecDD' && !feature && bootstrapContext,
-    instruction, creation && 'Feature name: ' + creation.name, creation?.target && 'Requested native specification path: ' + creation.target,
+    instruction, fw.name !== 'SpecDD' && action.id === 'implement' &&
+      'Read the current tasks.md. Preserve checked tasks and continue with the remaining unchecked tasks in dependency order within the requested scope. If all tasks are checked, verify completion. If a requirements checklist has unchecked items, ask whether to proceed and wait for the answer before implementing.',
+    creation && 'Feature name: ' + creation.name, creation?.target && 'Requested native specification path: ' + creation.target,
     'Execute only this requested stage. Limit edits to the artifacts and source authorized by the stage and the request.'].filter(Boolean).join('\n'), stage: guided?.id ?? action.id, readOnly: !action.writes, creation,
     workflow, bindingScope: boundFeature?.key ?? '', inputs: guided?.inputs, inputFiles: guided?.inputFiles, framework: fw.name,
     refreshInputs: ['refine','clarify','implement','converge','update'].includes(action.id) }

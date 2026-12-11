@@ -33,6 +33,8 @@ export type StageState = 'blocked' | 'active' | 'optional' | 'outstanding' | 'co
 export type GuidedStage = {
   id: string; label: string; state: StageState; reason: string; optional: boolean
   scope: 'project' | 'feature'; prompt?: string; stale: boolean; retry: boolean
+  keepTasksToken?: string
+  resume?: boolean
   description?: string; next?: string[]; outputs?: string[]; manual?: boolean; command?: string; reviewDocuments?: string[]
 }
 export type Guidance = { workflow: string; stages: GuidedStage[] }

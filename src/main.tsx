@@ -452,9 +452,9 @@ function ProjectWorkspace({
               <button className="icon-btn" title="Edit workflows" aria-label="Edit workflows" onClick={() => shell.navigate('Workflows')}><SlidersHorizontal /></button></>}</div>
           {feature?.guidance && activeFramework ? <StageNavigation key={feature.key + ':' + feature.guidance.workflow} feature={feature}
             review={path => { setReviewTarget({ file: path }); openDocument(path) }}
-            skip={async stage => {
-              await api(apiBase + '/workflows', 'POST', { operation: 'skip', framework: activeFramework.name,
-                scope, expected: feature.guidance!.workflow, stage: stage.id })
+            updateStage={async (stage, operation) => {
+              await api(apiBase + '/workflows', 'POST', { operation, framework: activeFramework.name,
+                scope, expected: feature.guidance!.workflow, stage: stage.id, token: stage.keepTasksToken })
               refreshWorkflow(v => v + 1)
             }} prepare={prepareStage} /> : <div className="rail-empty">{!loaded ? 'Loading workspace…' : frameworkReady === false ? 'Framework setup is incomplete.' :
             canCreateFeature ? 'Select or create a feature to view its workflow.' : 'Complete framework setup to create features.'}

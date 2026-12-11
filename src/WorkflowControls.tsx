@@ -8,14 +8,19 @@ function stageStatus(stage: GuidedStage) {
   return [stage.state, stage.optional && stage.state !== 'optional' && 'optional', stage.retry && 'retry', stage.stale && 'stale'].filter(Boolean).join(' · ')
 }
 
-export function StageNavigation({ feature, prepare, review, skip }: {
-  feature: Feature; prepare(stage: GuidedStage): void; review(path: string): void; skip(stage: GuidedStage): Promise<void>
+export function StageNavigation({ feature, prepare, review, updateStage }: {
+  feature: Feature; prepare(stage: GuidedStage): void; review(path: string): void
+  updateStage(stage: GuidedStage, operation: 'skip' | 'keepTasks'): Promise<void>
 }) {
   const [expanded, setExpanded] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const stages = feature.guidance?.stages ?? []
   const selected = stages.find(stage => stage.id === expanded)
+  async function update(stage: GuidedStage, operation: 'skip' | 'keepTasks') {
+    setBusy(true)
+    try { await updateStage(stage, operation); setError('') } catch (e) { setError(message(e)) } finally { setBusy(false) }
+  }
   return <>
     <nav className="workflow-stages" aria-label="Workflow stages">{stages.map((stage, index) =>
       <button key={stage.id} className={'stage stage-' + stage.state}
@@ -26,7 +31,7 @@ export function StageNavigation({ feature, prepare, review, skip }: {
           if (expanded === stage.id) { setExpanded(''); return }
           setExpanded(stage.id)
           const document = stage.reviewDocuments?.[0]
-          if (document && (stage.manual || !stage.prompt)) review(document)
+          if (document && (stage.manual || !stage.prompt || stage.keepTasksToken)) review(document)
           else if (stage.prompt) prepare(stage)
         }}>
         <span className="stage-index">{stage.state === 'completed' ? <Check size={12} /> : index + 1}</span>{stage.label}
@@ -37,12 +42,10 @@ export function StageNavigation({ feature, prepare, review, skip }: {
       <p>{[selected.description, selected.reason].filter(Boolean).join(' ')}</p>
       <div className="editor-tools">{selected.reviewDocuments?.map(file =>
         <button key={file} onClick={() => review(file)}>Review {file}</button>)}
-        {selected.prompt && <button onClick={() => prepare(selected)}>{selected.manual ? 'Prepare confirmation' : 'Prepare in ' + selected.scope + ' chat'}</button>}
+        {selected.keepTasksToken && <button disabled={busy} onClick={() => void update(selected, 'keepTasks')}>Keep existing tasks</button>}
+        {selected.prompt && <button onClick={() => prepare(selected)}>{selected.keepTasksToken ? 'Prepare task regeneration' : selected.manual ? 'Prepare confirmation' : 'Prepare in ' + selected.scope + ' chat'}</button>}
         {selected.optional && selected.scope === 'feature' && selected.prompt && !['completed','skipped'].includes(selected.state) &&
-          <button disabled={busy} onClick={async () => {
-            setBusy(true)
-            try { await skip(selected); setError('') } catch (e) { setError(message(e)) } finally { setBusy(false) }
-          }}>Skip stage</button>}
+          <button disabled={busy} onClick={() => void update(selected, 'skip')}>Skip stage</button>}
       </div>{error && <p role="alert">{error}</p>}
     </div>}
   </>

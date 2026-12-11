@@ -186,7 +186,6 @@ export class ChatService {
       driver.cancel?.()
       finish('Cancelled by user.')
     } })
-    const timeout = setTimeout(() => finish('Agent exceeded the 15-minute run limit.'), 900000)
     let buffer = ''
     let bytes = 0
     const record = (line: string) => {
@@ -209,7 +208,6 @@ export class ChatService {
       if (buffer) record(buffer)
       const success = done && !detail
       finish('Agent exited before completing the turn. Check System health and native sign-in.')
-      clearTimeout(timeout)
       clearTimeout(killTimer)
       clearTimeout(flushTimer)
       this.active.delete(chatId)

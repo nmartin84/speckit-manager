@@ -81,6 +81,7 @@ function Conversation({ base, chat, current, actions, framework, feature, openFe
     showCommands(false)
   }
   const active = turns.find(t => t.status === 'running')
+  const longRunning = active?.startedAt && Date.now() - Date.parse(active.startedAt) > 15 * 60 * 1000
   const transcript = useRef<HTMLDivElement>(null)
   const followTurn = useRef(true)
   const wasRunning = useRef(false)
@@ -109,7 +110,7 @@ function Conversation({ base, chat, current, actions, framework, feature, openFe
   const lastCompleted = turns.findLast(t => t.workflow === guidance?.workflow && t.status === 'complete')
   const suggested = guidance?.stages.find(s => s.id === lastCompleted?.stage)?.next ?? []
   const available = stages.filter(s => !['blocked','completed','skipped'].includes(s.state))
-  const next = available.find(s => s.retry || s.stale) ?? available.find(s => suggested.includes(s.id)) ??
+  const next = available.find(s => s.resume) ?? available.find(s => s.retry) ?? available.find(s => s.stale) ?? available.find(s => suggested.includes(s.id)) ??
     available.find(s => s.state === 'active' || s.state === 'outstanding') ?? available[0]
   function prepare(stage: GuidedStage) {
     if (!stage.prompt || !framework || !guidance) return
@@ -137,7 +138,7 @@ function Conversation({ base, chat, current, actions, framework, feature, openFe
     const prefix = stage.retry ? 'Retry · ' : stage.stale ? 'Regenerate · ' :
       ['completed','skipped'].includes(stage.state) ? 'Revisit · ' : ''
     return <span className="stage-action" key={stage.id}><button type="button" title={stage.reason}
-      disabled={busy || !!active} onClick={() => prepare(stage)}>{prefix}{stage.label}</button>
+      disabled={busy || !!active} onClick={() => prepare(stage)}>{stage.resume ? 'Resume implementation' : prefix + stage.label}</button>
       {stage.optional && stage.scope === 'feature' && !['completed','skipped'].includes(stage.state) && <button type="button" disabled={busy || !!active}
         aria-label={'Skip ' + stage.label} onClick={() => void skip(stage)}>Skip</button>}</span>
   }
@@ -223,6 +224,7 @@ function Conversation({ base, chat, current, actions, framework, feature, openFe
       {skipped && !workflowChanged && <small role="status">Stage skipped. Select it again to revisit.</small>}
       {!!images.length && <div className="chat-images">{images.map((image, i) => <DraftImage key={image.id} file={image.file} number={i + 1}
         remove={() => setImages(list => list.filter(item => item.id !== image.id))} />)}</div>}
+      {longRunning && <p className="run-warning" role="status">The model has been running for over 15 minutes.</p>}
       <textarea ref={composer} placeholder="Ask a question, paste an image, or enter a workflow command" aria-label="Message" rows={prepared && !prepared.menuCommand ? 6 : 2} maxLength={32000} value={draft}
         onPaste={event => {
           const files = clipboardImages(event.clipboardData)

@@ -143,6 +143,7 @@ test('native diagnostics, raw tool inputs and permission answers stay out of per
       stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), kill() {},
     })
     const service = new ChatService(store, { startAgent: () => child })
+    t.mock.timers.enable({ apis: ['setTimeout'] })
     const { id } = await service.start(project, chat.id, 'Check the example.')
     child.stderr.write('private-diagnostic-marker')
     const frame = value => child.stdout.write(JSON.stringify(value) + '\n')
@@ -150,6 +151,7 @@ test('native diagnostics, raw tool inputs and permission answers stay out of per
     frame({ type: 'control_request', request_id: 'q', request: { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: {
       questions: [{ header: 'Q', question: 'Choose a label', options: [] }],
     } } })
+    t.mock.timers.tick(16 * 60 * 1000)
     const request = service.history(chat.id)[0].requests[0]
     service.answer(chat.id, { turn: id, request: request.id, answer: 'private-answer-marker' })
     await delay(0)

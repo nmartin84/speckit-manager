@@ -786,6 +786,8 @@ dialog code {
 .chat-images > div { display: grid; gap: 3px; max-width: 100%; }
 .chat-images a { display: block; max-width: 100%; }
 .composer textarea { resize: vertical; min-height: 46px; font-weight: 400; }
+.run-warning { margin: 0; padding: 8px 12px; font-size: 13px; color: var(--text);
+  background: color-mix(in srgb, #f4ca49 24%, var(--panel)); border-left: 3px solid #d6aa27; }
 .composer-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .composer-tools button:last-child { margin-left: auto; }
 .composer-tools { justify-content: flex-start; }
