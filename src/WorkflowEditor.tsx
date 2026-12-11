@@ -1,0 +1,150 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
+import type { NativeFramework, WorkflowOption, WorkflowStage, WorkflowTemplate } from '../shared/workspace'
+import { api, message, projectApi } from './api'
+
+function newStage(): WorkflowStage {
+  return { id: crypto.randomUUID(), label: 'New stage', description: '', enabled: true, optional: false, kind: 'prompt',
+    scope: 'feature', command: '', instruction: '', readOnly: true, needs: [], inputs: [], outputs: [], next: [],
+    validation: 'none', completion: 'submission' }
+}
+
+export function WorkflowEditor({ project, framework, source, versions, builtins, assignment, assigning, published }: {
+  project: string; framework: NativeFramework; source?: WorkflowOption; versions: ReactNode; builtins: WorkflowOption[]; assignment: ReactNode; assigning: boolean
+  published(option: WorkflowOption): void
+}) {
+  const [editing, setDraft] = useState<WorkflowTemplate>()
+  const [view, setView] = useState<{ id: string; definition: WorkflowTemplate }>()
+  const draft = editing ?? (view?.id === source?.id ? view?.definition : undefined)
+  const [parent, setParent] = useState('')
+  const [selected, select] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const stage = draft?.stages.find(s => s.id === selected) ?? draft?.stages[0]
+  const request = <T,>(body: Record<string,unknown>) => api<T>(projectApi(project) + '/workflows', 'POST', {
+    framework: framework.name, scope: '', ...body,
+  })
+  useEffect(() => {
+    let alive = true
+    if (source) {
+      request<WorkflowTemplate>({ operation: 'export', workflow: source.id }).then(definition => {
+        if (alive) setView({ id: source.id, definition })
+      }).catch(e => { if (alive) setError(message(e)) })
+    }
+    return () => { alive = false }
+  }, [source?.id, framework.name, project])
+  async function run(fn: () => Promise<void>) {
+    setBusy(true); setError('')
+    try { await fn() } catch (e) { setError(message(e)) } finally { setBusy(false) }
+  }
+  function open(def: WorkflowTemplate, base = '') {
+    setDraft(def); setParent(base); select(def.stages[0]?.id ?? ''); setError('')
+  }
+  function update(change: Partial<WorkflowStage>) {
+    if (draft) setDraft({ ...draft, stages: draft.stages.map(s => s.id === stage?.id ? { ...s, ...change } : s) })
+  }
+  function move(id: string, offset: number) {
+    if (!draft) return
+    const stages = [...draft.stages]
+    const index = stages.findIndex(s => s.id === id)
+    const [moved] = stages.splice(index, 1)
+    stages.splice(index + offset, 0, moved)
+    setDraft({ ...draft, stages })
+  }
+  function download(def: WorkflowTemplate) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(def, null, 2)], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url; link.download = (def.name.replace(/[^\w-]+/g, '-') || 'workflow') + '.json'
+    link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  const actions = framework.actions.filter(a => a.scope === stage?.scope)
+  function definitionForExport() {
+    if (!draft) throw new Error('Choose a workflow version.')
+    const clean = (rows: string[]) => rows.map(r => r.trim()).filter(Boolean)
+    return { ...draft, stages: draft.stages.map(s => ({ ...s, inputs: clean(s.inputs), outputs: clean(s.outputs) })) }
+  }
+  return <fieldset className="workflow-editor" disabled={busy || assigning} aria-label="Workflow builder">
+    <div className="workflow-builder"><div className="page-card">
+      <h2>Workflow definition</h2><p>{framework.name} · {editing ? (parent ? 'Draft from ' + source?.label : 'Unpublished draft') : 'Published version'}</p>
+      <fieldset disabled={!!editing}>{versions}</fieldset>
+      <div className="editor-tools">
+        {!editing && <><button onClick={() => open({ name: '', framework: framework.name, stages: [newStage()] })}>New workflow</button>
+          <button disabled={!draft} onClick={() => draft && open({ ...draft, name: draft.name + ' copy' })}>Duplicate selected version</button>
+          {source?.template && <button disabled={!draft} onClick={() => draft && open(draft, source.id)}>Edit selected version</button>}</>}
+        <button disabled={!draft} onClick={() => download(definitionForExport())}>Export JSON</button>
+      </div>
+      <label>Import workflow JSON<input type="file" disabled={!!editing} accept=".json,application/json" onChange={e => {
+        const file = e.target.files?.[0]; e.target.value = ''
+        if (file) void run(async () => open(await request({ operation: 'import', definition: JSON.parse(await file.text()) })))
+      }} /></label>
+      {!editing && error && <p role="alert">{error}</p>}
+      {draft && <>
+        <label>Workflow name<input value={draft.name} readOnly={!editing} maxLength={120} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
+        <h3>Stages</h3><ol aria-label="Stages in display order">{draft.stages.map((s, index) => <li key={s.id}>
+          <button className="stage-row" aria-label={s.label || 'Untitled stage'} aria-pressed={stage?.id === s.id} onClick={() => select(s.id)}>
+            <span>{index + 1}</span><span><strong>{s.label || 'Untitled stage'}</strong><small>{s.kind === 'command' ?
+              framework.actions.find(a => a.id === s.command)?.invocation || 'Choose command' : s.instruction || (s.kind === 'artifact' ? 'Artifact checkpoint' : s.kind === 'review' ? 'Manual review' : 'Reusable prompt')}</small></span>
+            <span className="chip">{!s.enabled ? 'Disabled' : s.optional ? 'Optional' : 'Required'}</span></button>
+          {editing && <><button title={'Move ' + s.label + ' up'} aria-label={'Move ' + s.label + ' up'} disabled={!index} onClick={() => move(s.id, -1)}><ChevronUp /></button>
+            <button title={'Move ' + s.label + ' down'} aria-label={'Move ' + s.label + ' down'} disabled={index === draft.stages.length - 1} onClick={() => move(s.id, 1)}><ChevronDown /></button></>}
+        </li>)}</ol>
+        {editing && <div className="editor-tools"><button onClick={() => { const s = newStage(); setDraft({ ...draft, stages: [...draft.stages,s] }); select(s.id) }}>Add stage</button>
+          <button className="primary" onClick={() => void run(async () => {
+            const option = await request<WorkflowOption>({ operation: 'publish', definition: definitionForExport(), parent })
+            published(option); setDraft(undefined)
+          })}>Publish version</button>
+          <button onClick={() => { setDraft(undefined); select(view?.definition.stages[0]?.id ?? ''); setError('') }}>Cancel editing</button></div>}
+      </>}
+      {editing && error && <p role="alert">{error}</p>}
+    </div><div>
+      {draft && stage && <section className="page-card" key={stage.id} aria-label="Stage settings"><h2>Stage properties</h2>
+        <fieldset disabled={!editing}>
+        <label>Stage name<input value={stage.label} maxLength={120} onChange={e => update({ label: e.target.value })} /></label>
+        <label>Description<textarea value={stage.description} onChange={e => update({ description: e.target.value })} /></label>
+        <div className="editor-tools">
+          <label className="check"><input type="checkbox" checked={stage.enabled} onChange={e => update({ enabled: e.target.checked })} />Enabled</label>
+          <label className="check"><input type="checkbox" checked={!stage.optional} onChange={e => update({ optional: !e.target.checked })} />Required</label>
+        </div>
+        <label>Stage scope<select aria-label="Stage scope" value={stage.scope} onChange={e => update({ scope: e.target.value as WorkflowStage['scope'], command: '' })}>
+          <option value="feature">Feature</option><option value="project">Project</option></select></label>
+        <label>Execution type<select aria-label="Execution type" value={stage.kind} onChange={e => update({ kind: e.target.value as WorkflowStage['kind'],
+          completion: e.target.value === 'artifact' ? 'artifacts' : 'submission', command: '', instruction: '' })}>
+          <option value="command">Framework command</option><option value="prompt">Reusable prompt</option>
+          <option value="review">Manual review</option><option value="artifact">Artifact checkpoint</option></select></label>
+        {stage.kind === 'command' && <label>Framework command<select aria-label="Framework command" value={stage.command} onChange={e => {
+          const action = actions.find(a => a.id === e.target.value)
+          update({ command: e.target.value, inputs: action?.requires ?? [], outputs: action?.produces ?? [], validation: 'framework' })
+        }}>
+          <option value="">Choose an installed command</option>{actions.map(a => <option key={a.id} value={a.id}>{a.invocation}</option>)}</select></label>}
+        {['prompt','review'].includes(stage.kind) && <label>{stage.kind === 'prompt' ? 'Reusable prompt' : 'Review confirmation text'}
+          <textarea aria-label={stage.kind === 'prompt' ? 'Reusable prompt' : 'Review confirmation text'}
+            rows={4} value={stage.instruction} onChange={e => update({ instruction: e.target.value })} /></label>}
+        {stage.kind === 'prompt' && <label className="check"><input type="checkbox" checked={stage.readOnly}
+          onChange={e => update({ readOnly: e.target.checked })} />Read-only tools</label>}
+        {(['needs','next'] as const).map(key => <details key={key}><summary>{key === 'needs' ? 'Prerequisites' : 'Suggested next actions'} ({stage[key].length})</summary>
+          {draft.stages.filter(s => s.id !== stage.id).map(s => <label key={s.id} className="check"><input type="checkbox" checked={stage[key].includes(s.id)}
+            onChange={e => update({ [key]: e.target.checked ? [...stage[key],s.id] : stage[key].filter(id => id !== s.id) })} />{s.label}</label>)}
+        </details>)}
+        {(['inputs','outputs'] as const).map(key => <label key={key}>Expected {key} (one path per line)
+          <textarea value={stage[key].join('\n')} onChange={e => update({ [key]: e.target.value.split('\n') })} /></label>)}
+        <label>Validation<select aria-label="Validation" value={stage.validation} onChange={e => update({ validation: e.target.value as WorkflowStage['validation'] })}>
+          <option value="none">Check declared artifacts</option><option value="framework">Native framework checks</option>
+          <option value="approved">Approved inputs with resolved comments</option><option value="resolved">Requirements resolved</option>
+          <option value="tasks">All feature tasks complete</option></select></label>
+        <label>Completion condition<select aria-label="Completion condition" value={stage.completion} disabled={['artifact','review'].includes(stage.kind)}
+          onChange={e => update({ completion: e.target.value as WorkflowStage['completion'] })}>
+          <option value="submission">Successful submission and checks</option><option value="artifacts">Validated existing outputs</option></select></label>
+        {editing && <button onClick={() => {
+            const stages = draft.stages.filter(s => s.id !== stage.id).map(s => ({ ...s, needs: s.needs.filter(id => id !== stage.id), next: s.next.filter(id => id !== stage.id) }))
+            setDraft({ ...draft, stages }); select(stages[0]?.id ?? '')
+          }}>Remove stage</button>}
+        </fieldset></section>}
+      <section className="page-card"><h2>Compatible built-ins</h2>{builtins.map(w => <div className="template-row" key={w.id}>
+        <span title={w.id}>{w.label}</span><button disabled={!!editing} aria-label={'Duplicate ' + w.label} onClick={() => void run(async () => {
+          const def = await request<WorkflowTemplate>({ operation: 'export', workflow: w.id })
+          open({ ...def, name: def.name + ' copy' })
+        })}>Duplicate</button></div>)}</section>
+      <fieldset disabled={!!editing}>{assignment}</fieldset>
+    </div></div>
+  </fieldset>
+}

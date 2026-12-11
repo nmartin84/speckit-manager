@@ -1,0 +1,4 @@
+node_modules/
+dist/
+.spec-manager/
+spec-manager.local.json

@@ -1,0 +1,39 @@
+import { memo } from 'react'
+import MarkdownIt from 'markdown-it'
+import { localFileLinks } from './repository-links'
+
+const markdown = new MarkdownIt('commonmark', { html: false, linkify: true, breaks: true }).use(localFileLinks)
+markdown.enable(['table', 'strikethrough', 'linkify'])
+
+// Recognize task markers before inline parsing so escaped brackets stay literal.
+markdown.core.ruler.before('inline', 'chat_task_lists', state => {
+  const blocks = []
+  for (const [index, block] of state.tokens.entries()) {
+    if (block.type === 'inline' && state.tokens[index - 1]?.type === 'paragraph_open' &&
+        state.tokens[index - 2]?.type === 'list_item_open') {
+      const marker = /^\[([ xX])\](?:[ \t\n]+|$)/.exec(block.content)
+      if (marker) {
+        const checkbox = new state.Token('task_checkbox', 'input', 0)
+        checkbox.attrSet('type', 'checkbox')
+        checkbox.attrSet('disabled', '')
+        block.content = block.content.slice(marker[0].length)
+        checkbox.attrSet('aria-label', block.content || 'Task')
+        if (marker[1] !== ' ') checkbox.attrSet('checked', '')
+        state.tokens[index - 2].attrSet('class', 'chat-task')
+        blocks.push(checkbox)
+      }
+    }
+    blocks.push(block)
+  }
+  state.tokens = blocks
+})
+
+markdown.renderer.rules.table_open = () => '<div class="chat-table"><table>\n'
+markdown.renderer.rules.table_close = () => '</table></div>\n'
+
+// Only parser output reaches this sink. Raw HTML is disabled and markdown-it
+// validates destinations for both explicit Markdown links and automatic links.
+export const ChatMessage = memo(function ChatMessage({ source, user = false }: { source: string; user?: boolean }) {
+  return <div className={'markdown chat-message' + (user ? ' user-message' : '')}
+    dangerouslySetInnerHTML={{ __html: markdown.render(source) }} />
+})

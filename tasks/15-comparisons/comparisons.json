@@ -1,0 +1,135 @@
+{
+  "browser": "156.0.8078.4",
+  "os": "Windows 11 Pro",
+  "release": "10.0.22631",
+  "deviceScaleFactor": 1,
+  "zoom": 1,
+  "comparisons": [
+    {
+      "name": "workspace",
+      "state": "Specification review, two open questions, first inline thread expanded, plan gated",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "reference": {
+        "x": 238,
+        "y": 240.09375,
+        "width": 1202,
+        "height": 659.90625
+      },
+      "production": {
+        "x": 239,
+        "y": 240,
+        "width": 1201,
+        "height": 660
+      }
+    },
+    {
+      "name": "feature-settings",
+      "state": "Feature overrides with an unavailable local catalog",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "reference": {
+        "x": 480,
+        "y": 215.859375,
+        "width": 480,
+        "height": 468.28125
+      },
+      "production": {
+        "x": 480,
+        "y": 66,
+        "width": 480,
+        "height": 768
+      }
+    },
+    {
+      "name": "workflows",
+      "state": "Published feature workflow and stage properties",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "reference": {
+        "x": 339,
+        "y": 183.5,
+        "width": 1000,
+        "height": 814.5
+      },
+      "production": {
+        "x": 339.5,
+        "y": 84,
+        "width": 1000,
+        "height": 1322
+      }
+    },
+    {
+      "name": "git",
+      "state": "Selected unstaged specification diff",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "reference": {
+        "x": 339,
+        "y": 183.5,
+        "width": 1000,
+        "height": 602
+      },
+      "production": {
+        "x": 339.5,
+        "y": 84,
+        "width": 1000,
+        "height": 1081.953125
+      }
+    },
+    {
+      "name": "settings",
+      "state": "Project defaults and permissions",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "reference": {
+        "x": 339,
+        "y": 183.5,
+        "width": 1000,
+        "height": 824.5
+      },
+      "production": {
+        "x": 339.5,
+        "y": 84,
+        "width": 1000,
+        "height": 1065.5
+      }
+    },
+    {
+      "name": "onboarding",
+      "state": "Register existing project with local readiness results",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "reference": {
+        "x": 339,
+        "y": 183.5,
+        "width": 1000,
+        "height": 879.5
+      },
+      "production": {
+        "x": 220,
+        "y": 108.75,
+        "width": 1000,
+        "height": 682.5
+      }
+    }
+  ]
+}

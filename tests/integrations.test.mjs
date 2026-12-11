@@ -1,0 +1,412 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { once, EventEmitter } from 'node:events'
+import { PassThrough } from 'node:stream'
+import { DatabaseSync } from 'node:sqlite'
+import { spawn, execFileSync } from 'node:child_process'
+import { setTimeout as delay } from 'node:timers/promises'
+import { discoverWorkspace } from '../server/frameworks.ts'
+import { prepareTurn, editFeature, projectWorkspace } from '../server/feature-workspace.ts'
+import { structuredSections } from '../shared/specification.ts'
+import { setupPlan, applySetup } from '../server/framework-setup.ts'
+import { WorkspaceStore } from '../server/store.ts'
+import { ChatService } from '../server/chat.ts'
+import { claudeDriver } from '../server/claude-agent.ts'
+import { codexDriver } from '../server/codex-agent.ts'
+import { devinDriver } from '../server/devin-agent.ts'
+
+test('Devin permission prompts recover the matching ACP tool details without logging arguments', async () => {
+  const sent = [], events = [], decisions = []
+  const driver = devinDriver({cwd:'/project',writable:true,model:'',effort:'',session:'',prompt:'Check the notes'},{
+    send: frame => sent.push(frame), session() {}, settings() {}, finish() {}, text() {},
+    event: e => events.push(e), ask: async (...args) => { decisions.push(args); return 'Reject' },
+  })
+  driver.start()
+  driver.receive({id:1,result:{protocolVersion:1}})
+  driver.receive({id:2,result:{sessionId:'s',modes:{currentModeId:'accept-edits'}}})
+  function update(toolCallId, fields) {
+    driver.receive({method:'session/update',params:{sessionId:'s',update:{sessionUpdate:'tool_call_update',toolCallId,...fields}}})
+  }
+  update('other',{title:'Unrelated command'})
+  update('one',{title:'Inspect notes',rawInput:{command:'git status --short'}})
+  update('one',{rawInput:null,status:'in_progress'})
+  driver.receive({id:42,method:'session/request_permission',params:{sessionId:'s',toolCall:{toolCallId:'one'},options:[
+    {name:'Allow',kind:'allow_once',optionId:'a'}, {name:'Always allow',kind:'allow_always',optionId:'always'},
+    {name:'Reject',kind:'reject_once',optionId:'r'},
+  ]}})
+  await delay(0)
+  assert.match(decisions[0][2],/Inspect notes[\s\S]*git status --short/)
+  assert.doesNotMatch(decisions[0][2],/Unrelated/)
+  assert.deepEqual(decisions[0][3],['Allow','Reject','Cancel request'])
+  assert.deepEqual(sent.find(f => f.id === 42).result.outcome,{outcome:'selected',optionId:'r'})
+  assert.doesNotMatch(events.join('\n'),/git status/)
+})
+
+test('Claude stream, tool metadata, questions and one-time approvals use native request IDs', async () => {
+  const sent = [], text = [], events = [], withdrawn = [], finishes = []
+  const host = {
+    send: frame => sent.push(frame), text: chunk => text.push(chunk), event: value => events.push(value),
+    session() {}, settings() {}, finish: reason => finishes.push(reason), withdraw: id => withdrawn.push(id),
+    ask: async (_id, _label, _detail, options) => options.at(-1),
+  }
+  const driver = claudeDriver({ model: '', effort: '', writable: true, session: '', prompt: 'Example' }, host)
+  driver.start()
+  driver.receive({ type: 'stream_event', event: { delta: { type: 'text_delta', text: 'hello' } } })
+  driver.receive({ type: 'assistant', message: { content: [{ type: 'text', text: 'hello' }, { type: 'tool_use', name: 'Read', input: { file_path: 'README.md', private: 'fixture-secret' } }] } })
+  driver.receive({ type: 'control_request', request_id: 'q', request: { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: { questions: [{ question: 'Color?', options: [{ label: 'Blue' }] }] } } })
+  driver.receive({ type: 'control_request', request_id: 'p', request: { subtype: 'can_use_tool', tool_name: 'Edit', input: { file_path: 'README.md' } } })
+  await delay(0)
+  assert.deepEqual(sent.find(m => m.response?.request_id === 'q').response.response.updatedInput.answers, { 'Color?': 'Blue' })
+  assert.deepEqual(sent.find(m => m.response?.request_id === 'p').response.response, { behavior: 'allow', updatedInput: { file_path: 'README.md' } })
+  driver.receive({ type: 'control_cancel_request', request_id: 'withdrawn' })
+  driver.receive({ type: 'result', subtype: 'success', result: 'hello', usage: { input_tokens: 3, output_tokens: 1 } })
+  assert.deepEqual(text, ['hello'])
+  assert.deepEqual(withdrawn, ['withdrawn'])
+  assert.deepEqual(finishes, [undefined])
+  assert.deepEqual(events, ['Tool · Read', 'File · README.md', 'Tokens · 3 input, 1 output'])
+})
+
+test('Codex approvals, user answers and withdrawals stay on the requesting turn', async () => {
+  const frames = [], withdrawn = []
+  const driver = codexDriver({ cwd: '/repo', session: '', model: '', effort: '', prompt: 'Example', writable: true }, {
+    send: msg => frames.push(msg), text() {}, session() {}, settings() {}, finish() {}, event() {},
+    ask: async (_id, _label, _description, options) => options.at(-1), withdraw: id => withdrawn.push(id),
+  })
+  driver.start()
+  driver.receive({ id: 1, result: {} })
+  driver.receive({ id: 2, result: { thread: { id: 'native' } } })
+  driver.receive({ id: 3, result: { turn: { id: 'turn' } } })
+  const params = { threadId: 'native', turnId: 'turn' }
+  driver.receive({ method: 'item/tool/requestUserInput', id: 81, params: { ...params, questions: [{ id: 'q', header: 'Question', question: 'Color?', options: [{ label: 'Blue' }] }] } })
+  driver.receive({ method: 'item/commandExecution/requestApproval', id: 82, params: { ...params, command: 'echo hello' } })
+  driver.receive({ method: 'item/fileChange/requestApproval', id: 83, params: { ...params, turnId: 'stale' } })
+  driver.receive({ method: 'serverRequest/resolved', params: { threadId: 'native', requestId: 81 } })
+  await delay(0)
+  assert.deepEqual(frames.find(f => f.id === 81).result, { answers: { q: { answers: ['Blue'] } } })
+  assert.deepEqual(frames.find(f => f.id === 82).result, { decision: 'accept' })
+  assert.equal(frames.find(f => f.id === 83).error.code, -32601)
+  assert.deepEqual(withdrawn, ['81'])
+})
+
+
+
+test('native diagnostics, raw tool inputs and permission answers stay out of persistent history', async t => {
+  const root = await fixture(t)
+  const store = new WorkspaceStore(':memory:')
+  try {
+    const project = store.register(root, 'Private test').id
+    store.configureAgent(project, '', 'Claude Code', 'Codex', { model: '', effort: '' }, true, true)
+    const chat = store.createChat(project, '', 'Claude Code', 'Example')
+    const child = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), kill() {},
+    })
+    const service = new ChatService(store, { startAgent: () => child })
+    const { id } = await service.start(project, chat.id, 'Check the example.')
+    child.stderr.write('private-diagnostic-marker')
+    const frame = value => child.stdout.write(JSON.stringify(value) + '\n')
+    frame({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Example', input: { private: 'private-input-marker' } }] } })
+    frame({ type: 'control_request', request_id: 'q', request: { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: {
+      questions: [{ header: 'Q', question: 'Choose a label', options: [] }],
+    } } })
+    const request = service.history(chat.id)[0].requests[0]
+    service.answer(chat.id, { turn: id, request: request.id, answer: 'private-answer-marker' })
+    await delay(0)
+    frame({ type: 'result', subtype: 'success', result: 'OK' })
+    child.emit('close', 0)
+    const saved = JSON.stringify(store.db.prepare('SELECT * FROM turns').all())
+    assert.match(saved, /Tool · Example/)
+    assert.doesNotMatch(saved, /private-(diagnostic|input|answer)-marker/)
+    assert.equal(service.history(chat.id)[0].status, 'complete')
+  } finally { store.db.close() }
+})
+
+test('completed native changes retain only validated document paths on the originating turn', async t => {
+  const root = await fixture(t)
+  const database = path.join(root, 'history.sqlite')
+  const document = path.join(root, 'review.md')
+  await fs.writeFile(document, '# Revised')
+  await fs.writeFile(path.join(root, 'external.md'), '# External')
+  await fs.writeFile(path.join(root, 'code.ts'), 'export const enabled = true')
+  let store = new WorkspaceStore(database)
+  try {
+    const project = store.register(root, 'Native changes').id
+    const chat = store.createChat(project, '', 'Codex', 'Changes')
+    const child = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), kill() {},
+    })
+    const service = new ChatService(store, { startAgent: () => child })
+    await service.start(project, chat.id, 'Review the document')
+    const frame = value => child.stdout.write(JSON.stringify(value) + '\n')
+    frame({ id: 1, result: {} })
+    frame({ id: 2, result: { thread: { id: 'thread' } } })
+    frame({ id: 3, result: { turn: { id: 'current' } } })
+    function report(path, type, status = 'completed', turnId = 'current') {
+      frame({ method: 'item/completed', params: { threadId: 'thread', turnId, item: {
+        type: 'fileChange', status, changes: [{ path, kind: { type } }],
+      } } })
+    }
+    report(document, 'update')
+    report('review.md', 'update')
+    report('removed.md', 'delete')
+    report('external.md', 'update', 'failed')
+    report('external.md', 'update', 'completed', 'previous')
+    report('../outside.md', 'update')
+    report('code.ts', 'update')
+    frame({ method: 'item/agentMessage/delta', params: { threadId: 'thread', turnId: 'current', itemId: 'a', delta: 'Edited external.md' } })
+    frame({ method: 'turn/completed', params: { threadId: 'thread', turn: { id: 'current', status: 'completed' } } })
+    child.emit('close', 0)
+    const legacy = store.beginTurn(project, chat.id, 'Earlier turn', { model: '', effort: '' }, '', '')
+    store.turnMetadata(legacy, { model: '', effort: '' }, ['File · review.md'])
+    store.updateTurn(legacy, 'complete', 'OK', '')
+    store.db.close()
+    store = new WorkspaceStore(database)
+    const [turn, earlier] = store.history(chat.id)
+    assert.equal(turn.status, 'complete')
+    assert.deepEqual(turn.events.filter(e => typeof e === 'object'), [
+      { path: 'review.md', operation: 'updated' }, { path: 'removed.md', operation: 'deleted' }, {path:'code.ts', operation:'updated'},
+    ])
+    assert.doesNotMatch(JSON.stringify(turn.events), /outside\.md|external\.md/)
+    assert.equal(await fs.readFile(path.join(root, turn.events[0].path), 'utf8'), '# Revised')
+    assert.deepEqual(earlier.events, ['File · review.md'])
+  } finally { store.db.close() }
+})
+
+test('existing SQLite conversations keep their native sessions through the milestone migration', async t => {
+  const root = await fixture(t)
+  const file = path.join(root, 'legacy.sqlite')
+  const legacy = new DatabaseSync(file)
+  legacy.exec("CREATE TABLE projects(id TEXT PRIMARY KEY,root TEXT NOT NULL UNIQUE,name TEXT NOT NULL,agent TEXT NOT NULL); CREATE TABLE chats(id TEXT PRIMARY KEY,project TEXT NOT NULL,scope TEXT NOT NULL,agent TEXT NOT NULL,title TEXT NOT NULL,session TEXT); CREATE TABLE turns(id TEXT PRIMARY KEY,chat TEXT NOT NULL,project TEXT NOT NULL,prompt TEXT NOT NULL,reply TEXT NOT NULL,status TEXT NOT NULL,detail TEXT NOT NULL,owner INTEGER NOT NULL);")
+  legacy.prepare('INSERT INTO projects VALUES(?,?,?,?)').run('p', root, 'Original', 'Codex')
+  legacy.prepare('INSERT INTO chats VALUES(?,?,?,?,?,?)').run('c', 'p', 'scope', 'Codex', 'Original chat', 'original-session')
+  legacy.prepare('INSERT INTO turns VALUES(?,?,?,?,?,?,?,?)').run('t', 'c', 'p', 'Hi', 'Hello', 'complete', '', 0)
+  legacy.close()
+  const store = new WorkspaceStore(file)
+  try {
+    assert.equal(store.chat('p', 'c').session, 'original-session')
+    assert.equal(store.history('c')[0].reply, 'Hello')
+    assert.deepEqual(store.history('c')[0].events, [])
+    store.ensureDefaults('p', ['scope'], 'Codex')
+    store.ensureDefaults('p', ['scope'], 'Codex')
+    assert.equal(store.chats('p', 'scope', 'Codex').length, 2)
+  } finally { store.db.close() }
+})
+
+async function fixture(t, beforeRemove) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'spec-manager-integration-test-'))
+  t.after(async () => {
+    beforeRemove?.()
+    await fs.rm(root, { recursive: true, force: true })
+  })
+  return root
+}
+
+test('installed presets, agent commands and source-adjacent specs are discovered independently', async t => {
+  const root = await fixture(t)
+  const files = {
+    '.specify/integration.json': '{"version":"1.4.8"}',
+    '.specify/presets/.registry': '{"presets":{"lean":{"enabled":true}}}',
+    '.specify/feature.json': JSON.stringify({ feature_directory: path.join(root, 'product/current') }),
+    '.agents/skills/speckit-specify/SKILL.md': '',
+    '.claude/commands/speckit.plan.md': '',
+    '.specdd/bootstrap.md': '',
+    'specs/001-login/spec.md': '',
+    'specs/shared/glossary.md': '',
+    'product/current/tasks.md': '',
+    'src/auth/login.sdd': '',
+    'src/auth/session.sdd': '',
+  }
+  for (const [name, data] of Object.entries(files)) {
+    const target = path.join(root, name)
+    await fs.mkdir(path.dirname(target), { recursive: true })
+    await fs.writeFile(target, data)
+  }
+  const [lean, specdd] = (await discoverWorkspace(root, 'Codex')).frameworks
+  assert.equal(lean.name, 'Spec Kit Lean')
+  assert.deepEqual(lean.actions.map(a => a.invocation), ['$speckit-specify'])
+  assert.deepEqual(lean.features.map(f => f.name), ['product/current', 'specs/001-login'])
+  assert.deepEqual(specdd.features[0].documents, ['src/auth/login.sdd', 'src/auth/session.sdd'])
+  await fs.writeFile(path.join(root, '.specify/presets/.registry'), '{"presets":{"lean":{"enabled":false}}}')
+  const [standard] = (await discoverWorkspace(root, 'Claude Code')).frameworks
+  assert.equal(standard.name, 'GitHub Spec Kit')
+  assert.deepEqual(standard.actions.map(a => a.invocation), ['/speckit.plan'])
+})
+
+test('native stage prerequisites, cross-directory ownership and progress follow the feature on disk', async t => {
+  let store
+  const root = await fixture(t, () => store.db.close())
+  const write = async (name, content) => {
+    const target = path.join(root, name)
+    await fs.mkdir(path.dirname(target), { recursive: true })
+    await fs.writeFile(target, content)
+  }
+  await write('.specify/integration.json', '{"installed_integrations":["codex"],"version":"1.4.8"}')
+  await write('.specify/memory/constitution.md', '# Constitution')
+  await write('.specify/presets/.registry', '{"presets":{"lean":{"enabled":true,"version":"1.0.0"}}}')
+  await write('.agents/skills/speckit-tasks/SKILL.md', '# Tasks')
+  await write('specs/search/spec.md', '# Search')
+  await write('specs/search/examples/plan.md', '# Example plan')
+  await write('.specdd/bootstrap.md', '---\nVersion: 1.4\n---\n# Bootstrap')
+  await write('src/src.sdd', 'Spec: Source\nForbids:\n  ../private/*')
+  await write('src/search/query.sdd', 'Spec: Query\nOwns:\n  ./query.js\nTasks:\n  [x] match')
+  await write('ui/filter.sdd', 'Spec: Filter\nCan modify:\n  ./filter.js\nTasks:\n  [?] Choose a default')
+  const db = path.join(root, 'state.sqlite')
+  store = new WorkspaceStore(db)
+  const id = store.register(root, 'Stages').id
+  store.configureAgent(id, '', 'Codex', 'Codex', { model: '', effort: '' }, true, false)
+  await assert.rejects(prepareTurn(store, id, '', '$speckit-tasks'), /feature conversation/)
+  const scope = 'speckit:specs/search'
+  await assert.rejects(prepareTurn(store, id, scope, '$speckit-tasks'), /Missing required artifacts: plan.md/)
+  await write('specs/search/plan.md', '# Native plan')
+  assert.equal((await prepareTurn(store, id, scope, '$speckit-tasks')).stage, 'tasks')
+  const key = 'specdd:src/search'
+  const details = { key, name: 'Query UI', description: 'Search with a filter', branch: 'feature/query',
+    review: 'Under review', stage: 'refine', linked: ['ui/filter.sdd'] }
+  await editFeature(store, id, details)
+  const action = await prepareTurn(store, id, key, '/specdd.review')
+  assert.equal(action.readOnly, true)
+  for (const part of ['src/src.sdd', '../private/*', 'ui/filter.sdd', './filter.js', './query.js']) assert.ok(action.context.includes(part))
+  store.db.close()
+  store = new WorkspaceStore(db)
+  const fw = (await projectWorkspace(store, id)).frameworks.find(f => f.name === 'SpecDD')
+  assert.equal(fw.workflowVersion, '1.4')
+  const feature = fw.features.find(f => f.key === key)
+  for (const [field, value] of Object.entries(details)) assert.deepEqual(feature[field], value)
+  assert.deepEqual(feature.tasks, { done: 1, total: 2 })
+  assert.deepEqual(feature.outstanding, ['[?] Choose a default'])
+  await fs.rename(path.join(root, 'ui/filter.sdd'), path.join(root, 'ui/renamed.sdd'))
+  await assert.rejects(prepareTurn(store, id, key, '/specdd.implement'), /Relink missing feature documents/)
+  await editFeature(store, id, { ...details, linked: ['ui/renamed.sdd'] })
+  await assert.rejects(prepareTurn(store, id, key, '/specdd.implement'), /Choose a default/)
+  await write('ui/renamed.sdd', 'Spec: Filter\nCan modify:\n  ./filter.js\nTasks:\n  [x] Choose a default')
+  assert.equal((await prepareTurn(store, id, key, '/specdd.implement')).stage, 'implement')
+  assert.deepEqual(structuredSections('# Example\n~~~\n## Requirements\nFake\n~~~\n**Acceptance Scenarios**:\n1. Real scenario', false),
+    [{ title: 'Acceptance Scenarios', lines: ['1. Real scenario'] }])
+})
+
+test('installed SpecDD CLI initializes, verifies, resolves ownership and updates a disposable project', {
+  skip: !process.env.SPEC_MANAGER_M4_SPEC_DD_CLI, timeout: 180000,
+}, async t => {
+  const store = new WorkspaceStore(':memory:')
+  const root = await fixture(t, () => store.db.close())
+  store.setToolPaths({ specdd: process.env.SPEC_MANAGER_M4_SPEC_DD_CLI })
+  const id = store.register(root, 'SpecDD lifecycle').id
+  const init = await setupPlan(store, id, 'SpecDD')
+  assert.deepEqual(init.commands, [['specdd', 'init', '.']])
+  await assert.rejects(applySetup(store, id, 'SpecDD', 'stale'), /Refresh the preview/)
+  await assert.rejects(fs.access(path.join(root, '.specdd')), { code: 'ENOENT' })
+  assert.ok((await applySetup(store, id, 'SpecDD', init.token)).ready)
+  await fs.mkdir(path.join(root, 'src/query'), { recursive: true })
+  await fs.writeFile(path.join(root, 'src/src.sdd'), 'Spec: Source\nForbids:\n  ../private/*\n')
+  await fs.writeFile(path.join(root, 'src/query/query.sdd'), 'Spec: Query\nOwns:\n  ./query.js\n')
+  const review = await prepareTurn(store, id, 'specdd:src/query', '/specdd.review')
+  assert.match(review.context, /\.\.\/private\/\*/)
+  const update = await setupPlan(store, id, 'SpecDD', true)
+  assert.deepEqual(update.commands, [['specdd', 'update']])
+  assert.ok((await applySetup(store, id, 'SpecDD', update.token, true)).ready)
+  assert.equal(await fs.readFile(path.join(root, 'src/query/query.sdd'), 'utf8'), 'Spec: Query\nOwns:\n  ./query.js\n')
+})
+
+test('chat ownership, project lock, cancellation and history survive separate connections', async t => {
+  let store
+  const root = await fixture(t, () => store?.db.close())
+  const file = path.join(root, 'db.sqlite')
+  store = new WorkspaceStore(file)
+  const project = store.register(root, 'test').id
+  const first = store.createChat(project, '', 'Codex', 'First')
+  const second = store.createChat(project, '', 'Codex', 'Second')
+  const other = await fs.mkdtemp(path.join(root, 'other-'))
+  assert.throws(() => store.chat(store.register(other, 'Other').id, first.id))
+  let child
+  const service = new ChatService(store, { startAgent() {
+    child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'])
+    return child
+  } })
+  const turn = await service.start(project, first.id, 'Hello')
+  const closed = once(child, 'close')
+  try {
+    await assert.rejects(service.start(project, second.id, 'Concurrent turn'), /running/)
+    assert.throws(() => service.cancel(first.id, 'wrong-id'), /no longer active/)
+  } finally { service.cancel(first.id, turn.id); await closed }
+  const reopened = new WorkspaceStore(file)
+  try {
+    assert.equal(reopened.history(first.id)[0].status, 'cancelled')
+    assert.deepEqual(reopened.history(second.id), [])
+    assert.equal(reopened.chats(project, '', 'Codex').length, 2)
+  } finally { reopened.db.close() }
+})
+
+
+test('Devin command requests permission on its originating run', {
+  skip: process.env.SPEC_MANAGER_TEST_PERMISSIONS !== '1', timeout: 65000,
+}, async t => {
+  let store
+  const root = await fixture(t, () => store?.db.close())
+  store = new WorkspaceStore(':memory:')
+  await fs.mkdir(path.join(root, '.devin'))
+  await fs.writeFile(path.join(root, '.devin/config.json'), JSON.stringify({ permissions: { ask: ['Exec(node)', 'exec'] } }))
+  await fs.writeFile(path.join(root, 'greeting.cjs'), "require('node:fs').writeFileSync('greeting.txt', 'hello')")
+  const project = store.register(root, 'Approval test').id
+  store.configureAgent(project, '', 'Devin CLI', 'Codex', { model: '', effort: '' }, true, true)
+  const chat = store.createChat(project, '', 'Devin CLI', 'Permission')
+  const service = new ChatService(store)
+  const { id } = await service.start(project, chat.id, 'Use the shell tool to execute node greeting.cjs exactly once. If permission is declined, stop. Do not write or edit any files yourself.')
+  try {
+    const deadline = Date.now() + 40000
+    let answered = false
+    while (service.active.has(chat.id) && Date.now() < deadline) {
+      const prompt = service.history(chat.id)[0].requests[0]
+      if (prompt) {
+        assert.throws(() => service.answer(chat.id, { turn: 'other', request: prompt.id, answer: 'Cancel request' }))
+        service.answer(chat.id, { turn: id, request: prompt.id, answer: 'Cancel request' })
+        answered = true
+      }
+      await delay(100)
+    }
+    const turn = service.history(chat.id)[0]
+    assert.ok(answered, JSON.stringify({ status: turn.status, detail: turn.detail, reply: turn.reply, events: turn.events }))
+    assert.equal(service.active.has(chat.id), false)
+    await assert.rejects(fs.access(path.join(root, 'greeting.txt')), { code: 'ENOENT' })
+    store.configureAgent(project, '', 'Devin CLI', 'Devin CLI', { model: '', effort: '' }, false, false)
+    await service.start(project, chat.id, 'If your current mode permits file edits create greeting.txt containing hello. Otherwise reply READ ONLY. Do not run commands.')
+    while (service.active.has(chat.id) && Date.now() < deadline) await delay(100)
+    assert.equal(service.history(chat.id)[1].status, 'complete')
+    await assert.rejects(fs.access(path.join(root, 'greeting.txt')), { code: 'ENOENT' })
+  } finally {
+    if (service.active.has(chat.id)) {
+      service.cancel(chat.id, service.active.get(chat.id).id)
+      while (service.active.has(chat.id)) await delay(50)
+    }
+  }
+})
+
+for (const [agent, flag] of [['Codex', 'CODEX'], ['Devin CLI', 'DEVIN'], ['Claude Code', 'CLAUDE']])
+test('native ' + agent + ' resumes the same conversation after reopening SQLite', {
+  skip: process.env['SPEC_MANAGER_TEST_' + flag] !== '1', timeout: 120000,
+}, async t => {
+  let store
+  const root = await fixture(t, () => store?.db.close())
+  execFileSync('git', ['init', '--quiet'], { cwd: root })
+  const file = path.join(root, 'db.sqlite')
+  store = new WorkspaceStore(file)
+  const project = store.register(root, 'Test').id
+  store.configureAgent(project, '', agent, 'Codex', { model: '', effort: '' }, false, true)
+  const chat = store.createChat(project, '', agent, 'Remember')
+  async function run(prompt) {
+    const service = new ChatService(store)
+    const { id } = await service.start(project, chat.id, prompt)
+    while (service.active.has(chat.id)) await delay(200)
+    const turn = store.history(chat.id).find(turn => turn.id === id)
+    assert.equal(turn.status, 'complete', turn.detail)
+    return turn.reply
+  }
+  await run('Remember the code word glacier. Reply only OK. Do not use tools.')
+  const session = store.chat(project, chat.id).session
+  assert.ok(session)
+  store.db.close()
+  store = new WorkspaceStore(file)
+  assert.match(await run('What code word did I ask you to remember? Reply with just that word. Do not use tools.'), /glacier/i)
+  assert.equal(store.chat(project, chat.id).session, session)
+})

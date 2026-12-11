@@ -1,0 +1,1963 @@
+﻿import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { startServer } from './local-server.mjs'
+import { answerPermission } from './native-permission.mjs'
+import { chromium } from 'playwright'
+import { WorkspaceStore } from '../server/store.ts'
+import {
+  directory,
+  listDocuments,
+  readDocument,
+  saveDocument,
+} from '../server/repository.ts'
+
+function featureRow(page, scope) {
+  return page.locator('button[data-scope=' + JSON.stringify(scope) + ']')
+}
+
+async function prepareStage(page, name) {
+  const card = page.locator('.guided-actions')
+  const stage = card.getByRole('button', { name, exact: true, includeHidden: true })
+  await stage.waitFor({ state: 'attached' })
+  if (!await stage.isVisible()) await card.getByText('Other stages', { exact: true }).click()
+  await stage.click()
+}
+
+async function fixture(t) {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'spec-manager-test-'))
+  t.after(() => fs.rm(tmp, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 }))
+  const project = path.join(tmp, 'Project with spaces')
+  await fs.mkdir(project)
+  await fs.writeFile(path.join(project, 'spec.md'), '# Original\r\n')
+  return { tmp, project }
+}
+
+test('repository writes require a current revision and a contained regular document', async (t) => {
+  const { tmp, project } = await fixture(t)
+  const root = directory(project)
+  const outside = path.join(tmp, 'other')
+  await fs.mkdir(outside)
+  await fs.writeFile(path.join(outside, 'spec.md'), 'Outside')
+  await fs.symlink(
+    outside,
+    path.join(root, 'linked'),
+    process.platform === 'win32' ? 'junction' : 'dir',
+  )
+  assert.deepEqual(await listDocuments(root), ['spec.md'])
+  for (const name of [
+    '../other/spec.md',
+    'linked/spec.md',
+    outside + '/spec.md',
+  ]) {
+    assert.throws(() => readDocument(root, name))
+    assert.throws(() => saveDocument(root, name, 'edit', null))
+    assert.throws(() => saveDocument(root, name, 'edit', 'wrong'))
+  }
+  assert.equal(
+    await fs.readFile(path.join(outside, 'spec.md'), 'utf8'),
+    'Outside',
+  )
+  const initial = readDocument(root, 'spec.md')
+  await fs.writeFile(path.join(root, 'spec.md'), 'changed')
+  assert.throws(
+    () => saveDocument(root, 'spec.md', 'stale', initial.revision),
+    /changed on disk/,
+  )
+  assert.equal(readDocument(root, 'spec.md').content, 'changed')
+  saveDocument(root, 'new.sdd', 'new', null)
+  assert.throws(() => saveDocument(root, 'new.sdd', 'duplicate', null))
+})
+
+
+test('formal document review bundles anchored feedback, compares revisions and invalidates approval on disk edits', { timeout: 90000 }, async t => {
+  const { tmp, project } = await fixture(t)
+  const folder = 'specs/search', file = folder + '/spec.md', scope = 'speckit:' + folder
+  const sibling = 'speckit:specs/sort'
+  const original = '# Search\r\nReturn **matches**.\r\n\r\n## Results\r\nReturn **matches**.\r\n\r\n## Ordering\r\nSort by title.\r\n'
+  await fs.mkdir(path.join(project, folder), { recursive: true })
+  await fs.mkdir(path.join(project, '.specify/memory'), { recursive: true })
+  await fs.writeFile(path.join(project, '.specify/memory/constitution.md'), '# Ratified')
+  await fs.writeFile(path.join(project,file), '# Search draft\r\n')
+  await fs.mkdir(path.join(project,'specs/sort'))
+  await fs.writeFile(path.join(project,'specs/sort/spec.md'), '# Sort requirements')
+  const git = (...args) => execFileSync('git', args, {cwd:project, windowsHide:true, encoding:'utf8'})
+  git('init','-q')
+  git('config','core.autocrlf','false')
+  git('add','--',file)
+  git('-c','user.name=Reviewer','-c','user.email=test@example.invalid','-c','commit.gpgsign=false','commit','-qm','Search draft')
+  await fs.mkdir(path.join(project,'.claude/commands'), { recursive: true })
+  await fs.writeFile(path.join(project,'.claude/commands/speckit.plan.md'), 'Generate a plan.')
+  await fs.writeFile(path.join(project,'.claude/commands/speckit.clarify.md'), 'Clarify requirements.')
+  const win = process.platform === 'win32'
+  const executable = path.join(tmp, win ? 'claude.cmd' : 'claude')
+  const script = win ? path.join(tmp,'node_modules/@anthropic-ai/claude-code/cli.js') : executable
+  await fs.mkdir(path.dirname(script), { recursive: true })
+  if (win) await fs.writeFile(executable,'')
+  await fs.writeFile(script, `#!/usr/bin/env node
+const fs = require('node:fs')
+if (!process.argv.includes('-p')) process.exit(0)
+require('node:readline').createInterface({input: process.stdin}).once('line', line => {
+  const request = JSON.parse(line).message.content
+  fs.appendFileSync('received.jsonl', JSON.stringify({request, args: process.argv.slice(2)}) + '\\n')
+  if (request.includes('Expand the search draft.')) {
+    const file = 'specs/search/spec.md'
+    fs.writeFileSync(file, ${JSON.stringify(original)})
+    console.log(JSON.stringify({type:'assistant',message:{content:[{type:'tool_use',name:'Edit',id:'spec',input:{file_path:file}}]}}))
+    console.log(JSON.stringify({type:'user',message:{content:[{type:'tool_result',tool_use_id:'spec',content:'OK'}]}}))
+    console.log(JSON.stringify({type:'result',subtype:'success',result:'Search draft expanded.'}))
+    return
+  }
+  const timer = setInterval(() => {
+    if (!fs.existsSync('release-feedback')) return
+    clearInterval(timer)
+    fs.appendFileSync('specs/search/spec.md', 'Use the record ID for ties.\\r\\n')
+    console.log(JSON.stringify({type:'stream_event',event:{delta:{type:'text_delta',text:'Added the tie breaker.'}}}))
+    console.log(JSON.stringify({type:'result',subtype:'success'}))
+  }, 25)
+})
+`, { mode: 0o755 })
+  const metadata = path.join(tmp,'metadata')
+  await fs.mkdir(metadata)
+  const database = path.join(metadata,'workspace.sqlite')
+  const store = new WorkspaceStore(database)
+  const other = path.join(tmp,'Inbox')
+  await fs.mkdir(other)
+  store.register(other,'Inbox','Claude Code')
+  const id = store.register(project,'Search workspace','Claude Code').id
+  store.setToolPaths({claude: executable})
+  store.configureAgent(id,'','Claude Code','Claude Code',{model:'',effort:''},true,false)
+  store.configureAgent(id,scope,'Claude Code','Claude Code',{model:'sonnet',effort:'high'},true,false)
+  const chat = store.createChat(id,scope,'Claude Code','Search discussion')
+  const siblingChat = store.createChat(id,sibling,'Claude Code','Sort discussion')
+  store.editChat(id,chat.id,{title:chat.title,stage:'refine',archived:false})
+  store.db.close()
+  let server = await startServer(metadata)
+  const base = server.url.origin + '/api/projects/' + id
+  const reviewUrl = base + '/review?path=' + encodeURIComponent(file)
+  const review = async () => (await fetch(reviewUrl)).json()
+  let browser
+  try {
+    browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
+    const page = await browser.newPage({viewport:{width:390,height:844}})
+    page.setDefaultTimeout(10000)
+    await page.goto(server.url.href)
+    const button = name => page.getByRole('button',{name,exact:true})
+    const history = async () => (await fetch(base+'/chats/'+chat.id)).json()
+    const framework = async () => (await (await fetch(base+'/workspace')).json()).frameworks[0]
+    const installed = await framework()
+    const target = installed.workflows.find(w => w.id !== installed.defaultWorkflow).id
+    const assignSibling = (operation, token) => fetch(base+'/workflows', {method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({operation, token, scope:sibling, framework:installed.name, expected:installed.defaultWorkflow, target})})
+    const previewPin = await assignSibling('preview')
+    assert.equal(previewPin.status,200)
+    assert.equal((await assignSibling('apply',(await previewPin.json()).token)).status,200)
+    const pins = async () => (await framework()).features.map(f => [f.key, f.guidance.workflow]).sort()
+    const initialPins = await pins()
+    assert.deepEqual(initialPins,[[scope,installed.defaultWorkflow],[sibling,target]])
+    async function checkSearchState(status, turnStates) {
+      assert.equal(await page.locator('[data-scope][aria-current=true]').getAttribute('data-scope'),scope)
+      assert.equal(await page.locator('[data-chat][aria-current=true]').getAttribute('data-chat'),chat.id)
+      const head = await review()
+      assert.equal(head.revision,readDocument(project,file).revision)
+      assert.equal(head.status,status)
+      assert.deepEqual((await history()).map(t => t.status),turnStates)
+      assert.deepEqual(await pins(),initialPins)
+    }
+    await page.locator('.feature-title h1').getByText('Inbox').waitFor()
+    await button('Navigation panel').click()
+    await button('Search workspace').click()
+    await button('Navigation panel').click()
+    await featureRow(page, scope).click()
+    await button('Navigation panel').click()
+    await button(chat.title).click()
+    await button('Commands').click()
+    await button('/speckit.clarify').click()
+    const draft = page.getByLabel('Message',{exact:true})
+    assert.match(await draft.inputValue(), /^\/speckit\.clarify/)
+    await draft.fill((await draft.inputValue()) + ' Expand the search draft.')
+    await checkSearchState('Draft',[])
+    assert.equal(await fs.readFile(path.join(project,file),'utf8'), '# Search draft\r\n')
+    await button('Send to Claude Code').click()
+    await page.getByText('Search draft expanded.',{exact:true}).waitFor()
+    await button('Open document →').click()
+    await page.getByLabel('Rendered document').getByRole('heading',{name:'Search',exact:true}).waitFor()
+    assert.equal(await fs.readFile(path.join(project,file),'utf8'), original)
+    await checkSearchState('Draft',['complete'])
+    await button('Review').click()
+    await button('Request review').click()
+    await page.locator('.document-review header strong').filter({hasText:'Awaiting review'}).waitFor()
+    await button('Begin review').click()
+    await page.locator('.document-review header strong').filter({hasText:'Under review'}).waitFor()
+    const rendered = page.getByLabel('Rendered document')
+    const passage = rendered.locator('section').filter({has: page.getByRole('heading',{name:'Results',exact:true})})
+    async function selectParagraph(locator) {
+      await locator.evaluate(el => {
+        const range = document.createRange()
+        const runs = el.querySelectorAll('[data-source-start]')
+        range.setStart(runs[0].firstChild, 0)
+        const last = runs[runs.length - 1].firstChild
+        range.setEnd(last, last.length)
+        window.getSelection().removeAllRanges()
+        window.getSelection().addRange(range)
+        el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+      })
+    }
+    await selectParagraph(passage.locator('.markdown p'))
+    await page.getByLabel('Comment type').selectOption('Question')
+    await page.getByLabel('Review comment',{exact:true}).fill('Which fields are searched?')
+    await button('Add comment').click()
+    const first = passage.locator('.review-comment').filter({hasText:'Which fields are searched?'})
+    await first.waitFor()
+    await first.locator('summary').first().click()
+    await first.getByText('Which fields are searched?',{exact:true}).waitFor()
+    await selectParagraph(rendered.locator('.markdown p').filter({hasText:'Sort by title.'}))
+    await page.getByLabel('Comment type').selectOption('Change request')
+    await page.getByLabel('Review comment',{exact:true}).fill('Specify a tie breaker.')
+    await button('Add comment').click()
+    await page.locator('.all-comments > summary').click()
+    const second = page.locator('.all-comments .review-comment').filter({hasText:'Specify a tie breaker.'})
+    await second.waitFor()
+    await second.locator('summary').first().click()
+    await second.getByText('Specify a tie breaker.',{exact:true}).waitFor()
+    const initial = await review()
+    await checkSearchState('Changes requested',['complete'])
+    assert.equal(initial.comments[0].start, original.lastIndexOf('Return **matches**.'))
+    assert.equal(await button('Approve').isDisabled(), true)
+    await button('Plan').click()
+    await page.getByText(/Approval required for the current revision/).first().waitFor()
+    assert.equal(await button('Prepare plan').count(), 0)
+    await button('Specification').click()
+    await button('Submit feedback to agent').click()
+    const preview = page.getByRole('dialog',{name:'Feedback preview'})
+    for (const value of [initial.revision,file,'Which fields are searched?','Specify a tie breaker.'])
+      assert.ok((await preview.innerText()).includes(value))
+    await preview.getByRole('button',{name:'Send feedback'}).click()
+    await draft.waitFor()
+    await button('Documents panel').click()
+    await page.locator('.review-banner strong').filter({hasText:'Revision pending'}).waitFor()
+    assert.equal(await button('Submit feedback to agent').isDisabled(),true)
+    await checkSearchState('Revision pending',['complete','running'])
+    await fs.writeFile(path.join(project,'release-feedback'),'')
+    await page.setViewportSize({width:1440,height:900})
+    await page.getByText('Added the tie breaker.',{exact:true}).waitFor()
+    assert.equal(await page.locator('[data-chat][aria-current=true]').getAttribute('data-chat'),chat.id)
+    const [commandTurn, turn] = await history()
+    assert.equal(turn.model,'sonnet')
+    assert.equal(turn.effort,'high')
+    assert.equal(turn.stage,'refine')
+    const received = (await fs.readFile(path.join(project,'received.jsonl'),'utf8')).trim().split('\n')
+    assert.equal(received.length,2)
+    assert.ok(JSON.parse(received[0]).request.includes(commandTurn.prompt))
+    assert.ok(JSON.parse(received[1]).request.includes(turn.prompt))
+    const bundle = JSON.parse(turn.prompt.split('\n\n').at(-1))
+    assert.equal(bundle.project.id,id)
+    assert.equal(bundle.feature.key,scope)
+    assert.equal(bundle.path,file)
+    assert.equal(bundle.revision,initial.revision)
+    assert.deepEqual(bundle.comments.map(c => c.excerpt),['Return **matches**.','Sort by title.'])
+    assert.ok(bundle.comments[0].before.includes('## Results'))
+    assert.ok(bundle.comments[0].after.includes('## Ordering'))
+    assert.equal(bundle.comments[1].requestedModification,'Specify a tie breaker.')
+    await button('View revision').click()
+    await page.locator('.review-history > summary').click()
+    await page.getByLabel('Revision diff').getByText(/\+ Use the record ID for ties/).waitFor()
+    await page.getByLabel('Baseline revision').waitFor()
+    await checkSearchState('Needs re-review',['complete','complete'])
+    await first.locator('summary').first().click()
+    await first.getByRole('button',{name:'Resolve',exact:true}).click()
+    assert.equal((await review()).comments[1].status,'Revision available')
+    await first.getByRole('button',{name:'Reopen'}).click()
+    await first.getByRole('button',{name:'Resolve',exact:true}).click()
+    await first.getByRole('button',{name:'Reopen'}).waitFor()
+    const updated = await fs.readFile(path.join(project,file),'utf8')
+    assert.equal(updated, original + 'Use the record ID for ties.\r\n')
+    await page.locator('.all-comments > summary').click()
+    await second.locator('summary').first().click()
+    await second.getByRole('button',{name:'Resolve',exact:true}).click()
+    await button('Approve').click()
+    await page.locator('.document-review header strong').filter({hasText:'Approved'}).waitFor()
+    const approved = await review()
+    await page.locator('.doc-footer').getByText('0 unresolved · Approved',{exact:true}).waitFor()
+    await button('Plan').click()
+    await button('Prepare plan').click()
+    await page.locator('.composer').getByText('Prepared stage · Generate implementation plan').waitFor()
+    assert.match(await page.getByLabel('Message',{exact:true}).inputValue(), /^\/speckit\.plan/)
+    await checkSearchState('Approved',['complete','complete'])
+    await button('Changes').click()
+    const diff = page.locator('.git-comparison pre')
+    await diff.filter({hasText:'+Use the record ID for ties.'}).waitFor()
+    assert.equal(await diff.textContent(),git('diff','--',file))
+    await featureRow(page,sibling).click()
+    await page.getByRole('heading',{name:siblingChat.title}).waitFor()
+    assert.equal(await page.locator('.turn').count(),0)
+    assert.deepEqual(await pins(),initialPins)
+    const port = server.url.port
+    await server.stop()
+    server = await startServer(metadata,port)
+    await page.reload()
+    await page.getByRole('heading',{name:'Sort requirements'}).waitFor()
+    assert.equal(await page.locator('[data-scope][aria-current=true]').getAttribute('data-scope'),sibling)
+    assert.equal(await page.locator('[data-chat][aria-current=true]').getAttribute('data-chat'),siblingChat.id)
+    await featureRow(page,scope).click()
+    await page.getByText('Added the tie breaker.',{exact:true}).waitFor()
+    assert.equal(await page.locator('[data-chat][aria-current=true]').getAttribute('data-chat'),chat.id)
+    assert.deepEqual((await history()).map(t => t.id),[commandTurn.id,turn.id])
+    assert.equal(approved.revision,readDocument(project,file).revision)
+    await checkSearchState('Approved',['complete','complete'])
+    await page.locator('.all-comments > summary').click()
+    await second.locator('summary').first().click()
+    await second.getByRole('button',{name:'Reopen'}).click()
+    await second.getByRole('button',{name:'Resolve'}).waitFor()
+    await fs.writeFile(path.join(project,file), updated + updated)
+    await second.getByText('Anchor is outdated in this revision.').waitFor()
+    const ambiguous = await review()
+    assert.equal(ambiguous.comments[1].status,'Outdated')
+    assert.equal(ambiguous.comments[1].position,null)
+    assert.equal(ambiguous.comments[1].excerpt,bundle.comments[1].excerpt)
+    await second.getByRole('button',{name:'Resolve'}).click()
+    await button('Approve').click()
+    await page.locator('.doc-footer').getByText('0 unresolved · Approved',{exact:true}).waitFor()
+    await fs.appendFile(path.join(project,file),'Use locale-aware sorting.')
+    const ws = await (await fetch(base+'/workspace')).json()
+    assert.equal(ws.reviews[file],'Needs re-review')
+    const plan = ws.frameworks[0].features.find(f => f.key === scope).guidance.stages.find(s => s.id === 'plan')
+    assert.equal(plan.state,'blocked')
+    assert.match(plan.reason,/Approval required for the current revision/)
+    const stale = await fetch(reviewUrl,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({operation:'approve',revision:approved.revision,version:approved.version})})
+    assert.equal(stale.status,409)
+    await page.locator('.document-review header strong').filter({hasText:'Needs re-review'}).waitFor()
+  } finally {
+    await fs.writeFile(path.join(project,'release-feedback'),'')
+    await browser?.close()
+    await server.stop()
+  }
+})
+
+test('guided chat prepares a feature review and its retry, and switches a single feature after preview', { timeout: 90000 }, async t => {
+  const { tmp, project } = await fixture(t)
+  const metadata = path.join(tmp, 'metadata')
+  await fs.mkdir(metadata)
+  await fs.mkdir(path.join(project, '.specdd'))
+  await fs.writeFile(path.join(project, '.specdd/bootstrap.md'), 'Version: 1.0\nRead local contracts.')
+  await fs.writeFile(path.join(project, 'other.sdd'), 'Spec: Other feature')
+  // Exercise the normal process/adapter boundary with a deterministic Claude stream.
+  const win = process.platform === 'win32'
+  const executable = path.join(tmp, win ? 'claude.cmd' : 'claude')
+  const entry = win ? path.join(tmp, 'node_modules/@anthropic-ai/claude-code/cli.js') : executable
+  await fs.mkdir(path.dirname(entry), { recursive: true })
+  if (win) await fs.writeFile(executable, '')
+  await fs.writeFile(entry, `#!/usr/bin/env node
+const fs = require('node:fs')
+require('node:readline').createInterface({ input: process.stdin }).once('line', line => {
+  const request = JSON.parse(line).message.content
+  fs.appendFileSync('invocations.jsonl', JSON.stringify(request) + '\\n')
+  const creation = request.includes('Workflow stage: create')
+  if (creation) fs.writeFileSync('search.sdd', 'Spec: Search\\nPurpose: Find records')
+  if (request.includes('Workflow stage: refine')) fs.writeFileSync('search.sdd', 'Spec: Search\\nPurpose: Find records by title')
+  const count = fs.readFileSync('invocations.jsonl', 'utf8').trim().split('\\n').length
+  console.log(JSON.stringify({type:'result',subtype:count === 2 ? 'error' : 'success',result:'Fixture result'}))
+})
+`, { mode: 0o755 })
+  const store = new WorkspaceStore(path.join(metadata, 'workspace.sqlite'))
+  const projectId = store.register(project, 'Search project', 'Claude Code', 'SpecDD').id
+  store.configureAgent(projectId, '', 'Claude Code', 'Claude Code', { model: '', effort: '' }, true, false)
+  store.setToolPaths({ claude: executable, specdd: path.join(tmp, win ? 'specdd.exe' : 'specdd') })
+  store.ensureDefaults(projectId, [''], 'Claude Code')
+  store.db.close()
+  const server = await startServer(metadata)
+  const runs = async () => (await fs.readFile(path.join(project, 'invocations.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line))
+  let browser
+  try {
+    browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
+    const page = await browser.newPage()
+    await page.goto(server.url.href)
+    await page.getByRole('button', { name: 'New feature', exact: true }).click()
+    await page.getByLabel('Feature name').fill('Search')
+    await page.getByLabel('Feature description').fill('Specify search.')
+    await page.getByLabel('New specification path').fill('search.sdd')
+    await page.getByRole('button', { name: 'Create feature' }).click()
+    await page.getByText('Created search.sdd', {exact:true}).waitFor()
+    assert.equal(await page.locator('.file-event').count(), 0)
+    await page.getByRole('button', { name: 'Review specification in feature chat' }).click()
+    const draft = page.getByLabel('Message', { exact: true })
+    await page.locator('.composer').getByRole('button', {name: 'Discard request'}).waitFor()
+    assert.match(await draft.inputValue(), /\/specdd.review[\s\S]*Search project[\s\S]*search.sdd/)
+    await draft.fill((await draft.inputValue()) + '\nCheck empty queries.')
+    assert.equal((await runs()).length, 1)
+    const send = page.getByRole('button', { name: 'Send to Claude Code' })
+    await send.click()
+    await page.getByRole('button', { name: 'Retry · Review specification' }).click()
+    assert.match(await draft.inputValue(), /Check empty queries/)
+    assert.equal((await runs()).length, 2)
+    await draft.fill((await draft.inputValue()) + '\nInclude whitespace.')
+    await send.click()
+    await page.getByRole('button', {name: 'Revisit · Review specification', includeHidden: true}).waitFor({state:'attached'})
+    await page.getByText('Revisit a stage', { exact: true }).click()
+    await page.getByRole('button', { name: 'Revisit · Review specification' }).waitFor()
+    assert.match((await runs())[2], /Include whitespace/)
+    await prepareStage(page, 'Implement feature')
+    assert.match(await draft.inputValue(), /\/specdd.implement/)
+    assert.equal((await runs()).length, 3)
+    await page.getByRole('button', { name: 'Workflow selection' }).click()
+    const version = page.getByLabel('Feature workflow version')
+    const original = await version.inputValue()
+    const target = await version.locator('option').filter({ hasText: 'with specification review' }).getAttribute('value')
+    await version.selectOption(target)
+    await page.getByRole('button', { name: 'Preview workflow change' }).click()
+    const review = page.getByRole('row').filter({ hasText: 'Review specification' })
+    assert.match(await review.innerText(), /completed[\s\S]*completed · Required/)
+    await page.getByRole('button', { name: 'Apply workflow change' }).click()
+    await page.getByText('Feature workflow updated.').waitFor()
+    await page.keyboard.press('Escape')
+    assert.equal(await page.getByRole('button', { name: 'Workflow selection' }).evaluate(el => document.activeElement === el), true)
+    await page.getByRole('button', { name: 'Workflow selection' }).waitFor()
+    const ws = await (await fetch(server.url.origin + '/api/projects/' + projectId + '/workspace')).json()
+    const features = ws.frameworks[0].features
+    assert.equal(features.find(f => f.name === 'Search').guidance.workflow, target)
+    const other = features.find(f => f.documents.includes('other.sdd'))
+    assert.equal(other.guidance.workflow, original)
+    assert.equal(other.guidance.stages.find(s => s.id === 'review').state, 'optional')
+    assert.equal((await runs()).length, 3)
+    await page.getByText('Workflow changed. Choose a stage in the current workflow.').waitFor()
+    await prepareStage(page, 'Refine specification')
+    await send.click()
+    await page.getByRole('button', { name: 'Regenerate · Review specification' }).waitFor()
+    const refreshed = await (await fetch(server.url.origin + '/api/projects/' + projectId + '/workspace')).json()
+    const afterEdit = refreshed.frameworks[0].features.find(f => f.name === 'Search')
+    const implementation = afterEdit.guidance.stages.find(s => s.id === 'implement')
+    assert.equal(implementation.state, 'blocked')
+    assert.match(implementation.reason, /Review specification.*Upstream artifacts changed/)
+    assert.equal((await runs()).length, 4)
+  } finally {
+    await browser?.close()
+    await server.stop()
+  }
+})
+
+test('custom workflow editor round-trips a template, runs reviewed stages and upgrades one pinned feature', { timeout: 90000 }, async t => {
+  const { tmp, project } = await fixture(t)
+  for (const folder of ['.specdd','alpha','beta']) await fs.mkdir(path.join(project, folder))
+  await fs.writeFile(path.join(project,'.specdd/bootstrap.md'), 'Version: 1.0\nRead local contracts.')
+  for (const name of ['alpha','beta']) await fs.writeFile(path.join(project,name,'feature.sdd'), 'Spec: ' + name)
+  const metadata = path.join(tmp, 'state')
+  await fs.mkdir(metadata)
+  const win = process.platform === 'win32'
+  const executable = path.join(tmp, win ? 'claude.cmd' : 'claude')
+  const entry = win ? path.join(tmp,'node_modules/@anthropic-ai/claude-code/cli.js') : executable
+  await fs.mkdir(path.dirname(entry), { recursive: true })
+  if (win) await fs.writeFile(executable,'')
+  await fs.writeFile(entry, `#!/usr/bin/env node
+require('node:readline').createInterface({ input: process.stdin }).once('line', line => {
+  require('node:fs').appendFileSync('calls.jsonl', JSON.stringify(JSON.parse(line).message.content) + '\\n')
+  console.log(JSON.stringify({type:'result',subtype:'success',result:'Notes ready'}))
+})
+`, { mode: 0o755 })
+  const store = new WorkspaceStore(path.join(metadata,'workspace.sqlite'))
+  const projectId = store.register(project,'Custom workflows','Claude Code','SpecDD').id
+  store.setToolPaths({ claude: executable, specdd: path.join(tmp, win ? 'specdd.exe' : 'specdd') })
+  store.db.close()
+  let server = await startServer(metadata)
+  let browser
+  try {
+    const endpoint = server.url.origin + '/api/projects/' + projectId
+    const workspace = async () => (await (await fetch(endpoint + '/workspace')).json()).frameworks[0]
+    const post = (body) => fetch(endpoint + '/workflows', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ framework: 'SpecDD',scope: '',...body }) })
+    browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
+    const page = await browser.newPage()
+    page.setDefaultTimeout(10000)
+    await page.goto(server.url.href)
+    const button = name => page.getByRole('button',{ name,exact: true })
+    const field = name => page.getByLabel(name,{ exact: true })
+    await featureRow(page, 'specdd:alpha').click()
+    await button('Edit workflows').click()
+    await button('Duplicate selected version').click()
+    await field('Workflow name').fill('Contract review')
+    await button('Add stage').click()
+    await field('Stage name').fill('Approved contract')
+    await field('Execution type').selectOption('artifact')
+    await field('Expected inputs (one path per line)').fill('*.sdd')
+    await field('Expected outputs (one path per line)').fill('*.sdd')
+    await field('Validation').selectOption('approved')
+    await button('Add stage').click()
+    await field('Stage name').fill('Human sign-off')
+    await field('Execution type').selectOption('review')
+    await field('Review confirmation text').fill('I checked the contract.')
+    await page.getByText('Prerequisites (0)', { exact: true }).click()
+    await page.getByRole('checkbox', { name: 'Approved contract', exact: true }).check()
+    await button('Add stage').click()
+    await field('Stage name').fill('Draft release notes')
+    await field('Reusable prompt').fill('Summarize the reviewed behavior.')
+    await page.getByText('Prerequisites (0)', { exact: true }).click()
+    await page.getByRole('checkbox', { name: 'Human sign-off', exact: true }).check()
+    // The prerequisite now follows its dependent in the display order.
+    await button('Move Draft release notes up').focus()
+    await page.keyboard.press('Enter')
+    await button('Add stage').click()
+    await field('Stage name').fill('Project summary')
+    await field('Stage scope').selectOption('project')
+    await field('Reusable prompt').fill('Summarize the project conventions.')
+    await page.setViewportSize({ width: 390, height: 760 })
+    const columns = await page.locator('.workflow-builder').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)
+    assert.equal(columns, 1)
+    assert.ok(await page.locator('.workflow-builder ol').evaluate(el => el.scrollHeight > el.clientHeight))
+    await button('Publish version').scrollIntoViewIfNeeded()
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await button('Publish version').click()
+    const version = field('Feature workflow version')
+    const download = page.waitForEvent('download')
+    await button('Export JSON').click()
+    const exported = await download
+    const content = await fs.readFile(await exported.path(),'utf8')
+    const definition = JSON.parse(content)
+    const manual = definition.stages.find(s => s.label === 'Human sign-off')
+    const prompt = definition.stages.find(s => s.label === 'Draft release notes')
+    assert.deepEqual(prompt.needs,[manual.id])
+    assert.ok(definition.stages.findIndex(s => s.id === prompt.id) < definition.stages.indexOf(manual))
+    for (const [change,expected] of [
+      [s => { s.find(x => x.id === 'verify').command = 'unknown' }, /Verify implementation.*unknown command/],
+      [s => { s.find(x => x.id === manual.id).needs = [prompt.id] }, /prerequisite cycle/],
+      [s => { s.find(x => x.id === prompt.id).needs = ['removed'] }, /Draft release notes.*prerequisite/],
+      [s => { s.find(x => x.id === prompt.id).agent = 'Codex' }, /Draft release notes.*project settings/],
+    ]) {
+      const invalid = structuredClone(definition)
+      change(invalid.stages)
+      await field('Import workflow JSON').setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(invalid)) })
+      await page.getByRole('alert').filter({ hasText: expected }).waitFor()
+      for (const operation of ['publish','import']) {
+        const response = await post({ operation,definition: invalid })
+        assert.equal(response.status,400)
+        assert.match(await response.text(),expected)
+      }
+    }
+    await field('Import workflow JSON').setInputFiles({ name: 'contract.json',mimeType: 'application/json',buffer: Buffer.from(content) })
+    await field('Workflow name').fill('Imported contract review')
+    await button('Publish version').click()
+    await version.locator('option:checked').filter({ hasText: 'Imported contract review' }).waitFor({ state: 'attached' })
+    const v1 = await version.inputValue()
+    const apply = async () => {
+      await button('Preview workflow change').click()
+      await button('Apply workflow change').click()
+      await button('Workflow selection').waitFor()
+    }
+    await apply()
+    const beta = (await workspace()).features.find(f => f.key === 'specdd:beta')
+    const switchBeta = { expected: beta.guidance.workflow,target: v1,scope: beta.key }
+    const { token } = await (await post({ ...switchBeta,operation: 'preview' })).json()
+    assert.equal((await post({ ...switchBeta,operation: 'apply',token })).status,200)
+    assert.equal(await button('Draft release notes').count(),0)
+    const rail = page.getByRole('navigation', { name: 'Workflow stages' })
+    const railStage = (name, state) => rail.getByRole('button', { name: name + ' stage, ' + state, exact: true })
+    await railStage('Approved contract', 'blocked').focus()
+    await page.keyboard.press('Enter')
+    await page.locator('.stage-detail').getByText(/Approve the current revision of alpha\/feature.sdd/).waitFor()
+    assert.ok(await rail.evaluate(el => el.scrollLeft > 0))
+    await button('Approve').click()
+    await railStage('Approved contract', 'completed').waitFor()
+    await railStage('Human sign-off', 'active').waitFor()
+    assert.equal(await field('Message').inputValue(), '')
+    assert.equal(await page.locator('.turn').count(), 0)
+    await railStage('Review specification', 'optional').click()
+    await page.locator('.composer').getByText('Prepared stage · Review specification').waitFor()
+    assert.match(await field('Message').inputValue(), /\/specdd.review[\s\S]*alpha/)
+    await button('Skip stage').click()
+    await railStage('Review specification', 'skipped · optional').waitFor()
+    await railStage('Project summary', 'active').click()
+    await page.locator('.composer').getByText('Prepared stage · Project summary').waitFor()
+    assert.match(await field('Message').inputValue(), /Summarize the project conventions.[\s\S]*Project: Custom workflows/)
+    await page.locator('.composer').getByText('Project context').waitFor()
+    assert.equal(await page.locator('.turn').count(), 0)
+    await featureRow(page, 'specdd:alpha').click()
+    await railStage('Human sign-off', 'active').click()
+    await field('Message').fill('I checked the edge cases.')
+    await button('Confirm manual review').click()
+    await railStage('Draft release notes', 'active').click()
+    await assert.rejects(fs.access(path.join(project,'calls.jsonl')), { code: 'ENOENT' })
+    await field('Message').fill('Include the reviewed edge cases.')
+    await button('Send to Claude Code').click()
+    await page.getByText('Notes ready',{ exact: true }).waitFor()
+    assert.match(await fs.readFile(path.join(project,'calls.jsonl'),'utf8'),/Include the reviewed edge cases/)
+    await button('Commands').click()
+    await button('/specdd.refine').click()
+    await button('Edit workflows').click()
+    await button('Edit selected version').click()
+    await button('Draft release notes').click()
+    await field('Reusable prompt').fill('Summarize behavior and migration steps.')
+    await button('Publish version').click()
+    await version.locator('option:checked').filter({ hasText: 'v2' }).waitFor({ state: 'attached' })
+    const v2 = await version.inputValue()
+    assert.ok((await workspace()).features.every(f => f.guidance.workflow === v1))
+    await button('Preview workflow change').click()
+    const row = name => page.getByRole('row').filter({ hasText: name })
+    assert.match(await row('Human sign-off').innerText(),/completed[\s\S]*completed/)
+    assert.match(await row('Draft release notes').innerText(),/definition changed[\s\S]*completed[\s\S]*active/)
+    await button('Cancel preview').click()
+    assert.ok((await workspace()).features.every(f => f.guidance.workflow === v1))
+    await button('Preview workflow change').click()
+    await button('Apply workflow change').click()
+    await button('Workflow selection').filter({ hasText: 'v2' }).waitFor()
+    await page.getByText('Workflow changed. Choose a stage in the current workflow.').waitFor()
+    assert.ok(await button('Send to Claude Code').isDisabled())
+    await button('Edit workflows').click()
+    await field('Assign to').selectOption('')
+    await button('Preview workflow change').click()
+    await page.getByRole('table', { name: 'Stages for future features' }).waitFor()
+    await button('Apply workflow change').click()
+    await page.getByText('Default for future features updated.').waitFor()
+    await server.stop()
+    server = await startServer(metadata, Number(server.url.port))
+    await page.reload()
+    await button('Workflow selection').filter({ hasText: 'v2' }).waitFor()
+    await railStage('Draft release notes', 'active').waitFor()
+    const suggested = await page.locator('.guided-actions h3').innerText()
+    await railStage(suggested, 'active').waitFor()
+    const fw = await workspace()
+    assert.equal(fw.defaultWorkflow, v2)
+    const alpha = fw.features.find(f => f.key === 'specdd:alpha')
+    assert.equal(alpha.guidance.workflow,v2)
+    assert.equal(alpha.guidance.stages.find(s => s.id === manual.id).state,'completed')
+    assert.equal(fw.features.find(f => f.key === beta.key).guidance.workflow,v1)
+    const [chat] = await (await fetch(endpoint + '/chats?scope=specdd:alpha')).json()
+    const history = await (await fetch(endpoint + '/chats/' + chat.id)).json()
+    assert.deepEqual(history.map(t => [t.stage,t.workflow]),[[manual.id,v1],[prompt.id,v1]])
+    assert.equal((await fs.readFile(path.join(project,'calls.jsonl'),'utf8')).trim().split('\n').length,1)
+  } finally {
+    await browser?.close()
+    await server.stop()
+  }
+})
+
+test('onboarding creates, resumes, reuses and clones projects', { timeout: 180000 }, async t => {
+  const { tmp, project } = await fixture(t)
+  const data = path.join(tmp, 'metadata')
+  const fresh = path.join(tmp, 'New repository')
+  const clone = path.join(tmp, 'Cloned repository')
+  const custom = 'Version: 1.0\n\n# Customized bootstrap\n'
+  await fs.mkdir(path.join(project, '.specdd'))
+  await fs.writeFile(path.join(project, '.specdd/bootstrap.md'), custom)
+  await fs.writeFile(path.join(project, '.gitattributes'), '*.md text eol=lf\n')
+  await fs.writeFile(path.join(project, 'AGENTS.md'), 'Read .specdd/bootstrap.md')
+  const git = (...args) => execFileSync('git', args, { cwd: project, windowsHide: true, encoding: 'utf8' })
+  git('init', '--quiet')
+  git('add', '.')
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgSign=false', 'commit', '-qm', 'Fixture')
+  let server = await startServer(data)
+  let browser
+  try {
+    browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
+    const page = await browser.newPage()
+    await page.goto(server.url.href)
+    await page.getByLabel('Project source').selectOption('new')
+    await page.getByLabel('Project directory', { exact: true }).fill(fresh)
+    await page.getByLabel('Project name').fill('New workspace')
+    await page.getByLabel('Coding agent').selectOption('Devin CLI')
+    let selectedModel = ''
+    if (process.env.SPEC_MANAGER_TEST_ONBOARDING_SETUP === '1') {
+      await page.getByText('Model and reasoning defaults', { exact: true }).click()
+      const models = page.getByLabel('Default model', { exact: true })
+      await models.locator('option').nth(1).waitFor({ state: 'attached' })
+      selectedModel = (await models.selectOption({ index: 1 }))[0]
+    }
+    await page.getByLabel('Initialize Git').check()
+    await page.getByLabel('Framework setup').selectOption('Spec Kit Lean')
+    await page.getByRole('button', { name: 'Create project', exact: true }).click()
+    const setup = page.getByRole('dialog', { name: 'Framework setup' })
+    await setup.getByRole('status').waitFor()
+    await setup.getByLabel('Close dialog').click()
+    assert.deepEqual(await fs.readdir(fresh), ['.git'])
+    const port = server.url.port
+    await server.stop()
+    server = await startServer(data, port)
+    await page.reload()
+    await page.getByRole('button', { name: 'Resume setup' }).click()
+    assert.equal(await setup.getByLabel('Framework', { exact: true }).inputValue(), 'Spec Kit Lean')
+    if (process.env.SPEC_MANAGER_TEST_ONBOARDING_SETUP === '1') {
+      await setup.getByRole('button', { name: 'Approve and run setup' }).click()
+      await setup.getByRole('status').filter({ hasText: 'Verified' }).waitFor({ timeout: 120000 })
+      assert.ok((await fs.stat(path.join(fresh, '.devin/skills/speckit-specify/SKILL.md'))).isFile())
+    }
+    await setup.getByLabel('Close dialog').click()
+    await page.getByRole('button', { name: 'Register another project' }).click()
+    const form = page.getByRole('dialog', { name: 'Register project' })
+    await form.getByLabel('Project directory', { exact: true }).fill(project)
+    await form.getByRole('button', { name: 'Detect existing setup' }).click()
+    await form.getByText(/Detected SpecDD/).waitFor()
+    await form.getByRole('button', { name: 'Register project' }).click()
+    await setup.getByRole('status').filter({ hasText: 'Verified' }).waitFor()
+    await setup.getByLabel('Close dialog').click()
+    assert.equal(git('status', '--porcelain'), '')
+    assert.equal(await fs.readFile(path.join(project, '.specdd/bootstrap.md'), 'utf8'), custom)
+    await page.getByRole('button', { name: 'Register another project' }).click()
+    await form.getByLabel('Project source').selectOption('clone')
+    await form.getByLabel('Repository URL').fill(project)
+    await form.getByLabel('Project directory', { exact: true }).fill(clone)
+    await form.getByRole('button', { name: 'Clone project' }).click()
+    await page.getByRole('heading', { name: 'Cloned repository' }).waitFor()
+    assert.equal(await fs.readFile(path.join(clone, '.specdd/bootstrap.md'), 'utf8'), custom)
+    const state = await (await fetch(server.url.origin + '/api/state')).json()
+    assert.equal(state.projects.length, 3)
+    assert.equal(state.projects[0].model, selectedModel)
+    assert.deepEqual(state.projects.map(p => [p.agent, p.framework]), [
+      ['Devin CLI', 'Spec Kit Lean'], ['Codex', 'SpecDD'], ['Codex', 'SpecDD'],
+    ])
+    async function rejected(body, status) {
+      const response = await fetch(server.url.origin + '/api/projects', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      assert.equal(response.status, status)
+    }
+    await rejected({ source: 'new', root: project }, 409)
+    const unused = path.join(tmp, 'unused')
+    await rejected({ source: 'clone', root: unused, remote: 'https://token@example.invalid/repo' }, 400)
+    await rejected({ source: 'new', root: unused, agent: 'unknown' }, 400)
+    await assert.rejects(fs.stat(unused), { code: 'ENOENT' })
+  } finally {
+    await browser?.close()
+    await server.stop()
+  }
+})
+
+test('contextual settings persist project defaults, isolate feature changes and restore launcher focus', {timeout: 90000}, async t => {
+  const {tmp, project} = await fixture(t)
+  const metadata = path.join(tmp, 'settings')
+  await fs.mkdir(metadata)
+  await fs.mkdir(path.join(project, '.specdd'))
+  await fs.writeFile(path.join(project, '.specdd/bootstrap.md'), 'Version: 1.0')
+  for (const dir of ['one', 'two']) {
+    await fs.mkdir(path.join(project, dir))
+    await fs.writeFile(path.join(project, dir, 'feature.sdd'), 'Spec: ' + dir)
+  }
+  const windows = process.platform === 'win32'
+  const codex = path.join(tmp, windows ? 'codex.cmd' : 'codex')
+  const entry = windows ? path.join(tmp, 'node_modules/@openai/codex/bin/codex.js') : codex
+  await fs.mkdir(path.dirname(entry), {recursive:true})
+  if (windows) await fs.writeFile(codex, '')
+  await fs.writeFile(entry, `#!/usr/bin/env node
+if (process.argv[2] === 'login') { console.log('Not logged in'); process.exit(1) }
+if (process.argv[2] === '--version') console.log('1.0.0')
+if (process.argv[2] === 'debug') console.log(JSON.stringify({models:['base','other'].map(slug =>
+  ({slug, visibility:'list', supported_reasoning_levels:[{effort:'low'}]}))}))
+`, {mode:0o755})
+  const store = new WorkspaceStore(path.join(metadata, 'workspace.sqlite'))
+  store.setToolPaths({codex, git:path.join(tmp, windows ? 'git.exe' : 'git'), claude:path.join(tmp, windows ? 'claude.exe' : 'claude')})
+  store.db.exec('PRAGMA busy_timeout=3000')
+  let server = await startServer(metadata)
+  let browser
+  try {
+    browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined})
+    const page = await browser.newPage({viewport:{width:390,height:800}})
+    page.setDefaultTimeout(10000)
+    const field = name => page.getByLabel(name, {exact:true})
+    const button = name => page.getByRole('button', {name,exact:true})
+    const dialog = page.getByRole('dialog', {name:'Feature settings'})
+    const picker = page.getByTitle('Configure model and reasoning effort')
+    const focusIs = locator => locator.evaluate(el => el === document.activeElement)
+    await page.goto(server.url.href)
+    await field('Project directory').waitFor()
+    assert.ok(await focusIs(field('Project directory')))
+    await field('Project source').selectOption('clone')
+    await field('Repository URL').waitFor()
+    await page.getByText(/Configure Git in System health to clone/).waitFor()
+    assert.ok(await button('Clone project').isDisabled())
+    await field('Project source').selectOption('new')
+    assert.ok(await field('Initialize Git').isDisabled())
+    assert.equal(await field('Repository URL').count(), 0)
+    await field('Framework setup').selectOption('Spec Kit Lean')
+    const readiness = page.locator('.readiness-card')
+    await readiness.getByText('signed out', {exact:true}).waitFor()
+    await readiness.getByText('Lean preset', {exact:true}).waitFor()
+    const source = await page.getByRole('heading', {name:'Framework and agent'}).boundingBox()
+    const checks = await readiness.boundingBox()
+    assert.ok(checks.y > source.y && checks.x === (await page.locator('.registration-fields').boundingBox()).x)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+    await field('Project source').selectOption('existing')
+    await field('Project directory').fill(project)
+    await button('Register project').last().click()
+    await page.setViewportSize({width:1280,height:900})
+    await button('Project settings').click()
+    assert.equal(await field('Repository location').inputValue(), project)
+    await field('Project name').fill('Renamed project')
+    await button('Save project name').click()
+    await page.getByText('Project name saved.').waitFor()
+    await field('Model').selectOption('base')
+    await field('Reasoning effort').selectOption('low')
+    await field('Allow workspace edits').check()
+    await button('Save agent settings').click()
+    await page.getByText('Project agent settings saved.').waitFor()
+    const [registered] = store.projects()
+    const {id} = registered
+    const one = 'specdd:one', two = 'specdd:two'
+    assert.equal(registered.root, project)
+    await featureRow(page, one).click()
+    await picker.filter({hasText:'base · low'}).waitFor()
+    const workflow = field('Feature workflow version')
+    async function alternativeVersion() {
+      const current = await workflow.inputValue()
+      const ids = await workflow.locator('option').evaluateAll(options => options.map(option => option.value))
+      return ids.find(id => id !== current)
+    }
+    for (const launcher of [button('Feature settings'), picker, button('Workflow selection')]) {
+      await launcher.click()
+      await dialog.getByText(/Codex · Inherited/).waitFor()
+      await field('Model').selectOption('other')
+      await workflow.selectOption(await alternativeVersion())
+      await page.keyboard.press('Escape')
+      assert.ok(await focusIs(launcher))
+      assert.equal(store.selections(id,one).override.model, '')
+    }
+    await picker.click()
+    await field('Model').selectOption('other')
+    await button('Save agent settings').click()
+    await page.getByText('Feature model and reasoning saved.').waitFor()
+    const before = await workflow.inputValue()
+    const [target] = await workflow.selectOption(await alternativeVersion())
+    assert.notEqual(target, before)
+    await button('Preview workflow change').click()
+    await button('Apply workflow change').waitFor()
+    const chat = store.chats(id, one, 'Codex')[0]
+    const held = store.beginTurn(id,chat.id,'In progress',{model:'other',effort:''},'','Read only')
+    await button('Apply workflow change').click()
+    await dialog.getByRole('alert').filter({hasText:'conversation is running'}).waitFor()
+    assert.equal(store.selections(id,one).effective.model, 'other')
+    await dialog.getByText('Feature model and reasoning saved.').waitFor()
+    store.updateTurn(held, 'complete', 'Done', '')
+    await button('Preview workflow change').click()
+    await button('Apply workflow change').click()
+    await page.getByText('Feature workflow updated.').waitFor()
+    await page.keyboard.press('Escape')
+    await picker.filter({hasText:'other · Native effort'}).waitFor()
+    await featureRow(page, two).click()
+    await picker.filter({hasText:'base · low'}).waitFor()
+    await button('Workflow selection').click()
+    assert.equal(await workflow.inputValue(), before)
+    await page.keyboard.press('Escape')
+    await button('Project settings').click()
+    await field('Default for new features').selectOption(target)
+    await button('Preview workflow change').click()
+    await button('Apply workflow change').click()
+    await page.getByText('Default for future features updated.').waitFor()
+    const port = server.url.port
+    await server.stop()
+    server = await startServer(metadata, port)
+    await page.reload()
+    await button('Renamed project').waitFor()
+    await featureRow(page, one).click()
+    await picker.click()
+    assert.equal(await workflow.inputValue(), target)
+    await field('Model').selectOption('')
+    await button('Save agent settings').click()
+    await page.getByText('Feature model and reasoning saved.').waitFor()
+    await page.keyboard.press('Escape')
+    await picker.filter({hasText:'base · low'}).waitFor()
+    await button('Project settings').click()
+    await field('Allow workspace edits').waitFor()
+    assert.ok(await field('Allow workspace edits').isChecked())
+    assert.equal(await field('Project name').inputValue(), 'Renamed project')
+    assert.equal(await field('Default for new features').inputValue(), target)
+    await field('Coding agent').selectOption('Claude Code')
+    await button('Cancel agent change').click()
+    assert.equal(store.project(id).agent, 'Codex')
+    const turn = store.beginTurn(id,chat.id,'Test run',{model:'base',effort:'low'},'','Read only')
+    await field('Coding agent').selectOption('Claude Code')
+    await page.getByRole('checkbox',{name:/Switch to Claude Code/}).check()
+    await button('Save agent settings').click()
+    await page.getByRole('alert').filter({hasText:'conversation is running'}).waitFor()
+    store.updateTurn(turn, 'complete', 'Finished', '')
+    await button('Save agent settings').click()
+    await page.getByText('Project agent settings saved.').waitFor()
+    assert.equal(store.project(id).agent, 'Claude Code')
+    assert.equal(store.project(id).writable, 0)
+    assert.equal(store.history(chat.id).at(-1).reply, 'Finished')
+    assert.equal(await fs.readFile(path.join(project,'one/feature.sdd'),'utf8'), 'Spec: one')
+    await page.getByText('Set the Claude Code executable in System health.').waitFor()
+  } finally { await browser?.close(); await server.stop(); store.db.close() }
+})
+
+test('feature selection scopes chats and preview checkboxes update only native task lines', { timeout: 45000 }, async t => {
+  const { tmp, project } = await fixture(t)
+  const feature = 'specs/001-search'
+  await fs.mkdir(path.join(project, '.specify/memory'), { recursive: true })
+  await fs.writeFile(path.join(project, '.specify/memory/constitution.md'), '# Constitution')
+  await fs.mkdir(path.join(project, feature), { recursive: true })
+  const taskFile = path.join(project, feature, 'tasks.md')
+  const tasks = '# Tasks\r\n- [ ] Verify results\r\n\r\n~~~text\r\n- [ ] Example\r\n~~~\r\n'
+  await fs.writeFile(taskFile, tasks)
+  const server = await startServer(path.join(tmp, 'metadata'))
+  let browser
+  try {
+    browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
+    const page = await browser.newPage()
+    await page.goto(server.url.href)
+    await page.getByLabel('Project directory', { exact: true }).fill(project)
+    await page.getByRole('button', { name: 'Register project', exact: true }).last().click()
+    await featureRow(page, 'speckit:' + feature).click()
+    const checkbox = page.getByRole('checkbox', { name: 'Verify results' })
+    await checkbox.click()
+    await page.waitForFunction(() => document.querySelector('.markdown input')?.checked)
+    assert.equal(await fs.readFile(taskFile, 'utf8'), tasks.replace('[ ] Verify', '[x] Verify'))
+    assert.equal(await page.getByRole('checkbox').count(), 1)
+    await page.getByRole('button', { name: 'Manage conversations' }).click()
+    await page.getByLabel('New conversation name').fill('Feature review')
+    await page.getByRole('button', { name: 'New chat' }).click()
+    await page.getByRole('button', { name: 'Feature review' }).waitFor({ state: 'attached' })
+    const first = await page.locator('[data-chat][aria-current=true]').getAttribute('data-chat')
+    await featureRow(page, '').click()
+    await page.getByRole('button', { name: 'Manage conversations' }).click()
+    await page.getByLabel('New conversation name').fill('Project planning')
+    await page.getByRole('button', { name: 'New chat' }).click()
+    await page.getByRole('button', { name: 'Project planning' }).waitFor({ state: 'attached' })
+    assert.notEqual(await page.locator('[data-chat][aria-current=true]').getAttribute('data-chat'), first)
+    await featureRow(page, 'speckit:' + feature).click()
+    await page.getByRole('button', { name: 'Feature review' }).waitFor({ state: 'attached' })
+    assert.equal(await page.locator('[data-chat][aria-current=true]').getAttribute('data-chat'), first)
+    await page.getByRole('button', { name: 'Manage conversations' }).click()
+    await page.getByRole('button', { name: 'Edit conversation' }).click()
+    await page.getByLabel('Conversation title').fill('Search review')
+    await page.getByRole('textbox', { name: 'Workflow stage', exact: true }).fill('Plan')
+    await page.getByRole('button', { name: 'Save conversation' }).click()
+    await page.getByRole('button', { name: 'Search review', exact: true }).waitFor({ state: 'attached' })
+    await page.getByRole('button', { name: 'Archive chat' }).click()
+    await page.getByText('Archived conversation', { exact: true }).waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Send to Codex' }).count(), 0)
+    await page.getByRole('button', { name: 'Restore chat' }).click()
+    await page.getByRole('button', { name: 'Send to Codex' }).waitFor()
+  } finally {
+    await browser?.close()
+    await server.stop()
+  }
+})
+
+
+test('live API preserves feature history and overrides across restart and a confirmed agent switch', {
+  skip: process.env.SPEC_MANAGER_TEST_M3 !== '1', timeout: 180000,
+}, async t => {
+  const { tmp, project } = await fixture(t)
+  await fs.mkdir(path.join(project, '.specify/memory'), { recursive: true })
+  await fs.writeFile(path.join(project, '.specify/memory/constitution.md'), '# Constitution')
+  for (const name of ['001-first', '002-second']) {
+    await fs.mkdir(path.join(project, 'specs', name), { recursive: true })
+    await fs.writeFile(path.join(project, 'specs', name, 'spec.md'), '# ' + name)
+  }
+  const metadata = path.join(tmp, 'metadata')
+  let server = await startServer(metadata)
+  let browser
+  try {
+    const req = async (url, method = 'GET', data) => {
+      const r = await fetch(server.url.origin + url, {
+        method, headers: data ? { 'Content-Type': 'application/json' } : {}, body: data && JSON.stringify(data),
+      })
+      return { status: r.status, data: await r.json() }
+    }
+    const registered = await req('/api/projects', 'POST', { root: project })
+    const base = '/api/projects/' + registered.data.id
+    const first = 'speckit:specs/001-first'
+    const second = 'speckit:specs/002-second'
+    await req(base + '/workspace')
+    const defaults = await req(base + '/chats?scope=' + first)
+    assert.deepEqual(defaults.data.map(c => c.title), ['General'])
+    const one = defaults.data[0].id
+    const two = (await req(base + '/chats?scope=' + first, 'POST', { title: 'Other topic' })).data.id
+    const settings = (agent, scope = '') => base + '/agent-settings?' + new URLSearchParams({ agent, scope })
+    const codex = await req(settings('Codex', first))
+    const model = codex.data.models.find(m => m.efforts.includes('low'))
+    assert.ok(model, 'Codex reported a selectable model with low reasoning')
+    const selected = { expectedAgent: 'Codex', model: model.id, effort: 'low', writable: false }
+    browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
+    const page = await browser.newPage()
+    await page.goto(server.url.href)
+    await featureRow(page, first).click()
+    await page.getByRole('button',{name:'Feature settings'}).click()
+    await page.getByLabel('Model',{exact:true}).selectOption(selected.model)
+    await page.getByLabel('Reasoning effort',{exact:true}).selectOption(selected.effort)
+    await page.getByRole('button',{name:'Save agent settings'}).click()
+    await page.getByText('Feature model and reasoning saved.').waitFor()
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({state:'hidden'})
+    assert.deepEqual((await req(settings('Codex', first) + '&effective=1')).data,{model:model.id,effort:'low'})
+    assert.equal((await req(settings('Codex', second) + '&effective=1')).data.model, '')
+    const chat = id => base + '/chats/' + id
+    assert.equal((await req(chat(one), 'PATCH', { title: 'Review', stage: 'Plan', archived: false })).status, 200)
+    const prompt = 'Reply with just OK. Do not use any tools.'
+    const run = async (id, text = prompt) => {
+      const started = await req(chat(id) + '/turns', 'POST', { prompt: text })
+      assert.equal(started.status, 202, JSON.stringify(started.data))
+      return started.data.id
+    }
+    const completed = async (id, turnId) => {
+      const deadline = Date.now() + 45000
+      while (Date.now() < deadline) {
+        const item = (await req(chat(id))).data.find(t => t.id === turnId)
+        if (item?.status !== 'running') return item
+        await new Promise(resolve => setTimeout(resolve, 200))
+      }
+      throw new Error('Agent did not finish within 45 seconds')
+    }
+    const turn = await run(one)
+    const change = { expectedAgent: 'Codex', model: '', effort: '', writable: false, confirmed: true }
+    assert.equal((await req(settings('Devin CLI'), 'PUT', change)).status, 409)
+    assert.equal((await req(base + '/document?path=spec.md', 'PUT', { content: 'busy', revision: null })).status, 409)
+    const result = await completed(one, turn)
+    assert.equal(result.status, 'complete', result.detail)
+    assert.equal(result.model, model.id)
+    assert.equal(result.effort, 'low')
+    assert.equal(result.stage, 'Plan')
+    const next = await completed(two, await run(two, 'Reply with just SECOND. Do not use tools.'))
+    assert.equal(next.status, 'complete', next.detail)
+    const port = server.url.port
+    await server.stop()
+    server = await startServer(metadata, port)
+    assert.deepEqual((await req(chat(one))).data.map(t => t.id), [turn])
+    assert.deepEqual((await req(chat(two))).data.map(t => t.id), [next.id])
+    assert.equal((await req(settings('Devin CLI'), 'PUT', { ...change, confirmed: false })).status, 409)
+    await page.goto(server.url.href)
+    await page.getByRole('button', { name: 'Project settings' }).click()
+    await page.getByLabel('Coding agent').selectOption('Devin CLI')
+    await page.getByRole('checkbox', { name: /Switch to Devin CLI/ }).check()
+    await page.getByRole('button', { name: 'Save agent settings' }).click()
+    await page.getByText('Project agent settings saved.').waitFor()
+    await page.getByRole('button',{name:'Workspace',exact:true}).click()
+    await page.locator('.feature-meta').getByText('Devin CLI', { exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Project settings' }).click()
+    const devinModel = page.getByLabel('Model',{exact:true})
+    await devinModel.waitFor()
+    assert.ok(await devinModel.locator('option').count() > 1,'Expected the real Devin variant catalog')
+    await devinModel.selectOption({index:1})
+    assert.equal(await page.getByLabel('Reasoning effort',{exact:true}).isDisabled(),true)
+    await page.getByRole('button',{name:'Workspace',exact:true}).click()
+    assert.equal((await req(settings('Devin CLI', first) + '&effective=1')).data.model, '')
+    await req(base + '/workspace')
+    const chats = (await req(base + '/chats?scope=' + first)).data
+    assert.ok(chats.some(c => c.id === one && c.agent === 'Codex'))
+    const fresh = chats.find(c => c.agent === 'Devin CLI')
+    assert.ok(fresh && fresh.id !== one)
+    assert.equal((await req(chat(one) + '/turns', 'POST', { prompt })).status, 409)
+    const devin = await completed(fresh.id, await run(fresh.id))
+    assert.equal(devin.status, 'complete', devin.detail)
+    assert.match(devin.reply, /OK/i)
+    assert.equal((await req(base + '/document?path=specs/001-first/spec.md')).data.content, '# 001-first')
+    assert.equal((await req(settings('Claude Code'), 'PUT', { ...change, expectedAgent: 'Devin CLI' })).status, 200)
+    const claude = (await req(base + '/chats', 'POST', { title: 'Claude check' })).data
+    const reply = await completed(claude.id, await run(claude.id))
+    if (reply.status === 'complete') assert.match(reply.reply, /OK/i)
+    else assert.match(reply.detail, /Claude sign-in is required/)
+  } finally {
+    await browser?.close()
+    await server.stop()
+  }
+})
+
+test('system health reports live tools and saved overrides survive restart', { timeout: 90000 }, async t => {
+  const { tmp } = await fixture(t)
+  const data = path.join(tmp, 'metadata')
+  let server = await startServer(data)
+  let browser
+  try {
+    browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
+    const page = await browser.newPage()
+    async function openHealth() {
+      await page.goto(server.url.href)
+      await page.getByRole('button', { name: 'Settings', exact: true }).click()
+      await page.getByRole('button', { name: 'System health' }).click()
+      await page.getByLabel('Framework to check').selectOption('SpecDD')
+      await page.getByRole('heading', { name: 'Required tools' }).waitFor()
+    }
+    await openHealth()
+    const node = page.locator('details').filter({ has: page.getByText('Node.js', { exact: true }) })
+    await node.locator('summary').click()
+    const input = page.getByLabel('Node.js executable override')
+    if (process.env.SPEC_MANAGER_TEST_OLD_NODE) {
+      await input.fill(process.env.SPEC_MANAGER_TEST_OLD_NODE)
+      await page.getByRole('button', { name: 'Save paths and check' }).click()
+      await node.locator('summary').getByText('Update required').waitFor()
+      await node.getByText('Minimum version 22.0').waitFor()
+    }
+    const missing = path.join(tmp, 'missing', path.basename(process.execPath))
+    await input.fill(missing)
+    await page.getByRole('button', { name: 'Save paths and check' }).click()
+    await node.locator('summary').getByText('Missing').waitFor()
+    await server.stop()
+    server = await startServer(data)
+    await openHealth()
+    await node.locator('summary').click()
+    assert.equal(await input.inputValue(), missing)
+    await input.fill('')
+    await page.getByRole('button', { name: 'Save paths and check' }).click()
+    await node.locator('summary').getByText('Available').waitFor()
+    assert.ok((await node.locator('code').textContent()).length > 0)
+  } finally {
+    await browser?.close()
+    await server.stop()
+  }
+})
+
+test(
+  'register, edit, handle external changes and reopen after a server restart',
+  { timeout: 90000 },
+  async (t) => {
+    const { tmp, project } = await fixture(t)
+    const data = path.join(tmp, 'metadata')
+    let server = await startServer(data)
+    let browser
+    try {
+      browser = await chromium.launch({
+        headless: true,
+        executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined,
+      })
+      const page = await browser.newPage({
+        viewport: { width: 1360, height: 850 },
+      })
+      const errors = []
+      page.on('pageerror', (e) => errors.push(e.message))
+      await page.goto(server.url.href)
+      await page.getByLabel('Project directory', { exact: true }).fill(project)
+      await page
+        .getByRole('button', { name: 'Register project', exact: true })
+        .last()
+        .click()
+      await page
+        .getByRole('heading', { name: 'Original', exact: true })
+        .waitFor()
+      await page.getByRole('button', { name: 'Edit source' }).click()
+      await page.getByLabel('Document source').fill('# Saved in browser\n')
+      await page.getByRole('button', { name: 'Save changes' }).click()
+      await page.getByRole('heading', { name: 'Saved in browser' }).waitFor()
+      const file = path.join(project, 'spec.md')
+      assert.equal(await fs.readFile(file, 'utf8'), '# Saved in browser\r\n')
+      await fs.writeFile(file, '# External refresh\n')
+      await page.getByRole('heading', { name: 'External refresh' }).waitFor()
+      await page.getByRole('button', { name: 'Edit source' }).click()
+      await page.getByLabel('Document source').fill('# My unsaved draft')
+      await fs.writeFile(file, '# Another edit')
+      await page.getByRole('button', { name: 'View disk version' }).click()
+      assert.equal(
+        await page.locator('.notice pre').textContent(),
+        '# Another edit',
+      )
+      assert.equal(
+        await page.getByLabel('Document source').inputValue(),
+        '# My unsaved draft',
+      )
+      await page
+        .getByRole('button', { name: 'Keep draft against this version' })
+        .click()
+      await page.getByRole('button', { name: 'Save changes' }).click()
+      await page.getByRole('heading', { name: 'My unsaved draft' }).waitFor()
+      assert.equal(await fs.readFile(file, 'utf8'), '# My unsaved draft')
+      await page.getByRole('button', { name: 'New document' }).click()
+      await page.getByLabel('Repository-relative path').fill('second.sdd')
+      await page.getByRole('button', { name: 'Create document' }).click()
+      await page.locator('.path').filter({ hasText: 'second.sdd' }).waitFor()
+      await page.getByRole('button', { name: 'Settings', exact: true }).click()
+      await page.getByLabel('Appearance').selectOption('light')
+      await page.getByRole('button', { name: 'Save settings' }).click()
+      await page.waitForFunction(
+        () => document.documentElement.dataset.theme === 'light',
+      )
+      const port = server.url.port
+      await server.stop()
+      server = await startServer(data, port)
+      await page.reload()
+      await page.locator('.path').filter({ hasText: 'second.sdd' }).waitFor()
+      await page.getByRole('heading', { name: 'Project with spaces' }).waitFor()
+      await page.waitForFunction(
+        () => document.documentElement.dataset.theme === 'light',
+      )
+      await fs.rename(
+        path.join(project, 'second.sdd'),
+        path.join(project, 'renamed.sdd'),
+      )
+      await page.getByText('The file was moved or deleted on disk.').waitFor()
+      await page
+        .locator('.tabs')
+        .getByRole('button', { name: 'renamed.sdd' })
+        .click()
+      await fs.unlink(path.join(project, 'renamed.sdd'))
+      await page.getByText('The file was moved or deleted on disk.').waitFor()
+      await page.getByRole('button', { name: 'Documents panel' }).click()
+      assert.equal(
+        await page
+          .getByRole('region', { name: 'Documents', exact: true })
+          .count(),
+        0,
+      )
+      await page.getByRole('button', { name: 'Documents panel' }).click()
+      const divider = page.getByRole('separator').first()
+      const sidebar = page.getByRole('region', { name: 'Navigation' })
+      const oldWidth = (await sidebar.boundingBox()).width
+      await divider.press('ArrowRight')
+      assert.ok((await sidebar.boundingBox()).width > oldWidth)
+      assert.deepEqual(errors, [])
+    } finally {
+      await browser?.close()
+      await server.stop()
+    }
+  },
+)
+
+test('native Lean onboarding and feature form, SpecDD chat creation and durable feature identity', {
+  skip: !process.env.SPEC_MANAGER_M4_EXAMPLE, timeout: 360000,
+}, async t => {
+  const { tmp } = await fixture(t)
+  const lean = path.join(tmp, 'Lean workspace')
+  const specdd = path.join(tmp, 'SpecDD example')
+  await fs.mkdir(lean)
+  execFileSync('git', ['init', '--quiet'], { cwd: lean })
+  await fs.cp(process.env.SPEC_MANAGER_M4_EXAMPLE, specdd, { recursive: true, filter: p => path.basename(p) !== '.git' })
+  const data = path.join(tmp, 'metadata')
+  let server = await startServer(data)
+  let browser
+  try {
+    async function request(route, method = 'GET', body) {
+      const res = await fetch(server.url.origin + route, { method, headers: body && { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })
+      const result = await res.json()
+      assert.ok(res.ok, route + ' ' + JSON.stringify(result))
+      return result
+    }
+    const state = await request('/api/state')
+    if (process.env.SPEC_MANAGER_M4_SPEC_DD_CLI) await request('/api/environment/paths', 'PUT', { specdd: process.env.SPEC_MANAGER_M4_SPEC_DD_CLI })
+    await request('/api/settings', 'PUT', { ...state.settings, agent: 'Devin CLI' })
+    browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
+    const page = await browser.newPage()
+    await page.goto(server.url.href)
+    async function register(root, framework = '') {
+      await page.getByLabel('Project directory', { exact: true }).fill(root)
+      if (framework) await page.getByLabel('Framework setup', { exact: true }).selectOption(framework)
+      await page.getByRole('button', { name: 'Register project', exact: true }).last().click()
+      if (framework) {
+        const dialog = page.getByRole('dialog', { name: 'Framework setup' })
+        await dialog.getByRole('button', { name: 'Approve and run setup' }).click()
+        await dialog.getByRole('status').filter({ hasText: 'Verified' }).waitFor({ timeout: 120000 })
+        await dialog.getByRole('button', { name: 'Close dialog' }).click()
+      }
+      await page.getByRole('button', { name: 'Project settings' }).click()
+      await page.getByLabel('Allow workspace edits').check()
+      await page.getByRole('button', { name: 'Save agent settings' }).click()
+      await page.getByText('Project agent settings saved.').waitFor()
+      await page.getByRole('button',{name:'Workspace',exact:true}).click()
+      const projects = (await request('/api/state')).projects
+      return '/api/projects/' + projects.find(p => p.root === root).id
+    }
+    async function awaitArtifact(base, relative, root) {
+      const chat = await page.locator('[data-chat][aria-current=true]').getAttribute('data-chat')
+      const deadline = Date.now() + 90000
+      let turn
+      while (Date.now() < deadline) {
+        turn = (await request(base + '/chats/' + chat)).at(-1)
+        if (turn?.requests?.length) await answerPermission(page,turn.requests[0])
+        if (turn && turn.status !== 'running') break
+        await new Promise(resolve => setTimeout(resolve, 300))
+      }
+      assert.equal(turn?.status, 'complete', JSON.stringify(turn))
+      const workspace = await request(base + '/workspace')
+      const matches = workspace.frameworks.flatMap(f => f.features).filter(f => f.documents.includes(relative))
+      assert.equal(matches.length, 1, JSON.stringify({ reply: turn.reply, detail: turn.detail, path: relative }))
+      const feat = matches[0]
+      const conv = await request(base + '/chats?scope=' + encodeURIComponent(feat.key))
+      assert.deepEqual(conv.map(c => c.title), ['General'])
+      return { key: feat.key, chat: conv[0].id, source: await fs.readFile(path.join(root, relative), 'utf8') }
+    }
+    const kitBase = await register(lean, 'Spec Kit Lean')
+    const kit = (await request(kitBase + '/workspace')).frameworks[0]
+    assert.equal(kit.name, 'Spec Kit Lean')
+    assert.ok(kit.actions.find(a => a.id === 'specify').document.startsWith('.devin/'))
+    assert.ok(!kit.templates.some(t => t.document === '.specify/templates/spec-template.md'))
+    await page.getByRole('button', { name: 'New feature', exact: true }).click()
+    await page.getByLabel('Feature name').fill('Saved filters')
+    await page.getByLabel('Feature description').fill('Specify how a user saves a named search filter. Use native file editing tools, without shell commands. The requested directory is specs/saved-filters.')
+    const kitPath = 'specs/saved-filters/spec.md'
+    await page.getByLabel('New specification path').fill(kitPath)
+    await page.getByRole('button', { name: 'Create feature' }).click()
+    const one = await awaitArtifact(kitBase, kitPath, lean)
+    assert.match(one.source, /filter/i)
+    execFileSync('git', ['switch', '-c', 'acceptance/filters'], { cwd: lean })
+    assert.equal((await request(kitBase + '/workspace')).branch, 'acceptance/filters')
+    await page.getByRole('button', { name: 'Register another project' }).click()
+    const sddBase = await register(specdd)
+    await featureRow(page, 'specdd:src/services').click()
+    await page.getByRole('button', { name: 'Search documents' }).click()
+    await page.locator('.file-row').filter({ hasText: 'storage.sdd' }).click()
+    await page.getByRole('heading', { name: 'Owns', exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Structured view' }).click()
+    await page.getByRole('heading', { name: 'Owns', exact: true }).waitFor()
+    await featureRow(page, '').click()
+    await page.getByRole('button', { name: 'Manage conversations' }).click()
+    await page.getByLabel('New conversation name').fill('Label specification')
+    await page.getByRole('button', { name: 'New chat' }).click()
+    await page.locator('[data-chat][aria-current=true]').filter({hasText:'Label specification'}).waitFor({state:'attached'})
+    const message = page.getByLabel('Message', { exact: true })
+    await message.fill('/specdd.c')
+    await page.getByRole('button', { name: '/specdd.create', exact: true }).click()
+    assert.equal(await message.inputValue(), '/specdd.create ')
+    const sddPath = 'src/services/label.sdd'
+    await message.fill('Create a new feature for todo labels. Write only the new native specification src/services/label.sdd describing how labels are normalized. Use native file editing tools without shell commands. Do not implement it.')
+    await page.getByRole('button', { name: 'Send to Devin CLI' }).click()
+    await page.locator('.turn').waitFor()
+    const two = await awaitArtifact(sddBase, sddPath, specdd)
+    assert.match(two.source, /^Spec:/m)
+    await featureRow(page, two.key).click()
+    await page.getByRole('button', { name: 'Feature details' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Feature details' })
+    await dialog.getByLabel('Associated branch').fill('labels')
+    await dialog.getByLabel('src/models/todo.sdd', { exact: true }).check()
+    await dialog.getByRole('button', { name: 'Save feature details' }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    const port = server.url.port
+    await server.stop()
+    server = await startServer(data, port)
+    for (const [base, relative, original] of [[kitBase, kitPath, one], [sddBase, sddPath, two]]) {
+      const matches = (await request(base + '/workspace')).frameworks.flatMap(f => f.features).filter(f => f.documents.includes(relative))
+      assert.deepEqual(matches.map(f => f.key), [original.key])
+      if (original === two) {
+        assert.deepEqual(matches[0].linked, ['src/models/todo.sdd'])
+        assert.equal(matches[0].branch, 'labels')
+      }
+      const chats = await request(base + '/chats?scope=' + encodeURIComponent(original.key))
+      assert.deepEqual(chats.map(c => c.id), [original.chat])
+    }
+  } finally {
+    await browser?.close()
+    await server.stop()
+  }
+})
+
+test('scoped navigation follows a live turn, its native question and changed document across restart', { timeout: 90000 }, async t => {
+  const { tmp, project } = await fixture(t)
+  const metadata = path.join(tmp, 'metadata')
+  const other = path.join(tmp, 'Second project')
+  const first = 'specs/001-search', second = 'specs/002-sort'
+  const changedPath = first + '/plan.md'
+  for (const folder of [metadata, other, ...[first, second, '.specify/memory', '.claude/commands'].map(p => path.join(project, p))])
+    await fs.mkdir(folder, { recursive: true })
+  await fs.writeFile(path.join(project, '.specify/memory/constitution.md'), '# Project principles')
+  await fs.writeFile(path.join(project, '.claude/commands/speckit.plan.md'), 'Plan the feature.')
+  await fs.writeFile(path.join(project, first, 'spec.md'), '# Search requirements')
+  await fs.writeFile(path.join(project, second, 'spec.md'), '# Sort requirements')
+  await fs.writeFile(path.join(other, 'spec.md'), '# Second repository')
+  const win = process.platform === 'win32'
+  const executable = path.join(tmp, win ? 'claude.cmd' : 'claude')
+  const script = win ? path.join(tmp, 'node_modules/@anthropic-ai/claude-code/cli.js') : executable
+  await fs.mkdir(path.dirname(script), { recursive: true })
+  if (win) await fs.writeFile(executable, '')
+  await fs.writeFile(script, `#!/usr/bin/env node
+const fs = require('node:fs')
+if (!process.argv.includes('-p')) process.exit(0)
+const emit = frame => console.log(JSON.stringify(frame))
+const file = ${JSON.stringify(changedPath)}
+require('node:readline').createInterface({ input: process.stdin }).on('line', line => {
+  const frame = JSON.parse(line)
+  if (frame.type === 'user') {
+    fs.appendFileSync('runs.jsonl', JSON.stringify(frame.message.content) + '\\n')
+    emit({type:'stream_event',event:{delta:{type:'text_delta',text:'Checking the plan.'}}})
+    emit({type:'control_request',request_id:'q',request:{subtype:'can_use_tool',tool_name:'AskUserQuestion',
+      input:{questions:[{header:'Plan question',question:'Include filters?',options:[{label:'Include'}]}]}}})
+  } else if (frame.type === 'control_response') {
+    emit({type:'assistant',message:{content:[{type:'tool_use',name:'Write',id:'edit',input:{file_path:file}}]}})
+    fs.writeFileSync(file, '# Filter implementation plan')
+    emit({type:'user',message:{content:[{type:'tool_result',tool_use_id:'edit',content:'OK'}]}})
+    emit({type:'result',subtype:'success'})
+  }
+})
+`, { mode: 0o755 })
+  const store = new WorkspaceStore(path.join(metadata, 'workspace.sqlite'))
+  const id = store.register(project, 'Search project', 'Claude Code').id
+  store.register(other, 'Other project', 'Codex')
+  store.setToolPaths({ claude: executable })
+  store.configureAgent(id, '', 'Claude Code', 'Claude Code', { model: '', effort: '' }, true, false)
+  const chat = store.createChat(id, 'speckit:' + first, 'Claude Code', 'Plan discussion')
+  const sort = store.createChat(id, 'speckit:' + second, 'Claude Code', 'Sorting discussion')
+  const general = store.createChat(id, '', 'Claude Code', 'Project decisions')
+  const old = store.createChat(id, '', 'Codex', 'Earlier discussion')
+  for (const c of [sort, general, old]) {
+    const turn = store.beginTurn(id, c.id, c.title, { model: '', effort: '' }, '', '')
+    if (c === general) store.turnMetadata(turn, { model: '', effort: '' }, ['File · legacy.md', {path:'retired.md', operation:'deleted'}])
+    store.updateTurn(turn, 'complete', c.title + ' reply', '')
+  }
+  store.db.close()
+  let server = await startServer(metadata)
+  let browser
+  try {
+    browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
+    const page = await browser.newPage({ viewport: {width: 1440, height: 900} })
+    page.setDefaultTimeout(10000)
+    const button = name => page.getByRole('button', { name, exact: true })
+    const selected = page.locator('[data-chat][aria-current=true]')
+    const draft = page.getByLabel('Message', {exact: true})
+    const history = async () => (await fetch(server.url.origin + '/api/projects/' + id + '/chats/' + chat.id)).json()
+    await page.goto(server.url.href)
+    await button(chat.title).click()
+    await draft.fill('Include empty queries.')
+    await button('Commands').click()
+    await button('/speckit.plan').click()
+    assert.equal(await draft.inputValue(), '/speckit.plan Include empty queries.')
+    await draft.fill((await draft.inputValue()) + ' Check filters.')
+    assert.deepEqual(await history(), [])
+    await assert.rejects(fs.access(path.join(project, 'runs.jsonl')), {code: 'ENOENT'})
+    await draft.press('Control+Enter')
+    await draft.press('Control+Enter')
+    await page.getByText('Checking the plan.', { exact: true }).waitFor()
+    await button('Include').waitFor()
+    let release, started
+    const gate = new Promise(resolve => { release = resolve })
+    const pending = new Promise(resolve => { started = resolve })
+    await page.route('**/chats/' + sort.id, async route => {
+      const response = await route.fetch()
+      started()
+      await gate
+      await route.fulfill({response})
+    }, {times: 1})
+    await featureRow(page, 'speckit:' + second).click()
+    await pending
+    await page.getByRole('heading', {name: 'Sort requirements'}).waitFor()
+    await featureRow(page, '').click()
+    await page.getByText('Project decisions reply', {exact: true}).waitFor()
+    release()
+    await page.getByRole('heading', {name: 'Project principles'}).waitFor()
+    await page.getByRole('heading', {name: general.title}).waitFor()
+    assert.equal(await selected.getAttribute('data-chat'), general.id)
+    await page.getByText('File deleted · retired.md', {exact:true}).waitFor()
+    await page.getByText('Execution events', {exact:true}).click()
+    await page.getByText('File · legacy.md', {exact:true}).waitFor()
+    assert.equal(await page.locator('.file-event').count(), 0)
+    assert.equal(await page.getByText('Sorting discussion reply', {exact:true}).count(), 0)
+    await page.locator('[data-chat="' + old.id + '"]').click()
+    await page.getByText('Conversation from a previous project agent').waitFor()
+    assert.equal(await draft.count(), 0)
+    await button('Other project').click()
+    await page.getByRole('heading', {name: 'Second repository'}).waitFor()
+    await button('Search project').click()
+    await featureRow(page, 'speckit:' + first).click()
+    await page.getByRole('heading', {name: 'Search requirements'}).waitFor()
+    await button('Edit source').click()
+    await page.getByLabel('Document source').fill('# Unsaved requirements')
+    await button('Include').click()
+    await page.getByText('completed', { exact: true }).waitFor()
+    assert.equal((await history()).length, 1)
+    assert.equal((await fs.readFile(path.join(project, 'runs.jsonl'), 'utf8')).trim().split('\n').length, 1)
+    await button('Open document →').click()
+    const disk = await fs.readFile(path.join(project, changedPath), 'utf8')
+    await page.getByRole('heading', {name: disk.slice(2), exact: true}).waitFor()
+    await page.locator('.tabs').getByRole('button', {name:'Specification'}).click()
+    assert.equal(await page.getByLabel('Document source').inputValue(), '# Unsaved requirements')
+    await page.getByLabel('Document source').fill('# Search requirements')
+    await draft.fill('A later question')
+    await draft.press('Meta+Enter')
+    await button('Include').waitFor()
+    await button('Cancel turn').click()
+    await page.getByText('cancelled', {exact: true}).waitFor()
+    await button('Manage conversations').click()
+    await button('Archive chat').click()
+    await page.getByText('Archived conversation', {exact:true}).waitFor()
+    const port = server.url.port
+    await server.stop()
+    server = await startServer(metadata, port)
+    await page.reload()
+    await page.getByRole('heading', {name:chat.title}).waitFor()
+    await page.getByText('Archived conversation', {exact:true}).waitFor()
+    assert.equal(await selected.getAttribute('data-chat'), chat.id)
+    await button('Manage conversations').click()
+    await button('Restore chat').click()
+    await draft.waitFor()
+    await button('Open document →').click()
+    await page.getByRole('heading', {name:disk.slice(2), exact:true}).waitFor()
+    assert.deepEqual((await history()).map(turn => turn.status), ['complete', 'cancelled'])
+  } finally {
+    await browser?.close()
+    await server.stop()
+  }
+})
+
+test('chat Markdown renders incremental and saved turns in both workspace themes', { timeout: 60000 }, async t => {
+  let store, server, browser
+  t.after(async () => {
+    await browser?.close()
+    await server?.stop()
+    store?.db.close()
+  })
+  const { tmp, project } = await fixture(t)
+  const metadata = path.join(tmp, 'metadata')
+  await fs.mkdir(metadata)
+  store = new WorkspaceStore(path.join(metadata, 'workspace.sqlite'))
+  const projectId = store.register(project, 'Markdown project', 'Codex').id
+  const chat = store.createChat(projectId, '', 'Codex', 'Formatting')
+  const settings = { model: '', effort: '' }
+  const old = store.beginTurn(projectId, chat.id, 'Earlier question', settings, '', '')
+  store.updateTurn(old, 'complete', 'Plain text history', '')
+  server = await startServer(metadata)
+  browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  page.setDefaultTimeout(8000)
+  const button = name => page.getByRole('button', { name, exact: true })
+  const prompt = [
+    '# Review', '**Please** check *formatting*, ~~obsolete~~ and `inline code`.  \nNext line.',
+    '> Quoted text', '1. Parent\n   - [x] Done\n   - [ ] Pending\n   - \\[x] Literal marker',
+    '---', '[Guide](https://example.org/guide) and www.example.org',
+    '![Pixel](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==)',
+    '<span>literal HTML</span> and [blocked](javascript:void(0))', '    indented',
+  ].join('\n\n')
+  const wide = 'abcdefghij'.repeat(30)
+  const code = '    ' + wide
+  const first = 'Reading the source.\n\n'.repeat(45) + '``'
+  const second = '`txt\n' + code + '\n```\n\n| Field | Value |\n| --- | --- |\n| Partial'
+  const last = ' row | ' + wide + ' |\n\nRead `config` at https://example.org/' + wide
+  let turn
+  // Drive the agent side at known boundaries. The UI submits the prompt and
+  // polls the normal history endpoint backed by the fixture database.
+  await page.route('**/chats/' + chat.id + '/turns', async route => {
+    turn = store.beginTurn(projectId, chat.id, route.request().postDataJSON().prompt, settings, '', '')
+    store.updateTurn(turn, 'running', first, '')
+    await route.fulfill({ json: { id: turn } })
+  })
+  await page.goto(server.url.href)
+  await button(chat.title).click()
+  await page.getByText('Plain text history', {exact:true}).waitFor()
+  await page.getByLabel('Message', {exact:true}).fill(prompt)
+  await button('Send to Codex').click()
+  const message = page.locator('.turn').last()
+  const user = message.locator('.user-message')
+  const reply = message.locator('.chat-message:not(.user-message)')
+  await reply.getByText('``', {exact:true}).waitFor()
+  const transcript = page.locator('.turns')
+  assert.ok(await transcript.evaluate(el => el.scrollTop > 0))
+  await transcript.evaluate(el => new Promise(resolve => {
+    el.addEventListener('scroll', resolve, {once:true})
+    el.scrollTop = 0
+  }))
+  store.updateTurn(turn, 'running', first + second, '')
+  await reply.getByRole('cell', {name:'Partial', exact:true}).waitFor()
+  assert.equal(await reply.locator('pre code.language-txt').textContent(), code + '\n')
+  store.updateTurn(turn, 'complete', first + second + last, '')
+  await reply.getByRole('cell', {name:'Partial row', exact:true}).waitFor()
+  assert.equal(await transcript.evaluate(el => el.scrollTop), 0)
+  assert.equal(await user.locator('h1').textContent(), 'Review')
+  for (const selector of ['strong', 'em', 's', 'br', 'blockquote', 'ol ul', 'hr', 'img[alt="Pixel"]', 'pre code']) {
+    assert.equal(await user.locator(selector).count(), 1, selector)
+  }
+  assert.equal(await user.locator('img').evaluate(el => el.naturalWidth), 1)
+  assert.equal(await user.getByRole('link').count(), 2)
+  assert.equal(await user.getByRole('link', {name:'www.example.org'}).getAttribute('href'), 'http://www.example.org')
+  assert.ok((await user.textContent()).includes('<span>literal HTML</span>'))
+  assert.equal(await user.locator('span').count(), 0)
+  const done = user.getByRole('checkbox', {name:'Done', exact:true})
+  assert.ok(await done.isDisabled())
+  await done.click({force:true})
+  assert.ok(await done.isChecked())
+  assert.equal(await user.getByRole('checkbox').count(), 2)
+  assert.equal(await user.getByRole('checkbox', {name:'Pending'}).isChecked(), false)
+  assert.equal(await fs.readFile(path.join(project, 'spec.md'), 'utf8'), '# Original\r\n')
+  const saved = store.history(chat.id).at(-1)
+  assert.equal(saved.prompt, prompt)
+  assert.equal(saved.reply, first + second + last)
+  const html = await message.locator('.chat-message').evaluateAll(nodes => nodes.map(el => el.innerHTML))
+  await page.reload()
+  await reply.getByRole('cell', {name:'Partial row', exact:true}).waitFor()
+  assert.deepEqual(await message.locator('.chat-message').evaluateAll(nodes => nodes.map(el => el.innerHTML)), html)
+
+  for (const theme of ['dark', 'light']) {
+    if (theme === 'light') {
+      await button('Settings').click()
+      await page.getByLabel('Appearance').selectOption('light')
+      await button('Save settings').click()
+      await page.waitForFunction(() => document.documentElement.dataset.theme === 'light')
+      await button('Workspace').click()
+    }
+    const samples = await message.evaluate(el => {
+      const styles = getComputedStyle(document.documentElement)
+      const rgb = color => color.match(/\d+/g).slice(0, 3).map(Number)
+      const luminance = rgb => rgb.reduce((sum, channel, i) => {
+        const v = channel / 255
+        return sum + [0.2126, 0.7152, 0.0722][i] * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+      }, 0)
+      const samples = [
+        ['p', '--text'], ['blockquote p', '--sub'], ['a', '--accent'], ['th', '--text'],
+        ['.user-message p code', '--accent'], ['.chat-message:not(.user-message) p code', '--accent'], ['pre code', '--text'],
+      ]
+      return samples.map(([selector, token]) => {
+        let node = el.querySelector(selector)
+        const actual = rgb(getComputedStyle(node).color)
+        while (getComputedStyle(node).backgroundColor === 'rgba(0, 0, 0, 0)') node = node.parentElement
+        const bg = luminance(rgb(getComputedStyle(node).backgroundColor)), fg = luminance(actual)
+        const expected = styles.getPropertyValue(token).trim().slice(1).match(/../g).map(hex => parseInt(hex, 16))
+        return { selector, actual, expected, contrast: (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05) }
+      })
+    })
+    for (const { selector, actual, expected, contrast } of samples) {
+      assert.deepEqual(actual, expected, theme + ' ' + selector)
+      assert.ok(contrast >= 4.5, theme + ' ' + selector + ' contrast ' + contrast)
+    }
+    await user.getByRole('link', {name:'Guide'}).focus()
+    await page.keyboard.press('Tab')
+    assert.ok(await user.getByRole('link', {name:'www.example.org'}).evaluate(el =>
+      el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'))
+  }
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    for (const selector of ['pre', '.chat-table']) {
+      assert.ok(await reply.locator(selector).evaluate(el => {
+        el.scrollLeft = el.scrollWidth
+        return el.scrollLeft > 0
+      }), selector + ' scrolls at ' + width)
+    }
+    assert.ok(await transcript.evaluate(el => el.scrollWidth <= el.clientWidth))
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+    const composer = await page.locator('.composer').boundingBox()
+    assert.ok(composer && composer.x >= 0 && composer.x + composer.width <= width && composer.y + composer.height <= 845)
+  }
+})
+
+test('chat-first shell preserves context and fits desktop and narrow viewports', { timeout: 90000 }, async t => {
+  const { tmp, project } = await fixture(t)
+  const feature = 'specs/001-' + 'long-feature-name-'.repeat(4) + 'search'
+  const scope = 'speckit:' + feature
+  const empty = path.join(tmp, 'Empty repository')
+  const metadata = path.join(tmp, 'metadata')
+  await Promise.all([empty, metadata, path.join(project, feature), path.join(project, '.specify/memory')]
+    .map(folder => fs.mkdir(folder, { recursive: true })))
+  await fs.writeFile(path.join(project, '.specify/memory/constitution.md'), '# Project principles')
+  await fs.writeFile(path.join(project, feature, 'spec.md'), '# Search specification\n\n' + 'A searchable entry.\n\n'.repeat(100))
+  const store = new WorkspaceStore(path.join(metadata, 'workspace.sqlite'))
+  const id = store.register(project, 'Search project', 'Codex').id
+  store.register(empty, 'Empty repository', 'Codex')
+  const chat = store.createChat(id, scope, 'Codex', 'Search discussion')
+  const turn = store.beginTurn(id, chat.id, 'Describe searchable entries.', { model: '', effort: '' }, '', 'Read only')
+  store.updateTurn(turn, 'complete', 'Each entry has a title and a description.\n\n'.repeat(100), '')
+  store.db.close()
+
+  const server = await startServer(metadata)
+  let browser
+  try {
+    browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    page.setDefaultTimeout(8000)
+    const button = name => page.getByRole('button', { name, exact: true })
+    const field = name => page.getByLabel(name, { exact: true })
+    const panel = name => page.getByRole('region', { name, exact: true })
+    const box = locator => locator.boundingBox()
+    async function onScreen(locator) {
+      const bounds = await box(locator)
+      const { width, height } = page.viewportSize()
+      assert.ok(bounds && bounds.width > 0 && bounds.height > 0 && bounds.x >= 0 && bounds.y >= 0 &&
+        bounds.x + bounds.width <= width + 1 && bounds.y + bounds.height <= height + 1, JSON.stringify(bounds))
+    }
+    await page.goto(server.url.href)
+    await page.getByRole('button', {name: 'Search discussion', exact: true}).click()
+    await page.locator('.turn').waitFor()
+    await page.getByRole('heading', { name: 'Search specification' }).waitFor()
+    const draft = field('Message')
+    await draft.fill('Remember this draft.')
+    const sidebar = panel('Navigation')
+    assert.equal((await box(sidebar)).width, 238)
+    const documentPane = panel('Documents')
+    const documentBox = await box(documentPane)
+    assert.ok(Math.abs(documentBox.x - 815) <= 2)
+    assert.equal(documentBox.y, 240)
+    for (const heading of await page.locator('.pane-heading').all()) {
+      const bounds = await box(heading)
+      assert.equal(bounds.y + bounds.height, 294)
+    }
+    const composer = page.locator('.composer')
+    const composerBox = await box(composer)
+    assert.equal(composerBox.y + composerBox.height, 900)
+    const footer = await box(page.locator('.doc-footer'))
+    assert.equal(footer.y + footer.height, 900)
+    const history = page.locator('.turns')
+    const body = page.locator('.doc-body')
+    await body.evaluate(el => { el.scrollTop = 350 })
+    assert.equal(await body.evaluate(el => el.scrollTop), 350)
+    assert.equal(await history.evaluate(el => el.scrollTop), 0)
+    await history.evaluate(el => { el.scrollTop = 180 })
+    assert.equal(await history.evaluate(el => el.scrollTop), 180)
+    assert.equal(await body.evaluate(el => el.scrollTop), 350)
+    assert.deepEqual(await box(composer), composerBox)
+    const colors = locator => locator.evaluate(el => {
+      const style = getComputedStyle(el)
+      return [style.color, style.backgroundColor]
+    })
+    assert.deepEqual(await colors(button('Send to Codex')), ['rgb(23, 33, 60)', 'rgb(165, 182, 250)'])
+    assert.equal((await colors(documentPane))[1], 'rgb(24, 27, 33)')
+
+    await button('Search documents').click()
+    await field('Filter documents').fill('memory/constitution')
+    await page.locator('.file-row').click()
+    await page.getByRole('heading', { name: 'Project principles' }).waitFor()
+    for (const destination of ['Workflows', 'Git', 'Settings']) {
+      await button(destination).click()
+      assert.equal(await button(destination).getAttribute('aria-current'), 'page')
+      await page.getByRole('heading', { level: 1, name: destination }).waitFor()
+      if (destination === 'Workflows') await field('Feature workflow version').waitFor()
+      if (destination === 'Git') await button('Refresh Git status').waitFor()
+      if (destination === 'Settings') assert.equal(await field('Repository location').inputValue(), project)
+      await button('Workspace').click()
+      assert.equal(await draft.inputValue(), 'Remember this draft.')
+      assert.equal(await page.locator('[data-chat][aria-current=true]').getAttribute('data-chat'), chat.id)
+      assert.equal(await page.locator('[data-scope][aria-current=true]').getAttribute('data-scope'), scope)
+      await page.getByRole('heading', { name: 'Project principles' }).waitFor()
+    }
+
+    const divider = page.getByRole('separator', { name: 'Resize Workspace' })
+    await divider.press('ArrowRight')
+    assert.ok((await box(documentPane)).x > documentBox.x)
+    const handle = await box(divider)
+    await page.mouse.move(handle.x + .5, handle.y + 30)
+    await page.mouse.down()
+    await page.mouse.move(handle.x - 60, handle.y + 30, { steps: 6 })
+    await page.mouse.up()
+    assert.ok((await box(documentPane)).x < documentBox.x - 30)
+    for (const [control, region] of [['Workspace panel', 'Workspace'], ['Navigation panel', 'Navigation'], ['Documents panel', 'Documents']]) {
+      await button(control).click()
+      assert.equal(await panel(region).isVisible(), false)
+      await button(control).press('Enter')
+      await panel(region).waitFor()
+    }
+    async function checkNavigation(width) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+      const compact = width <= 880
+      await page.waitForFunction(expected =>
+        !!document.querySelector('[aria-label="Resize Workspace"]') === expected, !compact)
+      if (width === 1600) assert.equal((await box(sidebar)).width, 260)
+      if (width > 600) {
+        const resize = page.getByRole('separator', { name: 'Resize Navigation' })
+        const initial = (await box(sidebar)).width
+        await resize.press('ArrowRight')
+        assert.ok((await box(sidebar)).width > initial)
+        const handle = await box(resize)
+        await page.mouse.move(handle.x + .5, handle.y + 20)
+        await page.mouse.down()
+        await page.mouse.move(handle.x - 20, handle.y + 20, { steps: 4 })
+        await page.mouse.up()
+        assert.ok(Math.abs((await box(sidebar)).width - initial) <= 1)
+      }
+      if (compact) await button('Workspace panel').click()
+      await onScreen(button('Send to Codex'))
+      if (compact) {
+        assert.equal(await documentPane.isVisible(), false)
+        await button('Documents panel').click()
+        assert.equal(await panel('Workspace').isVisible(), false)
+      }
+      await onScreen(button('Edit source'))
+      await onScreen(button('Search documents'))
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+      if (width === 390) await button('Navigation panel').click()
+      await onScreen(button('Empty repository'))
+    }
+    const widths = [1600, 1120, 1024, 881, 880, 800, 390]
+    for (const width of widths) await checkNavigation(width)
+    await button('Empty repository').click()
+    await page.getByRole('heading', { name: 'General' }).waitFor()
+    await onScreen(button('Send to Codex'))
+    await onScreen(button('Framework setup'))
+    await button('Documents panel').click()
+    await page.getByRole('heading', { name: 'No document open' }).waitFor()
+    await onScreen(button('New document'))
+    await button('Navigation panel').click()
+    await button('Search project').click()
+    await page.getByRole('heading', { name: 'Search discussion' }).waitFor()
+    assert.equal(await page.locator('[data-chat][aria-current=true]').getAttribute('data-chat'), chat.id)
+    await button('Documents panel').click()
+    await page.getByRole('heading', { name: 'Project principles' }).waitFor()
+    await button('Settings').click()
+    await field('Appearance').selectOption('light')
+    await button('Save settings').click()
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'light')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.reload()
+    await page.locator('.composer').waitFor()
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'light')
+    assert.deepEqual(await colors(button('Search project')), ['rgb(34, 40, 56)', 'rgb(227, 233, 248)'])
+    assert.equal((await colors(documentPane))[1], 'rgb(255, 255, 255)')
+    await draft.fill('Light appearance')
+    assert.deepEqual(await colors(button('Send to Codex')), ['rgb(255, 255, 255)', 'rgb(67, 94, 153)'])
+    await button('Navigation panel').focus()
+    await page.keyboard.press('Tab')
+    assert.equal(await button('Workspace panel').evaluate(el => getComputedStyle(el).outlineWidth), '2px')
+    for (const width of widths) await checkNavigation(width)
+  } finally {
+    await browser?.close()
+    await server.stop()
+  }
+})
+test('feature Changes compares the Git index and working tree and keeps editor drafts across checkout', {timeout: 90000}, async t => {
+  const { tmp, project } = await fixture(t)
+  const folder = 'specs/001-search', file = folder + '/spec.md', data = path.join(tmp, 'metadata')
+  await fs.mkdir(path.join(project,folder), {recursive:true})
+  await fs.mkdir(path.join(project,'.specify/memory'), {recursive:true})
+  await fs.writeFile(path.join(project,'.specify/memory/constitution.md'), '# Principles')
+  const write = text => fs.writeFile(path.join(project,file),text+'\n')
+  await write('# Main specification')
+  await fs.mkdir(data)
+  const store = new WorkspaceStore(path.join(data,'workspace.sqlite'))
+  store.register(project,'Search project','Codex')
+  const server = await startServer(data)
+  let browser
+  try {
+    browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined})
+    const page = await browser.newPage()
+    page.setDefaultTimeout(10000)
+    const button = name => page.getByRole('button',{name,exact:true})
+    const docs = page.getByRole('region',{name:'Documents',exact:true})
+    const view = page.getByRole('region',{name:'Git workspace',exact:true})
+    const buttonIn = (region,name) => region.getByRole('button',{name,exact:true})
+    await page.goto(server.url.href)
+    await featureRow(page,'speckit:'+folder).click()
+    await buttonIn(docs,'Changes').click()
+    await docs.getByText(/Open the root of a Git working tree/).waitFor()
+    const git = (...args) => execFileSync('git',args,{cwd:project,windowsHide:true,encoding:'utf8'})
+    git('init','-b','main')
+    git('config','user.name','Acceptance'); git('config','user.email','test@example.invalid')
+    git('config','commit.gpgsign','false'); git('config','core.autocrlf','false')
+    git('add','.'); git('commit','-qm','Main spec')
+    git('switch','-c','topic'); await write('# Topic specification'); git('commit','-qam','Topic spec'); git('switch','main')
+    await docs.getByText(/No staged or working-tree changes/).waitFor()
+    await write('# Indexed spec'); git('add','--',file); await write('# Working copy')
+    await fs.writeFile(path.join(project,'other.md'),'unrelated')
+    const diff = docs.locator('.git-comparison pre')
+    await diff.filter({hasText:'+# Working copy'}).waitFor()
+    assert.equal(await diff.textContent(),git('diff','--',file))
+    assert.equal(await docs.getByText(/other\.md/).count(),0)
+    await buttonIn(docs,'Staged diff').click()
+    await diff.filter({hasText:'+# Indexed spec'}).waitFor()
+    const stagedDiff = await diff.textContent()
+    assert.equal(stagedDiff,git('diff','--cached','--',file))
+    await button('Git').click()
+    await view.getByRole('button').filter({hasText:file}).click()
+    await buttonIn(view,'Staged diff').click()
+    await view.locator('pre').filter({hasText:'+# Indexed spec'}).waitFor()
+    assert.equal(await view.locator('pre').textContent(),stagedDiff)
+    await buttonIn(view,'Edit association').click()
+    await page.getByLabel('Associated branch').fill('topic')
+    await button('Save feature details').click()
+    await view.getByText(/Associated branch · topic/).waitFor()
+    // Restore this disposable file to its baseline so Git can switch branches with the UI draft pending.
+    git('restore','--staged','--worktree','--',file)
+    await button('Workspace').click()
+    await buttonIn(docs,'Specification').click()
+    await buttonIn(docs,'Edit source').click()
+    const editor = docs.getByLabel('Document source')
+    await editor.fill('Keep my unsaved specification')
+    await button('Git').click()
+    await page.getByLabel('Local branch').selectOption('topic')
+    await buttonIn(view,'Switch branch').click(); await buttonIn(view,'Confirm switch').click()
+    await view.locator('legend').filter({hasText:'topic'}).waitFor()
+    await button('Workspace').click()
+    await docs.getByText('Your draft has been kept.').waitFor()
+    assert.equal(await editor.inputValue(),'Keep my unsaved specification')
+    assert.equal(git('branch','--show-current').trim(),'topic')
+    store.setToolPaths({git:path.join(tmp,process.platform === 'win32' ? 'git.exe' : 'git')})
+    await buttonIn(docs,'View disk version').click()
+    await docs.locator('pre').filter({hasText:'Topic specification'}).waitFor()
+    await buttonIn(docs,'Keep draft against this version').click()
+    await buttonIn(docs,'Save changes').click()
+    await docs.getByText('Keep my unsaved specification',{exact:true}).waitFor()
+    await buttonIn(docs,'Changes').click()
+    await docs.getByText(/Git is unavailable/).waitFor()
+    await buttonIn(docs,'Specification').click()
+    await buttonIn(docs,'Review').click()
+    await docs.locator('.review-history summary').click()
+    await docs.getByLabel('Revision diff').filter({hasText:'Keep my unsaved specification'}).waitFor()
+  } finally {
+    await browser?.close(); await server.stop(); store.db.close()
+  }
+})
+
+test('native document tabs follow the feature, keep conflicted drafts and use installed templates', { timeout: 60000 }, async t => {
+  const { tmp, project } = await fixture(t)
+  const folder = 'specs/001-index', lean = path.join(tmp, 'Lean'), metadata = path.join(tmp,'metadata')
+  const feature = 'speckit:' + folder
+  async function write(root, files) {
+    for (const [name, content] of Object.entries(files)) {
+      const file = path.join(root,name)
+      await fs.mkdir(path.dirname(file), { recursive: true })
+      await fs.writeFile(file,content)
+    }
+  }
+  const spec = '## US-03 · Lookup (P1)\n\n**Acceptance Criteria**\n\n- FR-012: Return matching keys.'
+  await write(project, {
+    '.specify/memory/constitution.md':'# Principles', '.specify/templates/notes.md':'# Working notes',
+    [folder+'/spec.md']:spec, [folder+'/plan.md']:'# Index plan', [folder+'/tasks.md']:'- [ ] T002 Build index\r\n',
+    [folder+'/research.md']:'# Research', [folder+'/contracts/api.md']:'# API contract',
+    '.specdd/bootstrap.md':'Version: 1.0', 'src/index/index.sdd':'Spec: Index\nOwns:\n  Lookup keys.\nTasks:\n[ ] Check keys',
+    'src/index/storage.sdd':'Spec: Storage\nUnfamiliar native content',
+    'src/shared/policy.sdd':'Spec: Linked policy\nMust:\nRetain the original key.',
+  })
+  await write(lean, {
+    '.specify/memory/constitution.md':'# Lean principles', '.specify/presets/.registry':'{"presets":{"lean":{"enabled":true,"version":"1"}}}',
+    '.agents/skills/speckit-plan/SKILL.md':'Plan command', [folder+'/spec.md']:'# Lean index',
+  })
+  await fs.mkdir(metadata)
+  const store = new WorkspaceStore(path.join(metadata,'workspace.sqlite'))
+  store.register(project,'Index project','Codex'); store.register(lean,'Lean project','Codex')
+  store.db.close()
+  const server = await startServer(metadata)
+  let browser
+  try {
+    browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined})
+    const page = await browser.newPage()
+    page.setDefaultTimeout(8000)
+    await page.goto(server.url.href)
+    await page.getByRole('button',{name:'Index project',exact:true}).click()
+    await featureRow(page,feature).click()
+    const docs = page.getByRole('region',{name:'Documents',exact:true})
+    const tab = name => docs.locator('.tabs').getByRole('button',{name,exact:true})
+    const button = name => docs.getByRole('button',{name,exact:true})
+    await docs.getByRole('heading',{name:'US-03 · Lookup (P1)'}).waitFor()
+    await docs.getByText('FR-012: Return matching keys.').waitFor()
+    await button('Edit source').click()
+    const editor = page.getByLabel('Document source')
+    await editor.fill('Draft acceptance criteria')
+    await fs.writeFile(path.join(project,folder,'spec.md'),spec + '\nExternal edit')
+    await tab('Plan').click()
+    await docs.getByRole('heading',{name:'Index plan'}).waitFor()
+    await docs.locator('.path').getByText(folder+'/plan.md').waitFor()
+    await tab('Tasks').click()
+    await docs.getByRole('checkbox',{name:'T002 Build index'}).click()
+    await docs.getByText('1 of 1 tasks complete').waitFor()
+    assert.equal(await fs.readFile(path.join(project,folder,'tasks.md'),'utf8'),'- [x] T002 Build index\r\n')
+    await tab('Supporting').click()
+    await docs.getByLabel('Supporting file').selectOption(folder+'/research.md')
+    await docs.getByRole('heading',{name:'Research'}).waitFor()
+    await docs.locator('.path').getByText(folder+'/research.md').waitFor()
+    await tab('Specification').click()
+    await docs.getByText('Your draft has been kept.').waitFor()
+    assert.equal(await editor.inputValue(),'Draft acceptance criteria')
+    await button('Discard draft').click()
+    await featureRow(page,'specdd:src/index').click()
+    assert.equal(await tab('Plan').count(),0)
+    await docs.getByLabel('Specification file').selectOption('src/index/index.sdd')
+    await docs.locator('.path').getByText('src/index/index.sdd').waitFor()
+    await docs.getByRole('heading',{name:'Owns',exact:true}).waitFor()
+    await docs.getByRole('checkbox',{name:'Check keys'}).click()
+    await docs.getByText('1 of 1 tasks complete').waitFor()
+    await docs.getByLabel('Specification file').selectOption('src/index/storage.sdd')
+    await docs.getByText('Unfamiliar native content',{exact:true}).waitFor()
+    await page.getByRole('button',{name:'Feature details',exact:true}).click()
+    await page.getByLabel('src/shared/policy.sdd',{exact:true}).check()
+    await page.getByRole('button',{name:'Save feature details'}).click()
+    await docs.getByLabel('Specification file').selectOption('src/shared/policy.sdd')
+    await docs.getByText('Retain the original key.',{exact:true}).waitFor()
+    await button('Structured view').click()
+    await docs.getByLabel('Document outline').selectOption({label:'Must'})
+    await button('New document').click()
+    await page.getByLabel('Document template').selectOption('.specify/templates/notes.md')
+    await page.getByLabel('Repository-relative path').fill('notes.md')
+    await page.getByRole('button',{name:'Create document',exact:true}).click()
+    await docs.getByRole('heading',{name:'Working notes'}).waitFor()
+    assert.equal(await fs.readFile(path.join(project,'notes.md'),'utf8'),'# Working notes')
+    await page.getByRole('button',{name:'Lean project',exact:true}).click()
+    await featureRow(page,feature).click()
+    await docs.getByRole('heading',{name:'Lean index'}).waitFor()
+    await tab('Tasks').click()
+    await docs.getByText('tasks.md has not been generated.').waitFor()
+    assert.equal(await docs.getByLabel('Expected document path').innerText(),folder+'/tasks.md')
+    await tab('Plan').click()
+    await button('Prepare plan').click()
+    await page.locator('.composer').getByText('Prepared stage · Generate implementation plan').waitFor()
+    assert.match(await page.getByLabel('Message',{exact:true}).inputValue(), /^\$speckit-plan/)
+    assert.equal(await page.locator('.turn').count(),0)
+  } finally {
+    await browser?.close()
+    await server.stop()
+  }
+})

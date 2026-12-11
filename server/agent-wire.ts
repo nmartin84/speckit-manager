@@ -1,0 +1,49 @@
+import type { FileChange, Selection } from '../shared/workspace.ts'
+
+export type RunInput = Selection & { cwd: string; session: string; prompt: string; writable: boolean }
+export interface RunHost {
+  send(value: unknown): void
+  session(id: string): void
+  settings(model?: string, effort?: string): void
+  text(text: string): void
+  event(text: string): void
+  fileChange(path: unknown, operation: FileChange['operation']): void
+  ask(nativeId: string, label: string, description: string, options: string[], freeText?: boolean): Promise<string>
+  withdraw(nativeId: string): void
+  finish(error?: string): void
+}
+export type NativeMessage = Record<string, any>
+export interface Driver {
+  args: string[]
+  start(): void
+  receive(msg: NativeMessage): void
+  cancel?(): void
+}
+export function usage(host: RunHost, input: unknown, output: unknown) {
+  if (typeof input === 'number' && typeof output === 'number')
+    host.event('Tokens · ' + input + ' input, ' + output + ' output')
+}
+
+// Both local RPC protocols use newline-delimited requests. Never answer an unknown method with approval.
+export function rpc(host: RunHost, jsonrpc: boolean) {
+  let id = 0
+  const callbacks = new Map<number, (value: NativeMessage) => void>()
+  function send(obj: NativeMessage) { host.send(jsonrpc ? { jsonrpc: '2.0', ...obj } : obj) }
+  return {
+    call(method: string, params: NativeMessage, done: (value: NativeMessage) => void) {
+      callbacks.set(++id, done)
+      send({ id, method, params })
+    },
+    notify(method: string, params: NativeMessage) { send({ method, params }) },
+    respond(id: unknown, result: NativeMessage) { send({ id, result }) },
+    unsupported(id: unknown) { send({ id, error: { code: -32601, message: 'Unsupported client request' } }) },
+    consume(msg: NativeMessage) {
+      if (msg.method || !callbacks.has(msg.id)) return false
+      const done = callbacks.get(msg.id)!
+      callbacks.delete(msg.id)
+      if (msg.error) host.finish('The agent rejected the request. Check native sign-in, workspace trust and model settings.')
+      else done(msg.result ?? {})
+      return true
+    },
+  }
+}
