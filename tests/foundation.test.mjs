@@ -338,6 +338,76 @@ require('node:readline').createInterface({input: process.stdin}).once('line', li
   }
 })
 
+test('pasted screenshots reach the agent and reopen in their own conversation', { timeout: 45000 }, async t => {
+  const { tmp, project } = await fixture(t)
+  const metadata = path.join(tmp, 'metadata')
+  await fs.mkdir(metadata)
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'
+  const win = process.platform === 'win32'
+  const executable = path.join(tmp, win ? 'claude.cmd' : 'claude')
+  const entry = win ? path.join(tmp, 'node_modules/@anthropic-ai/claude-code/cli.js') : executable
+  await fs.mkdir(path.dirname(entry), { recursive: true })
+  if (win) await fs.writeFile(executable, '')
+  await fs.writeFile(entry, `#!/usr/bin/env node
+require('node:readline').createInterface({ input: process.stdin }).once('line', line => {
+  const blocks = JSON.parse(line).message.content
+  require('node:assert/strict').deepEqual(blocks, [{type:'image',source:{type:'base64',media_type:'image/png',data:${JSON.stringify(png)}}}])
+  console.log(JSON.stringify({type:'result',subtype:'success',result:'Received screenshot'}))
+})
+`, { mode: 0o755 })
+  const store = new WorkspaceStore(path.join(metadata, 'workspace.sqlite'))
+  const projectId = store.register(project, 'Screenshot test', 'Claude Code').id
+  store.setToolPaths({ claude: executable })
+  store.ensureDefaults(projectId, [''], 'Claude Code')
+  const other = store.createChat(projectId, '', 'Claude Code', 'Another conversation')
+  store.db.close()
+  let server = await startServer(metadata)
+  let browser
+  try {
+    browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
+    const page = await browser.newPage()
+    await page.goto(server.url.href)
+    const draft = page.getByRole('textbox', { name: 'Message', exact: true })
+    const send = page.getByRole('button', { name: 'Send to Claude Code' })
+    await draft.fill('Draft caption')
+    const paste = () => draft.evaluate((el, base64) => {
+      const data = new DataTransfer()
+      data.items.add(new File([Uint8Array.from(atob(base64), c => c.charCodeAt(0))], 'Screenshot.png', {type:'image/png'}))
+      el.dispatchEvent(new ClipboardEvent('paste', {clipboardData:data, bubbles:true, cancelable:true}))
+    }, png)
+    await paste()
+    assert.equal(await draft.inputValue(), 'Draft caption')
+    await page.getByRole('button', {name:'Remove image 1'}).click()
+    await draft.fill('')
+    assert.ok(await send.isDisabled())
+    await paste()
+    await page.getByRole('img', {name:'Pasted image 1'}).waitFor()
+    assert.equal(await page.locator('.turn').count(), 0)
+    await page.route('**/chats/*/turns', route => route.fulfill({
+      status:409, json:{error:'Another conversation is running in this project.'},
+    }), {times:1})
+    await send.click()
+    await page.getByRole('alert').filter({hasText:'Another conversation is running'}).waitFor()
+    assert.equal(await page.locator('.composer img').count(), 1)
+    await draft.press('Control+Enter')
+    await page.getByText('Received screenshot', {exact:true}).waitFor()
+    assert.equal(await page.locator('.turn').count(), 1)
+    assert.equal(await page.locator('.composer img').count(), 0)
+    const port = server.url.port
+    await server.stop()
+    server = await startServer(metadata, port)
+    await page.reload()
+    const image = page.getByRole('img', {name:'View attached image 1'})
+    await image.waitFor()
+    assert.equal(await image.evaluate(async el => { await el.decode(); return el.naturalWidth }), 1)
+    const src = await image.getAttribute('src')
+    const response = await fetch(new URL(src, server.url))
+    assert.equal(Buffer.from(await response.arrayBuffer()).toString('base64'), png)
+    const wrongChat = src.replace(/\/chats\/[^/]+/, '/chats/' + other.id)
+    assert.equal((await fetch(new URL(wrongChat, server.url))).status, 404)
+  } finally { await browser?.close(); await server.stop() }
+})
+
 test('guided chat prepares a feature review and its retry, and switches a single feature after preview', { timeout: 90000 }, async t => {
   const { tmp, project } = await fixture(t)
   const metadata = path.join(tmp, 'metadata')

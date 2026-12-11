@@ -94,7 +94,7 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'",
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'",
     )
     if (route === '/api/state' && method === 'GET')
       return json(200, {
@@ -135,6 +135,13 @@ const server = http.createServer(async (req, res) => {
     if (route === '/api/projects' && method === 'POST')
       return json(200, await onboard(store, await input(req), dataDir))
     const workspace = route.match(/^\/api\/projects\/([\w-]+)\/(identity|workspace|workflows|chats|agent-settings|features|framework-setup)(?:\/([\w-]+)(?:\/(turns|cancel|answer))?)?$/)
+    const imageRoute = route.match(/^\/api\/projects\/([\w-]+)\/chats\/([\w-]+)\/turns\/([\w-]+)\/images\/(\d+)$/)
+    if (imageRoute && method === 'GET') {
+      const [, project, chat, turn, position] = imageRoute
+      const image = store.turnImage(project, chat, turn, Number(position))
+      res.writeHead(200, { 'Content-Type': image.mime, 'Cache-Control': 'no-store', 'Cross-Origin-Resource-Policy': 'same-origin' })
+      return res.end(image.data)
+    }
     if (workspace) {
       const [, id, resource, chatId, action] = workspace
       const project = store.project(id)
@@ -238,7 +245,7 @@ const server = http.createServer(async (req, res) => {
         }
         if (action === 'turns' && method === 'POST') {
           const data = await input(req)
-          return json(202, await chatService.start(id, chatId, data.prompt, data.action))
+          return json(202, await chatService.start(id, chatId, data.prompt, data.action, { images: data.images }))
         }
         if (action === 'cancel' && method === 'POST') {
           chatService.cancel(chatId, (await input(req)).turn)

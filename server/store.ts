@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { RequestError } from './repository.ts'
+import type { ChatImage } from './chat-images.ts'
 import { inspectFeature } from './frameworks.ts'
 import { validateToolPaths } from './environment.ts'
 import type { ToolPaths } from '../shared/environment.ts'
@@ -36,6 +37,10 @@ export class WorkspaceStore {
         status TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', owner INTEGER NOT NULL
       );
       CREATE UNIQUE INDEX IF NOT EXISTS active_project ON turns(project) WHERE status='running';
+      CREATE TABLE IF NOT EXISTS turn_images (
+        turn TEXT NOT NULL REFERENCES turns(id), position INTEGER NOT NULL,
+        mime TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY(turn,position)
+      );
       CREATE TABLE IF NOT EXISTS feature_settings (
         project TEXT NOT NULL REFERENCES projects(id), scope TEXT NOT NULL,
         model TEXT NOT NULL, effort TEXT NOT NULL, PRIMARY KEY(project,scope)
@@ -285,15 +290,28 @@ export class WorkspaceStore {
   }
 
   history(chat: string) {
-    return this.db.prepare('SELECT t.id,prompt,reply,status,detail,model,effort,t.stage,mode,events,c.agent,t.workflow,t.started_at AS startedAt,f.scope AS createdScope FROM turns t JOIN chats c ON c.id=t.chat LEFT JOIN feature_creations f ON f.turn=t.id WHERE chat=? ORDER BY t.rowid').all(chat)
+    return this.db.prepare(`SELECT t.id,prompt,reply,status,detail,model,effort,t.stage,mode,events,c.agent,t.workflow,t.started_at AS startedAt,f.scope AS createdScope,
+      (SELECT count(*) FROM turn_images WHERE turn=t.id) AS imageCount
+      FROM turns t JOIN chats c ON c.id=t.chat LEFT JOIN feature_creations f ON f.turn=t.id WHERE chat=? ORDER BY t.rowid`).all(chat)
       .map(row => ({ ...row, id: String(row.id), events: JSON.parse(String(row.events)) }))
   }
 
-  beginTurn(project: string, chat: string, prompt: string, settings: Selection, stage: string, mode: string) {
+  turnImage(project: string, chat: string, turn: string, position: number) {
+    const image = this.db.prepare(`SELECT mime,data FROM turn_images i JOIN turns t ON t.id=i.turn
+      WHERE t.project=? AND t.chat=? AND i.turn=? AND i.position=?`).get(project, chat, turn, position)
+    if (!image) throw new RequestError(404, 'Unknown chat image.')
+    return { mime: String(image.mime), data: image.data as Uint8Array }
+  }
+
+  beginTurn(project: string, chat: string, prompt: string, settings: Selection, stage: string, mode: string, images: ChatImage[] = []) {
     this.assertIdle(project)
     const id = randomUUID()
     const inserted = this.db.prepare("INSERT INTO turns(id,project,chat,prompt,status,owner,model,effort,stage,mode,started_at) VALUES(?,?,?,?,'running',?,?,?,?,?,?) ON CONFLICT(project) WHERE status='running' DO NOTHING").run(id, project, chat, prompt, process.pid, settings.model, settings.effort, stage, mode, new Date().toISOString())
     if (!inserted.changes) throw new RequestError(409, 'Another conversation is running in this project.')
+    if (images.length) {
+      const insert = this.db.prepare('INSERT INTO turn_images(turn,position,mime,data) VALUES(?,?,?,?)')
+      images.forEach((image, position) => insert.run(id, position, image.mimeType, image.bytes))
+    }
     return id
   }
 

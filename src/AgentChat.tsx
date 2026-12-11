@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, message, projectApi, type Project } from './api'
 import { ChatMessage } from './ChatMessage'
+import { clipboardImages, DraftImage, encodeImage } from './ChatImages'
+import { imageLimitError, isImageType } from '../shared/chat-images'
 import type { Chat, Turn, Decision, Selection, NativeFramework, NativeAction, Feature, GuidedStage } from '../shared/workspace'
 
 function RequestControl({ request, answer }: { request: Decision; answer(value: string): Promise<void> }) {
@@ -31,6 +33,7 @@ type ChatWorkflow = {
 function Conversation({ base, chat, current, actions, framework, feature, openFeature, changed, initialRequest, consumed, frameworks, files, openDocument, feedbackTurn, reviewAction, openRevision }: ChatWorkflow & { actions: NativeAction[]; base: string; chat: Chat; current: boolean }) {
   const [turns, setTurns] = useState<Turn[]>([])
   const [draft, setDraft] = useState('')
+  const [images, setImages] = useState<{ id: string; file: File }[]>([])
   const [prepared, setPrepared] = useState<Omit<PreparedRequest, 'prompt'>>()
   const composer = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
@@ -138,8 +141,9 @@ function Conversation({ base, chat, current, actions, framework, feature, openFe
       {stage.optional && stage.scope === 'feature' && !['completed','skipped'].includes(stage.state) && <button type="button" disabled={busy || !!active}
         aria-label={'Skip ' + stage.label} onClick={() => void skip(stage)}>Skip</button>}</span>
   }
+  const canSend = loaded && !busy && !active && !workflowChanged && !skipped && !!(draft.trim() || images.length)
   async function submit(cancel = false) {
-    if (submitting.current || busy || !loaded || (cancel ? !active : active || workflowChanged || skipped || !draft.trim())) return
+    if (submitting.current || (cancel ? busy || !active : !canSend)) return
     submitting.current = true
     setBusy(true)
     setError('')
@@ -147,7 +151,9 @@ function Conversation({ base, chat, current, actions, framework, feature, openFe
       if (cancel) await api(base + '/cancel', 'POST', { turn: active?.id })
       else {
         const action = prepared?.menuCommand ? { id: prepared.id, framework: prepared.framework, expectedWorkflow: prepared.workflow } : prepared
-        await api(base + '/turns', 'POST', { prompt: draft, action })
+        const attachments = images.length ? await Promise.all(images.map(image => encodeImage(image.file))) : undefined
+        await api(base + '/turns', 'POST', { prompt: draft, action, images: attachments })
+        if (images.length) setImages(list => list.filter(item => !images.includes(item)))
         followTurn.current = true
         wasRunning.current = true
         setDraft(value => value === draft ? '' : value)
@@ -166,7 +172,11 @@ function Conversation({ base, chat, current, actions, framework, feature, openFe
       {turns.map(turn => <section className="turn" key={turn.id} id={'turn-' + turn.id}>
         <div className="speaker"><span aria-hidden="true">Y</span><b>You</b>
           {turn.startedAt && <time dateTime={turn.startedAt} title={new Date(turn.startedAt).toLocaleString()}>{new Date(turn.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>}</div>
-        <ChatMessage source={turn.prompt} user />
+        {turn.prompt.trim() && <ChatMessage source={turn.prompt} user />}
+        {!!turn.imageCount && <div className="chat-images">{Array.from({ length: turn.imageCount }, (_, index) => {
+          const src = base + '/turns/' + turn.id + '/images/' + index
+          return <a key={index} href={src} target="_blank" rel="noreferrer"><img loading="lazy" src={src} alt={'View attached image ' + (index + 1)} /></a>
+        })}</div>}
         <div className="speaker"><span aria-hidden="true"><Sparkles size={13} /></span>
           <b>{turn.mode === 'Manual review' ? 'Review recorded' : turn.agent}</b><em data-status={turn.status}>{turn.status === 'complete' ? 'completed' : turn.status}</em></div>
         <small>{(turn.mode === 'Manual review' ? [turn.mode,turn.stage] :
@@ -211,7 +221,21 @@ function Conversation({ base, chat, current, actions, framework, feature, openFe
         <button type="button" onClick={() => { setPrepared(undefined); setDraft('') }}>Discard request</button></div>}
       {workflowChanged && <small role="status">Workflow changed. Choose a stage in the current workflow.</small>}
       {skipped && !workflowChanged && <small role="status">Stage skipped. Select it again to revisit.</small>}
-      <textarea ref={composer} placeholder="Ask a question or enter a workflow command" aria-label="Message" rows={prepared && !prepared.menuCommand ? 6 : 2} maxLength={32000} value={draft}
+      {!!images.length && <div className="chat-images">{images.map((image, i) => <DraftImage key={image.id} file={image.file} number={i + 1}
+        remove={() => setImages(list => list.filter(item => item.id !== image.id))} />)}</div>}
+      <textarea ref={composer} placeholder="Ask a question, paste an image, or enter a workflow command" aria-label="Message" rows={prepared && !prepared.menuCommand ? 6 : 2} maxLength={32000} value={draft}
+        onPaste={event => {
+          const files = clipboardImages(event.clipboardData)
+          if (!files.length) return
+          if (!event.clipboardData.getData('text/plain')) event.preventDefault()
+          const problem = files.some(file => !isImageType(file.type)) ? 'Paste a PNG, JPEG, WebP or GIF image.' :
+            imageLimitError([...images.map(image => image.file), ...files])
+          setError(problem ?? '')
+          if (!problem) {
+            const pasted = files.map(file => ({ id: crypto.randomUUID(), file }))
+            setImages(list => [...list, ...pasted])
+          }
+        }}
         onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!e.repeat && !e.nativeEvent.isComposing) void submit() } }} onChange={e => {
         const text = e.target.value
         const command = actions.find(a => a.invocation === text.trimStart().split(/\s+/, 1)[0])
@@ -226,7 +250,7 @@ function Conversation({ base, chat, current, actions, framework, feature, openFe
       <small className="chip">{chat.scope ? 'Feature context' : 'Project context'}</small>
       {active
         ? <button type="button" disabled={busy} onClick={() => void submit(true)}>Cancel turn</button>
-        : <button className="primary" title="Ctrl / ⌘ + Enter" disabled={!loaded || busy || workflowChanged || skipped || !draft.trim()}>{prepared?.manual ? 'Confirm manual review' : 'Send to ' + chat.agent}</button>}</div>
+        : <button className="primary" title="Ctrl / ⌘ + Enter" disabled={!canSend}>{prepared?.manual ? 'Confirm manual review' : 'Send to ' + chat.agent}</button>}</div>
     </form> : <p className="hint">{chat.archived ? 'Archived conversation' : 'Conversation from a previous project agent'}</p>}
     {(error || readError) && <p role="alert">{error || readError}</p>}
   </>

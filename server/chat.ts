@@ -6,6 +6,7 @@ import { localExecution, type ExecutionProvider } from './execution.ts'
 import { changedFilePath, RequestError } from './repository.ts'
 import { WorkspaceStore } from './store.ts'
 import { agentAdapter } from './agents.ts'
+import { readChatImages } from './chat-images.ts'
 import { prepareTurn, projectWorkspace, type ActionRequest } from './feature-workspace.ts'
 import { finishedInputs } from './workflows.ts'
 import { currentReview, reviewDetails, submitComments } from './document-review.ts'
@@ -48,7 +49,7 @@ export class ChatService {
     const chatId = String(chat.id)
     const key: [string,string] = [project, document]
     const stage = String(chat.stage || feature?.stage || 'Document review')
-    const turn = await this.start(project, chatId, 'Review document feedback.', undefined, () => {
+    const turn = await this.start(project, chatId, 'Review document feedback.', undefined, { feedback: () => {
       const disk = currentReview(this.store, key, data)
       const comments = reviewDetails(this.store, key).comments.filter(c => c.status !== 'Resolved')
       if (!comments.length) throw new RequestError(409, 'Add an outstanding comment before submitting feedback.')
@@ -61,20 +62,22 @@ export class ChatService {
       return { prompt: 'Address the following review feedback on the specified document. Answer questions in chat. ' +
         'Apply requested edits within the configured permissions. Verify outdated passages before editing.\n\n' + JSON.stringify(request, null, 2),
         stage, submitted: (id: string) => submitComments(this.store, key, comments.map(c => c.id), id, disk.revision) }
-    })
+    } })
     return { chat: chatId, scope, turn: turn.id }
   }
 
-  async start(project: string, chatId: string, prompt: unknown, action?: ActionRequest,
-    feedback?: () => { prompt: string; stage: string; submitted(id: string): void }) {
-    if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 32000)
-      throw new RequestError(400, 'Enter a message of up to 32,000 characters.')
+  async start(project: string, chatId: string, prompt: unknown = '', action?: ActionRequest,
+    options: { images?: unknown; feedback?: () => { prompt: string; stage: string; submitted(id: string): void } } = {}) {
+    const images = readChatImages(options.images)
+    if (typeof prompt !== 'string' || (!prompt.trim() && !images.length) || prompt.length > 32000)
+      throw new RequestError(400, 'Enter a message of up to 32,000 characters or paste an image.')
     const projectRow = this.store.project(project)
     const cwd = String(projectRow.root)
     const agent = String(projectRow.agent)
     const adapter = agentAdapter(agent)
     const initial = this.store.chat(project, chatId)
     const prepared = await prepareTurn(this.store, project, String(initial.scope), prompt, action)
+    if (prepared.manual && images.length) throw new RequestError(400, 'Remove the images before confirming a manual review.')
     const context = prepared.context
     const { chat, settings, writable, id, turnPrompt, stage } = this.store.transaction(() => {
       const current = this.store.project(project)
@@ -85,10 +88,10 @@ export class ChatService {
       if (prepared.stage && !prepared.readOnly && !current.writable) throw new RequestError(409, 'Workspace edits were disabled.')
       const writable = !!current.writable && !prepared.readOnly
       const mode = prepared.manual ? 'Manual review' : writable ? 'Workspace edits enabled' : 'Read-only tools'
-      const bundle = feedback?.()
+      const bundle = options.feedback?.()
       const turnPrompt = bundle?.prompt ?? prompt
       const stage = bundle?.stage || prepared.stage || String(chat.stage)
-      const id = this.store.beginTurn(project, chatId, turnPrompt, settings, stage, mode)
+      const id = this.store.beginTurn(project, chatId, turnPrompt, settings, stage, mode, images)
       bundle?.submitted(id)
       if (prepared.workflow && prepared.framework) {
         const binding = this.store.db.prepare('SELECT workflow FROM workflow_selections WHERE project=? AND scope=? AND framework=?').get(project, prepared.bindingScope ?? chat.scope, prepared.framework)
@@ -108,7 +111,7 @@ export class ChatService {
       return { chat, settings, writable, id, turnPrompt, stage }
     })
     if (prepared.manual) return { id }
-    const parts = [context, stage && 'Workflow stage: ' + stage, turnPrompt]
+    const parts = [context, stage && 'Workflow stage: ' + stage, turnPrompt.trim() && turnPrompt]
     let child: ChildProcessWithoutNullStreams
     let reply = ''
     let detail = ''
@@ -170,7 +173,7 @@ export class ChatService {
       },
       finish,
     }
-    const driver = adapter.driver({ ...settings, cwd, session: String(chat.session ?? ''), prompt: parts.filter(Boolean).join('\n\n'), writable }, host)
+    const driver = adapter.driver({ ...settings, cwd, session: String(chat.session ?? ''), prompt: parts.filter(Boolean).join('\n\n'), writable, images }, host)
     try { child = this.provider.startAgent(adapter.tool, driver.args, cwd, this.store.toolPaths(), String(chat.scope).startsWith('speckit:') ? String(chat.scope).slice(8) : undefined) }
     catch (error) {
       this.store.updateTurn(id, 'failed', '', 'Could not start the project agent.')

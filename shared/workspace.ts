@@ -54,7 +54,7 @@ export type Decision = { id: string; label: string; description: string; options
 export type FileChange = { operation: 'created' | 'updated' | 'deleted'; path: string }
 export type TurnEvent = string | FileChange
 export type Turn = {
-  id: string; prompt: string; reply: string
+  id: string; prompt: string; reply: string; imageCount?: number
   status: 'running' | 'complete' | 'failed' | 'interrupted' | 'cancelled'
   detail: string
   agent: string; model: string; effort: string; stage: string; mode: string; events: TurnEvent[]; requests?: Decision[]

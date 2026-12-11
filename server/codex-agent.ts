@@ -41,7 +41,11 @@ export function codexDriver(input: RunInput, host: RunHost): Driver {
           thread = r.thread.id
           host.session(thread)
           host.settings(r.model, input.effort || r.reasoningEffort)
-          wire.call('turn/start', { threadId: thread, input: [{ type: 'text', text: input.prompt }], ...(input.effort && { effort: input.effort }) }, r => { turn = r.turn.id })
+          const content = [
+            ...(input.images ?? []).map(image => ({ type: 'image', url: 'data:' + image.mimeType + ';base64,' + image.bytes.toString('base64') })),
+            ...(input.prompt ? [{ type: 'text', text: input.prompt }] : []),
+          ]
+          wire.call('turn/start', { threadId: thread, input: content, ...(input.effort && { effort: input.effort }) }, r => { turn = r.turn.id })
         })
       })
     },

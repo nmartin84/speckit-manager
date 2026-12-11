@@ -1,6 +1,7 @@
 import type { FileChange, Selection } from '../shared/workspace.ts'
+import type { ChatImage } from './chat-images.ts'
 
-export type RunInput = Selection & { cwd: string; session: string; prompt: string; writable: boolean }
+export type RunInput = Selection & { cwd: string; session: string; prompt: string; writable: boolean; images?: ChatImage[] }
 export interface RunHost {
   send(value: unknown): void
   session(id: string): void

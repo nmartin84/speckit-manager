@@ -18,6 +18,8 @@ export function devinDriver(input: RunInput, host: RunHost): Driver {
     start() {
       wire.call('initialize', { protocolVersion: 1, clientCapabilities: {}, clientInfo: { name: 'spec-manager', version: '1' } }, init => {
         if (init.protocolVersion !== 1) return host.finish('Unsupported Devin ACP protocol version.')
+        if (input.images?.length && !init.agentCapabilities?.promptCapabilities?.image)
+          return host.finish('This Devin CLI does not support image prompts. Use an image-capable agent or send a text message.')
         const resume = !!input.session
         if (resume && !init.agentCapabilities?.loadSession && !init.agentCapabilities?.sessionCapabilities?.resume)
           return host.finish('This Devin version cannot resume the saved session.')
@@ -31,7 +33,11 @@ export function devinDriver(input: RunInput, host: RunHost): Driver {
           const prompt = () => {
             prompting = true
             host.settings(input.model || model)
-            wire.call('session/prompt', { sessionId: session, prompt: [{ type: 'text', text: input.prompt }] }, result => {
+            const content = [
+              ...(input.images ?? []).map(image => ({ type: 'image', mimeType: image.mimeType, data: image.bytes.toString('base64') })),
+              ...(input.prompt ? [{ type: 'text', text: input.prompt }] : []),
+            ]
+            wire.call('session/prompt', { sessionId: session, prompt: content }, result => {
               usage(host, result.usage?.inputTokens, result.usage?.outputTokens)
               host.finish(result.stopReason === 'end_turn' ? undefined : 'Devin stopped: ' + String(result.stopReason))
             })

@@ -781,6 +781,10 @@ dialog code {
 .chat-empty { color: var(--muted); }
 .composer { flex: none; max-height: 60%; overflow: auto; padding: 12px 16px; gap: 6px; border-top: 1px solid var(--line); background: var(--side); }
 .composer label { font-size: 11px; }
+.chat-images { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.chat-images img { display: block; max-width: 100%; width: auto; height: 84px; object-fit: contain; border: 1px solid var(--line); border-radius: 5px; }
+.chat-images > div { display: grid; gap: 3px; max-width: 100%; }
+.chat-images a { display: block; max-width: 100%; }
 .composer textarea { resize: vertical; min-height: 46px; font-weight: 400; }
 .composer-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .composer-tools button:last-child { margin-left: auto; }

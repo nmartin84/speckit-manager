@@ -27,7 +27,11 @@ export function claudeDriver(input: RunInput, host: RunHost): Driver {
       ...(input.model ? ['--model', input.model] : []), ...(input.effort ? ['--effort', input.effort] : []),
       ...(input.session ? ['--resume', input.session] : [])],
     start() {
-      host.send({ type: 'user', message: { role: 'user', content: input.prompt }, parent_tool_use_id: null, session_id: input.session || '' })
+      const content = input.images?.length ? [
+        ...input.images.map(image => ({ type: 'image', source: { type: 'base64', media_type: image.mimeType, data: image.bytes.toString('base64') } })),
+        ...(input.prompt ? [{ type: 'text', text: input.prompt }] : []),
+      ] : input.prompt
+      host.send({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null, session_id: input.session || '' })
     },
     receive(msg) {
       if (msg.type === 'control_cancel_request') { host.withdraw(msg.request_id); return }

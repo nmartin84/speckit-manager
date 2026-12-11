@@ -17,6 +17,45 @@ import { ChatService } from '../server/chat.ts'
 import { claudeDriver } from '../server/claude-agent.ts'
 import { codexDriver } from '../server/codex-agent.ts'
 import { devinDriver } from '../server/devin-agent.ts'
+import { readChatImages } from '../server/chat-images.ts'
+
+test('image prompts use the Codex and ACP image formats and respect ACP capabilities', () => {
+  const data = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'
+  const mimeType = 'image/png'
+  const input = { prompt:'Explain this screenshot.', session:'', images:readChatImages([{ mimeType, data }]) }
+  const caption = { type:'text', text:input.prompt }
+  const sent = [], errors = []
+  const host = { send:msg => sent.push(msg), finish:error => errors.push(error), session() {}, settings() {}, event() {} }
+  const codex = codexDriver(input, host)
+  codex.start()
+  codex.receive({ id:1, result:{} })
+  codex.receive({ id:2, result:{ thread:{id:'t'} } })
+  assert.deepEqual(sent.at(-1).params.input, [{ type:'image', url:'data:image/png;base64,' + data }, caption])
+  const devin = devinDriver(input, host)
+  devin.start()
+  devin.receive({ id:1, result:{ protocolVersion:1, agentCapabilities:{promptCapabilities:{image:true}} } })
+  devin.receive({ id:2, result:{ sessionId:'s', modes:{currentModeId:'ask'} } })
+  assert.deepEqual(sent.at(-1).params.prompt, [{ type:'image', mimeType, data }, caption])
+  const textOnly = devinDriver(input, host)
+  textOnly.start()
+  textOnly.receive({ id:1, result:{ protocolVersion:1 } })
+  assert.match(errors[0], /does not support image prompts/)
+  assert.equal(sent.at(-1).method, 'initialize')
+})
+
+test('image validation rejects invalid encodings, formats and oversized turns', () => {
+  const gif = { mimeType:'image/gif', data:Buffer.from('GIF89a').toString('base64') }
+  assert.throws(() => readChatImages({}), /four images/)
+  assert.throws(() => readChatImages(Array(5).fill(gif)), /four images/)
+  assert.throws(() => readChatImages([{ ...gif, mimeType:'image/svg+xml' }]), /PNG, JPEG/)
+  assert.throws(() => readChatImages([{ ...gif, mimeType:'image/png' }]), /format/)
+  assert.throws(() => readChatImages([{ ...gif, data:gif.data + '!' }]), /format/)
+  const bytes = Buffer.alloc(4 * 1024 * 1024 + 1)
+  bytes.write('GIF89a')
+  assert.throws(() => readChatImages([{ ...gif, data:bytes.toString('base64') }]), /4 MiB/)
+  const large = { ...gif, data:bytes.subarray(0, -1).toString('base64') }
+  assert.throws(() => readChatImages([large, large, gif]), /8 MiB/)
+})
 
 test('Devin permission prompts recover the matching ACP tool details without logging arguments', async () => {
   const sent = [], events = [], decisions = []
