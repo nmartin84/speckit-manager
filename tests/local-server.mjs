@@ -1,11 +1,14 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createInterface } from 'node:readline'
+import { fileURLToPath } from 'node:url'
 
-export async function startServer(data, port = 0, log) {
-  const proc = spawn(process.execPath, ['server/main.ts'], {
+export async function startServer(data, port = 0, log, { cwd, env } = {}) {
+  const proc = spawn(process.execPath, [fileURLToPath(new URL('../server/main.ts', import.meta.url))], {
+    cwd,
     env: {
       ...process.env,
+      ...env,
       SPEC_MANAGER_DATA: data,
       SPEC_MANAGER_PORT: String(port),
     },

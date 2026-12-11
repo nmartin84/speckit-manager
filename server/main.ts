@@ -1,5 +1,6 @@
 import http from 'node:http'
 import fs from 'node:fs'
+import { homedir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -32,10 +33,10 @@ const config =
     : {}
 const port = Number(process.env.SPEC_MANAGER_PORT ?? config.port ?? 4317)
 const dataDir = path.resolve(
-  process.env.SPEC_MANAGER_DATA || config.dataDir || '.spec-manager',
+  process.env.SPEC_MANAGER_DATA || config.dataDir || path.join(homedir(), '.spec-manager'),
 )
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
-fs.mkdirSync(dataDir, { recursive: true })
+fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 })
 const store = new WorkspaceStore(path.join(dataDir, 'workspace.sqlite'))
 const chatService = new ChatService(store)
 

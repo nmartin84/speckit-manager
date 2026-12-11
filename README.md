@@ -61,11 +61,13 @@ Open **Changes** beside the conversation for a diff limited to the feature’s f
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `SPEC_MANAGER_DATA` | `.spec-manager` in the launch directory | Stores SQLite project and workspace metadata |
+| `SPEC_MANAGER_DATA` | `~/.spec-manager/` in your home profile | Stores project and workspace metadata in `workspace.sqlite` |
 | `SPEC_MANAGER_PORT` | `4317` | Sets the local server port |
 | `SPEC_MANAGER_CONFIG` | `spec-manager.local.json` in the launch directory | Selects a JSON configuration file with `dataDir` and `port` |
 
-Environment variables take precedence over the JSON configuration. Stop the server before moving an existing metadata directory.
+The server creates the metadata directory on startup. On Windows the default is `%USERPROFILE%\.spec-manager\`. Environment variables take precedence over the JSON configuration. Relative overrides resolve from the directory where you start the server.
+
+If you previously used a launch directory's `.spec-manager` folder, set `SPEC_MANAGER_DATA` to its absolute path to reopen your existing projects and chats. Stop the server before moving an existing metadata directory.
 
 ## Testing
 

@@ -36,6 +36,40 @@ async function fixture(t) {
   return { tmp, project }
 }
 
+test('metadata defaults to the home profile across launches and honors directory overrides', async t => {
+  const { tmp, project } = await fixture(t)
+  const profile = path.join(tmp, 'Home profile')
+  await fs.mkdir(profile)
+  const defaultDir = path.join(profile, '.spec-manager')
+  const env = { HOME: profile, USERPROFILE: profile, SPEC_MANAGER_CONFIG: '' }
+  let projectId
+  for (const [cwd, configDir, data, expectedDir] of [
+    [tmp, undefined, undefined, defaultDir],
+    [project, undefined, undefined, defaultDir],
+    [project, 'configured', undefined, path.join(project, 'configured')],
+    [project, 'configured', 'override', path.join(project, 'override')],
+  ]) {
+    if (configDir) await fs.writeFile(path.join(cwd, 'spec-manager.local.json'), JSON.stringify({ dataDir: configDir }))
+    const server = await startServer(data, 0, undefined, { cwd, env })
+    try {
+      const state = await (await fetch(new URL('/api/state', server.url))).json()
+      assert.equal(state.dataDir, expectedDir)
+      assert.ok((await fs.stat(path.join(expectedDir, 'workspace.sqlite'))).isFile())
+      await assert.rejects(fs.stat(path.join(cwd, '.spec-manager')), { code: 'ENOENT' })
+      if (!projectId) {
+        const response = await fetch(new URL('/api/projects', server.url), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ root: project }),
+        })
+        assert.equal(response.status, 200)
+        projectId = (await response.json()).id
+        assert.ok(projectId)
+      } else {
+        assert.deepEqual(state.projects.map(p => p.id), expectedDir === defaultDir ? [projectId] : [])
+      }
+    } finally { await server.stop() }
+  }
+})
+
 test('repository writes require a current revision and a contained regular document', async (t) => {
   const { tmp, project } = await fixture(t)
   const root = directory(project)
