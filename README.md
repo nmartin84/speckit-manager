@@ -25,6 +25,12 @@ Open the local URL printed by the server. In **Register project**, open an exist
 | Specification framework | GitHub Spec Kit, Spec Kit Lean, or SpecDD |
 | Agent permissions | Read-only by default. Enable **Allow workspace edits** in project settings for agent changes. |
 
+### Open Spec Manager from another computer
+
+Run `npm start -- --host` on the computer with your repository and coding agent. On the other computer, open the printed HTTP URL containing the host’s LAN IP. The default port is 4317. To listen on one interface, pass its address, for example `npm start -- --host 192.168.1.50`. A plain `npm start` listens on localhost.
+
+LAN mode shares the same workspace and agent permissions with anyone who can reach the port. Use a trusted network. If Windows Firewall prompts for access, allow the app on your private network.
+
 **Settings → System health** shows executable paths, versions, and available sign-in information. Framework setup previews the commands and affected files before you approve an installation or update.
 
 ## Review the exact passage

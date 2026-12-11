@@ -2,9 +2,10 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { NativeFramework, WorkflowOption, WorkflowStage, WorkflowTemplate } from '../shared/workspace'
 import { api, message, projectApi } from './api'
+import { newClientId } from './client-id'
 
 function newStage(): WorkflowStage {
-  return { id: crypto.randomUUID(), label: 'New stage', description: '', enabled: true, optional: false, kind: 'prompt',
+  return { id: newClientId(), label: 'New stage', description: '', enabled: true, optional: false, kind: 'prompt',
     scope: 'feature', command: '', instruction: '', readOnly: true, needs: [], inputs: [], outputs: [], next: [],
     validation: 'none', completion: 'submission' }
 }

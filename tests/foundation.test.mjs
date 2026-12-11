@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import http from 'node:http'
 import { execFileSync } from 'node:child_process'
 import { startServer } from './local-server.mjs'
+import { listenHost } from '../server/listen-host.ts'
 import { answerPermission } from './native-permission.mjs'
 import { chromium } from 'playwright'
 import { WorkspaceStore } from '../server/store.ts'
@@ -35,6 +37,38 @@ async function fixture(t) {
   await fs.writeFile(path.join(project, 'spec.md'), '# Original\r\n')
   return { tmp, project }
 }
+
+test('host flag enables LAN access and retains host and origin checks', async t => {
+  const { tmp, project } = await fixture(t)
+  const lan = Object.values(os.networkInterfaces()).flat().find(nic => nic?.family === 'IPv4' && !nic.internal)?.address
+  assert.equal(listenHost([]), '127.0.0.1')
+  assert.equal(listenHost(['--host=localhost']), 'localhost')
+  assert.throws(() => listenHost(['--host=']), /Usage/)
+  for (const args of [[], ['--host'], ['--host', lan ?? '127.0.0.1']]) {
+    const server = await startServer(path.join(tmp, 'metadata'), 0, undefined, { args })
+    try {
+      const url = new URL('/api/state', server.url)
+      if (lan) url.hostname = lan
+      if (!args.length && lan) {
+        await assert.rejects(fetch(url))
+        url.hostname = '127.0.0.1'
+      }
+      assert.equal((await fetch(url)).status, 200)
+      const forbidden = await new Promise((resolve, reject) => {
+        http.get(url, { headers: { Host: 'unrelated.invalid:' + url.port } }, res => {
+          res.resume()
+          resolve(res.statusCode)
+        }).on('error', reject)
+      })
+      assert.equal(forbidden, 403)
+      const register = origin => fetch(new URL('/api/projects', url), {
+        method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ root: project }),
+      })
+      assert.equal((await register('http://unrelated.invalid')).status, 403)
+      assert.equal((await register(url.origin)).status, 200)
+    } finally { await server.stop() }
+  }
+})
 
 test('metadata defaults to the home profile across launches and honors directory overrides', async t => {
   const { tmp, project } = await fixture(t)

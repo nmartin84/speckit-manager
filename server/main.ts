@@ -24,6 +24,7 @@ import { agentOptions, modelCatalog, validateSelection } from './catalog.ts'
 import { onboard } from './onboarding.ts'
 import { discoverWorkspace } from './frameworks.ts'
 import { changeWorkflow } from './workflows.ts'
+import { listenHost, listenUrls } from './listen-host.ts'
 import { changeReview, historicalContent, observeDocument, reviewDetails } from './document-review.ts'
 
 const configFile = process.env.SPEC_MANAGER_CONFIG || 'spec-manager.local.json'
@@ -32,6 +33,8 @@ const config =
     ? JSON.parse(fs.readFileSync(configFile, 'utf8'))
     : {}
 const port = Number(process.env.SPEC_MANAGER_PORT ?? config.port ?? 4317)
+const bindHost = listenHost(process.argv.slice(2))
+const allowedHosts = new Set<string>()
 const dataDir = path.resolve(
   process.env.SPEC_MANAGER_DATA || config.dataDir || path.join(homedir(), '.spec-manager'),
 )
@@ -79,15 +82,10 @@ const server = http.createServer(async (req, res) => {
     finally { res.end() }
   }
   try {
-    const addr = server.address()
-    const host = req.headers.host
-    if (
-      !addr ||
-      typeof addr === 'string' ||
-      !['localhost:' + addr.port, '127.0.0.1:' + addr.port].includes(host || '')
-    )
-      throw new RequestError(403, 'Use the local server address.')
-    if (req.headers.origin && req.headers.origin !== 'http://' + host)
+    const host = req.headers.host?.toLowerCase()
+    if (!host || !allowedHosts.has(host))
+      throw new RequestError(403, 'Use a server address printed at startup.')
+    if (req.headers.origin && req.headers.origin !== new URL('http://' + host).origin)
       throw new RequestError(403, 'Open the app on this server.')
     const url = new URL(req.url || '/', 'http://' + host)
     const route = url.pathname
@@ -330,9 +328,14 @@ const server = http.createServer(async (req, res) => {
     json(500, { error: 'The server could not complete this operation.' })
   }
 })
-server.listen(port, '127.0.0.1', () => {
-  const addr = server.address() as { port: number }
-  console.info('Spec Manager at http://127.0.0.1:' + addr.port)
+server.listen(port, bindHost, () => {
+  const addr = server.address() as { address: string; port: number }
+  const urls = listenUrls(bindHost, addr.address, addr.port)
+  for (const url of urls) {
+    allowedHosts.add(url.host)
+    allowedHosts.add(url.hostname + ':' + addr.port)
+    console.info('Spec Manager at ' + url.origin)
+  }
 })
 function shutdown() {
   server.close()

@@ -3,8 +3,8 @@ import { once } from 'node:events'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 
-export async function startServer(data, port = 0, log, { cwd, env } = {}) {
-  const proc = spawn(process.execPath, [fileURLToPath(new URL('../server/main.ts', import.meta.url))], {
+export async function startServer(data, port = 0, log, { cwd, env, args = [] } = {}) {
+  const proc = spawn(process.execPath, [fileURLToPath(new URL('../server/main.ts', import.meta.url)), ...args], {
     cwd,
     env: {
       ...process.env,

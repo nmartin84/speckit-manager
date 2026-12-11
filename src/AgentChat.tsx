@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, message, projectApi, type Project } from './api'
 import { ChatMessage } from './ChatMessage'
+import { newClientId } from './client-id'
 import { clipboardImages, DraftImage, encodeImage } from './ChatImages'
 import { imageLimitError, isImageType } from '../shared/chat-images'
 import type { Chat, Turn, Decision, Selection, NativeFramework, NativeAction, Feature, GuidedStage } from '../shared/workspace'
@@ -234,7 +235,7 @@ function Conversation({ base, chat, current, actions, framework, feature, openFe
             imageLimitError([...images.map(image => image.file), ...files])
           setError(problem ?? '')
           if (!problem) {
-            const pasted = files.map(file => ({ id: crypto.randomUUID(), file }))
+            const pasted = files.map(file => ({ id: newClientId(), file }))
             setImages(list => [...list, ...pasted])
           }
         }}
