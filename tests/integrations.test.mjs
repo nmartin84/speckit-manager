@@ -451,3 +451,24 @@ test('native ' + agent + ' resumes the same conversation after reopening SQLite'
   assert.match(await run('What code word did I ask you to remember? Reply with just that word. Do not use tools.'), /glacier/i)
   assert.equal(store.chat(project, chat.id).session, session)
 })
+
+test('Codex checks the same cwd and selected path again on new and resumed skill turns', () => {
+  for (const session of ['', 'old-thread']) for (const enabled of [true,false]) {
+    const cwd = path.resolve('notes')
+    const name = 'review'
+    const selected = {name,path:path.join(cwd,'.agents','skills','review','SKILL.md')}
+    const sent = [], errors = []
+    const driver = codexDriver({cwd,session,prompt:'$review Draft',writable:false,skills:[selected]},{
+      send:msg => sent.push(msg),finish:reason => errors.push(reason),session() {},settings() {},
+    })
+    driver.start()
+    driver.receive({id:1,result:{}})
+    assert.equal(sent.at(-1).method,session ? 'thread/resume' : 'thread/start')
+    driver.receive({id:2,result:{thread:{id:'thread'}}})
+    assert.deepEqual(sent.at(-1).params,{cwds:[cwd],forceReload:true})
+    driver.receive({id:3,result:{data:[{cwd,skills:[{...selected,enabled},{name,path:path.join(cwd,'other','SKILL.md'),enabled:true}]}]}})
+    assert.equal(sent.filter(s => s.method === 'turn/start').length,enabled ? 1 : 0)
+    if (enabled) assert.deepEqual(sent.at(-1).params.input,[{type:'text',text:'$review Draft'},{type:'skill',...selected}])
+    else assert.match(errors[0],/resolution changed/)
+  }
+})

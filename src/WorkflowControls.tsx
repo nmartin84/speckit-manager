@@ -8,8 +8,8 @@ function stageStatus(stage: GuidedStage) {
   return [stage.state, stage.optional && stage.state !== 'optional' && 'optional', stage.retry && 'retry', stage.stale && 'stale'].filter(Boolean).join(' · ')
 }
 
-export function StageNavigation({ feature, prepare, review, updateStage }: {
-  feature: Feature; prepare(stage: GuidedStage): void; review(path: string): void
+export function StageNavigation({ feature, prepare, review, updateStage, manageSkills }: {
+  feature: Feature; prepare(stage: GuidedStage): void; review(path: string): void; manageSkills(stage:GuidedStage): void
   updateStage(stage: GuidedStage, operation: 'skip' | 'keepTasks'): Promise<void>
 }) {
   const [expanded, setExpanded] = useState('')
@@ -40,6 +40,7 @@ export function StageNavigation({ feature, prepare, review, updateStage }: {
       </button>)}</nav>
     {selected && <div className="stage-detail"><strong>{selected.label} · {stageStatus(selected)}</strong>
       <p>{[selected.description, selected.reason].filter(Boolean).join(' ')}</p>
+      {!!selected.skillIssues?.length && <div>{selected.skillIssues.filter(s => !selected.reason.includes(s)).map(s => <p key={s}>{s}</p>)}<button onClick={() => manageSkills(selected)}>Manage stage skills</button></div>}
       <div className="editor-tools">{selected.reviewDocuments?.map(file =>
         <button key={file} onClick={() => review(file)}>Review {file}</button>)}
         {selected.keepTasksToken && <button disabled={busy} onClick={() => void update(selected, 'keepTasks')}>Keep existing tasks</button>}
@@ -100,7 +101,7 @@ export function WorkflowControls({ project, framework, feature, saved, compact =
         {preview && !stale && <div className="transition-table"><table><caption>{scope ? 'Stage mapping for ' + feature?.name : 'Stages for future features'}</caption><thead>
           <tr><th>Stage</th><th>Current</th><th>After switch</th></tr></thead><tbody>{preview.rows.map(r =>
             <tr key={r.id}><td>{r.label}{r.beforeRequirement && r.requirement !== 'Removed' && r.changed && ' (definition changed)'}</td>
-              <td>{r.before && r.before + ' · '}{r.beforeRequirement || 'New'}</td><td>{r.after && r.after + ' · '}{r.requirement}</td></tr>)}</tbody></table></div>}
+              <td>{r.before && r.before + ' · '}{r.beforeRequirement || 'New'}</td><td>{r.after && r.after + ' · '}{r.requirement}{r.skills?.map(s => <small key={s}>{s}</small>)}</td></tr>)}</tbody></table></div>}
         {stale && <p role="status">Workflow changed. Preview the transition again.</p>}
         {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
         <div className="editor-tools"><button disabled={busy || target === current}>{preview && !stale ? 'Apply workflow change' : 'Preview workflow change'}</button>

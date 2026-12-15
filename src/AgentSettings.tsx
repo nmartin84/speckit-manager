@@ -5,7 +5,8 @@ import { api, message, projectApi, type Project } from './api'
 
 type Options = AgentOptions & { defaults: Selection; override: Selection; writable: boolean }
 
-export function AgentSettings({ project, scope, done }: { project: Project; scope: string; done(p: Project): void }) {
+export function AgentSettings({ project, scope, done, reviewSkills }: { project: Project; scope: string; done(p: Project): void; reviewSkills?(): void }) {
+  const [changedAgent,setChangedAgent] = useState(false)
   const [agent, setAgent] = useState(project.agent)
   const [data, setData] = useState<Options>()
   const [model, setModel] = useState('')
@@ -40,6 +41,7 @@ export function AgentSettings({ project, scope, done }: { project: Project; scop
     setBusy(true); setError(''); setNotice('')
     try {
       done(await api<Project>(url, 'PUT', { expectedAgent: project.agent, confirmed, model, effort, writable }))
+      setChangedAgent(switching)
       setNotice(scope ? 'Feature model and reasoning saved.' : 'Project agent settings saved.')
     }
     catch (e) { setError(message(e)) }
@@ -70,6 +72,7 @@ export function AgentSettings({ project, scope, done }: { project: Project; scop
     {!data && !error && <p>Checking agent capabilities…</p>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
+    {changedAgent && reviewSkills && <button type="button" onClick={reviewSkills}>Review skill assignments for {project.agent}</button>}
     <div className="editor-tools"><button className="primary" disabled={!data || busy || (switching && !confirmed)}>Save agent settings</button>
       {switching && <button type="button" disabled={busy} onClick={() => setAgent(project.agent)}>Cancel agent change</button>}
       <button type="button" disabled={busy} onClick={() => { setNotice(''); refresh(v => v + 1) }}>Reload catalog</button></div>

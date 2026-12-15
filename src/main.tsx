@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Settings2,
@@ -14,7 +14,6 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
-  X,
 } from 'lucide-react'
 import {
   api,
@@ -40,32 +39,10 @@ import { FrameworkSetup, FeatureDetails, NewFeature } from './FrameworkControls'
 import { agents, assessTools, type EnvironmentReport } from '../shared/environment'
 import './style.css'
 
-function Dialog({
-  title,
-  close,
-  children,
-}: {
-  title: string
-  close: () => void
-  children: React.ReactNode
-}) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useLayoutEffect(() => {
-    const dialog = ref.current!
-    dialog.showModal()
-    return () => dialog.close()
-  }, [])
-  return (
-    <dialog ref={ref} aria-label={title} onCancel={close}>
-      <header>
-        <h2>{title}</h2>
-        <button aria-label="Close dialog" className="icon-btn" onClick={close}>
-          <X />
-        </button>
-      </header>
-      {children}
-    </dialog>
-  )
+import { Dialog } from './Dialog'
+const LazySkillsLibrary = lazy(() => import('./SkillsLibrary').then(module => ({ default:module.SkillsLibrary })))
+function SkillsLibrary(props: React.ComponentProps<typeof LazySkillsLibrary>) {
+  return <Suspense fallback={<p>Loading skills…</p>}><LazySkillsLibrary {...props} /></Suspense>
 }
 
 
@@ -203,13 +180,15 @@ function featureLabel(feature: Feature) {
 }
 
 function ProjectWorkspace({
-  project,
+  project, projects, openSetup,
   updated,
   navigation,
   shell,
   preferences,
 }: {
   project: Project
+  projects: Project[]
+  openSetup(project:string):void
   updated: (project: Project) => void
   navigation: React.ReactNode
   shell: ReturnType<typeof useShellNavigation>
@@ -234,6 +213,8 @@ function ProjectWorkspace({
   const [initialRequest, setInitialRequest] = useState<PreparedRequest>()
   const [feedbackTurn, setFeedbackTurn] = useState<{ chat: string; turn: string }>()
   const [settingsScope, setSettingsScope] = useState<string | null>(null)
+  const [projectSkills, setProjectSkills] = useState(false)
+  const [remediation,setRemediation] = useState<{stage:string;packageId?:string}>()
   function openSettings(key: string) {
     if (!key) { shell.navigate('Settings'); return }
     setSettingsScope(key)
@@ -370,7 +351,7 @@ function ProjectWorkspace({
     if (!stage.prompt || !feature?.guidance || !activeFramework) return
     openFeature(stage.scope === 'project' ? '' : scope, { id: stage.id, framework: activeFramework.name,
       workflow: feature.guidance.workflow, origin: stage.scope === 'project' ? feature.key : undefined,
-      manual: stage.manual, command: stage.command, prompt: stage.prompt, skipped: stage.state === 'skipped' })
+      manual: stage.manual, command: stage.command, prompt: stage.prompt, skillBindings:stage.skillBindings, skipped: stage.state === 'skipped' })
   }
   const documents = files.filter(path => path.toLowerCase().includes(query.toLowerCase()))
   function openDocument(path: string) {
@@ -456,7 +437,7 @@ function ProjectWorkspace({
               await api(apiBase + '/workflows', 'POST', { operation, framework: activeFramework.name,
                 scope, expected: feature.guidance!.workflow, stage: stage.id, token: stage.keepTasksToken })
               refreshWorkflow(v => v + 1)
-            }} prepare={prepareStage} /> : <div className="rail-empty">{!loaded ? 'Loading workspace…' : frameworkReady === false ? 'Framework setup is incomplete.' :
+            }} prepare={prepareStage} manageSkills={stage => { setRemediation({stage:stage.label,packageId:stage.missingPackage}); setProjectSkills(true); shell.navigate('Settings') }} /> : <div className="rail-empty">{!loaded ? 'Loading workspace…' : frameworkReady === false ? 'Framework setup is incomplete.' :
             canCreateFeature ? 'Select or create a feature to view its workflow.' : 'Complete framework setup to create features.'}
             {loaded && (!canCreateFeature || frameworkReady === false) && setup}</div>}
         </section>
@@ -520,14 +501,18 @@ function ProjectWorkspace({
           </div>
         )}
       </>}
-      secondary={shell.page === 'Settings' ? <div className="page-grid project-settings">
+      secondary={shell.page === 'Skills' ? <SkillsLibrary projects={projects} openSetup={openSetup} /> : shell.page === 'Settings' ? <>
+        <div className="settings-sections"><button aria-pressed={!projectSkills} onClick={() => setProjectSkills(false)}>Configuration</button>
+          <button aria-pressed={projectSkills} onClick={() => setProjectSkills(true)}>Project skills</button></div>
+        {remediation && <button onClick={() => { setRemediation(undefined); refreshWorkflow(v => v + 1); shell.reveal('chat') }}>Return to {remediation.stage}</button>}
+        {projectSkills ? <SkillsLibrary key={project.id + project.agent} projects={projects} project={project} initialId={remediation?.packageId} openSetup={() => setControl('Framework setup')} /> : <div className="page-grid project-settings">
         <div><ProjectIdentity project={project} updated={updated} />
           <section className="page-card"><h2>Agent defaults and permissions</h2>
-            <AgentSettings project={project} scope="" done={agentSaved} /></section></div>
+            <AgentSettings project={project} scope="" done={agentSaved} reviewSkills={() => setProjectSkills(true)} /></section></div>
         <div><section className="page-card"><h2>Framework configuration</h2>
           <p>{project.framework || 'Choose a project framework'} · {frameworkReady ? 'Repository configured' : 'Setup required'}</p>{setup}</section>
           {projectFramework && <WorkflowControls key={projectFramework.name} compact project={project.id} framework={projectFramework} saved={() => refreshWorkflow(v => v + 1)} />}
-          <section className="page-card"><h2>Environment and app preferences</h2><p>Execution provider · Local host</p>{preferences}</section></div></div> :
+          <section className="page-card"><h2>Environment and app preferences</h2><p>Execution provider · Local host</p>{preferences}</section></div></div>}</> :
         shell.page === 'Git' ? <div className="page-card"><GitWorkspace project={project.id} name={project.name} feature={feature}
           editFeature={() => setControl('Feature details')} /></div> :
         <>{frameworks.length ? workflowControls :
@@ -737,13 +722,13 @@ function App() {
       {project ? (
         <ProjectWorkspace
           key={active}
-          project={project}
+          project={project} projects={state.projects} openSetup={id => { choose(id); setModal('setup:' + (state.projects.find(p => p.id === id)?.framework || '')) }}
           updated={p => setState(s => s && { ...s, projects: s.projects.map(existing => existing.id === p.id ? p : existing) })}
           navigation={navigation} shell={shell} preferences={preferences}
         />
       ) : (
         <Layout shell={shell} navigation={navigation}
-          secondary={shell.page === 'Settings' ? <div className="page-card">{preferences}</div> :
+          secondary={shell.page === 'Skills' ? <SkillsLibrary projects={state.projects} /> : shell.page === 'Settings' ? <div className="page-card">{preferences}</div> :
             <p>Register a project to use {shell.page === 'Git' ? 'Git' : 'workflows'}. <button onClick={register}>Register project</button></p>}
           workspace={
             <div className="onboarding">

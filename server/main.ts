@@ -12,6 +12,8 @@ import {
   saveDocument,
 } from './repository.ts'
 import { WorkspaceStore } from './store.ts'
+import { skillsApi } from './skill-api.ts'
+import { inNativeSkillDirectory, packageLimits, within } from './skill-packages.ts'
 import { localExecution } from './execution.ts'
 import { openRepositoryLink } from './open-file.ts'
 import { findTool, inspectEnvironment } from './environment.ts'
@@ -22,7 +24,7 @@ import { gitState, gitDiff, gitAction } from './git.ts'
 import { ChatService, checkScope } from './chat.ts'
 import { agentOptions, modelCatalog, validateSelection } from './catalog.ts'
 import { onboard } from './onboarding.ts'
-import { discoverWorkspace } from './frameworks.ts'
+import { discoverWorkspace, frameworkSkillFile } from './frameworks.ts'
 import { changeWorkflow } from './workflows.ts'
 import { listenHost, listenUrls } from './listen-host.ts'
 import { changeReview, historicalContent, observeDocument, reviewDetails } from './document-review.ts'
@@ -42,15 +44,16 @@ const dist = fileURLToPath(new URL('../dist/', import.meta.url))
 fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 })
 const store = new WorkspaceStore(path.join(dataDir, 'workspace.sqlite'))
 const chatService = new ChatService(store)
+const skills = skillsApi(store, dataDir)
 
-async function input(req: http.IncomingMessage) {
+async function input(req: http.IncomingMessage, limit = maxBytes * 6 + 4096) {
   if (req.headers['content-type'] !== 'application/json')
     throw new RequestError(415, 'Send JSON data.')
   const chunks: Buffer[] = []
   let size = 0
   for await (const chunk of req) {
     size += chunk.length
-    if (size > maxBytes * 6 + 4096)
+    if (size > limit)
       throw new RequestError(413, 'Request too large.')
     chunks.push(chunk)
   }
@@ -95,6 +98,14 @@ const server = http.createServer(async (req, res) => {
       'Content-Security-Policy',
       "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'",
     )
+    if (route.startsWith('/api/skills/')) {
+      const controller = new AbortController()
+      res.once('close',() => { if (!res.writableEnded) controller.abort() })
+      const limit = route === '/api/skills/save' ? Math.ceil(packageLimits.total * 4 / 3) + 1024 * 1024 : undefined
+      const result = await skills(route.slice('/api/skills/'.length),method || '',url.searchParams,method === 'POST' ? await input(req,limit) : {},controller.signal)
+      if (!res.destroyed) json(200,result)
+      return
+    }
     if (route === '/api/state' && method === 'GET')
       return json(200, {
         projects: store.projects(),
@@ -244,7 +255,7 @@ const server = http.createServer(async (req, res) => {
         }
         if (action === 'turns' && method === 'POST') {
           const data = await input(req)
-          return json(202, await chatService.start(id, chatId, data.prompt, data.action, { images: data.images }))
+          return json(202, await chatService.start(id, chatId, data.prompt, data.action, { images: data.images, skills:data.skills }))
         }
         if (action === 'cancel' && method === 'POST') {
           chatService.cancel(chatId, (await input(req)).turn)
@@ -286,6 +297,10 @@ const server = http.createServer(async (req, res) => {
         const data = await input(req)
         const saved = store.transaction(() => {
           store.assertIdle(match[1])
+          const target = path.resolve(root,file)
+          if (inNativeSkillDirectory(target) || within(path.join(dataDir,'skill-library'),target) || frameworkSkillFile(root,file) ||
+              store.db.prepare('SELECT destination FROM skill_receipts').all().some(r => within(String(r.destination),target)))
+            throw new RequestError(409, 'Edit this package through Skills or its framework setup to review the native location.')
           if (data.revision !== null) observeDocument(store, key, readDocument(root, file))
           return observeDocument(store, key, saveDocument(root, file, data.content, data.revision))
         })

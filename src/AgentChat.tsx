@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, message, projectApi, type Project } from './api'
 import { ChatMessage } from './ChatMessage'
+import { mentionsSkill, type SkillBinding, type SkillInventory } from '../shared/skills'
 import { newClientId } from './client-id'
 import { clipboardImages, DraftImage, encodeImage } from './ChatImages'
 import { imageLimitError, isImageType } from '../shared/chat-images'
@@ -24,7 +25,7 @@ function RequestControl({ request, answer }: { request: Decision; answer(value: 
   </fieldset>
 }
 
-export type PreparedRequest = { id: string; workflow: string; framework: string; prompt: string; origin?: string; manual?: boolean; command?: string; menuCommand?: boolean; skipped?: boolean }
+export type PreparedRequest = { id: string; workflow: string; framework: string; prompt: string; origin?: string; manual?: boolean; command?: string; menuCommand?: boolean; skipped?: boolean; skillBindings?: SkillBinding[] }
 type ChatWorkflow = {
   framework?: NativeFramework; feature?: Feature; openFeature(scope: string, request?: PreparedRequest): void; changed(): void
   initialRequest?: PreparedRequest; consumed(): void; frameworks: NativeFramework[]
@@ -34,6 +35,18 @@ type ChatWorkflow = {
 function Conversation({ base, chat, current, actions, framework, feature, openFeature, changed, initialRequest, consumed, frameworks, files, openDocument, feedbackTurn, reviewAction, openRevision }: ChatWorkflow & { actions: NativeAction[]; base: string; chat: Chat; current: boolean }) {
   const [turns, setTurns] = useState<Turn[]>([])
   const [draft, setDraft] = useState('')
+  const [bindings,setBindings] = useState<SkillBinding[]>([])
+  const [picker,setPicker] = useState(false), [skillQuery,setSkillQuery] = useState('')
+  const [skillInventory,setSkillInventory] = useState<SkillInventory>()
+  useEffect(() => {
+    let active = true
+    if (picker) {
+      setSkillInventory(undefined)
+      api<SkillInventory>('/api/skills/inventory?' + new URLSearchParams({ project:base.split('/')[3], scope:chat.scope, native:'1' }))
+        .then(inv => { if (active) setSkillInventory(inv) }).catch(e => { if (active) setError(message(e)) })
+    }
+    return () => { active = false }
+  },[base,chat.scope,picker])
   const [images, setImages] = useState<{ id: string; file: File }[]>([])
   const [prepared, setPrepared] = useState<Omit<PreparedRequest, 'prompt'>>()
   const composer = useRef<HTMLTextAreaElement>(null)
@@ -41,6 +54,7 @@ function Conversation({ base, chat, current, actions, framework, feature, openFe
     if (!initialRequest || !current || chat.archived) return
     setDraft(initialRequest.prompt + (!prepared && draft.trim() ? '\n' + draft : ''))
     setPrepared(initialRequest)
+    setBindings(initialRequest.skillBindings ?? [])
     composer.current?.focus()
     consumed()
   }, [initialRequest, consumed, current, chat.archived])
@@ -117,10 +131,11 @@ function Conversation({ base, chat, current, actions, framework, feature, openFe
     if (!stage.prompt || !framework || !guidance) return
     const request = { id: stage.id, workflow: guidance.workflow, framework: framework.name, manual: stage.manual, command: stage.command, skipped: stage.state === 'skipped' }
     if (stage.scope === 'project') {
-      openFeature('', { ...request, prompt: stage.prompt, origin: feature?.key })
+      openFeature('', { ...request, prompt: stage.prompt, origin: feature?.key, skillBindings:stage.skillBindings })
       return
     }
     setPrepared(request)
+    setBindings(stage.skillBindings ?? [])
     setDraft(stage.prompt + (!prepared && draft.trim() ? '\n' + draft : ''))
     composer.current?.focus()
     setError('')
@@ -154,7 +169,8 @@ function Conversation({ base, chat, current, actions, framework, feature, openFe
       else {
         const action = prepared?.menuCommand ? { id: prepared.id, framework: prepared.framework, expectedWorkflow: prepared.workflow } : prepared
         const attachments = images.length ? await Promise.all(images.map(image => encodeImage(image.file))) : undefined
-        await api(base + '/turns', 'POST', { prompt: draft, action, images: attachments })
+        await api(base + '/turns', 'POST', { prompt: draft, action, images: attachments, skills:bindings.filter(s => mentionsSkill(draft,s.name,chat.agent)) })
+        setBindings([])
         if (images.length) setImages(list => list.filter(item => !images.includes(item)))
         followTurn.current = true
         wasRunning.current = true
@@ -243,13 +259,29 @@ function Conversation({ base, chat, current, actions, framework, feature, openFe
         const text = e.target.value
         const command = actions.find(a => a.invocation === text.trimStart().split(/\s+/, 1)[0])
         if (prepared?.command && (command || prepared.menuCommand) && command?.id !== prepared.command) setPrepared(undefined)
+        setBindings(old => old.filter(s => mentionsSkill(text,s.name,chat.agent)))
         setDraft(text)
       }} />
       {!!matches.length && <div aria-label="Matching framework actions">{matches.map(a => <button type="button" key={a.invocation} onClick={() => chooseAction(a.invocation)}>{a.invocation}</button>)}</div>}
+      {picker && <div className="skill-picker"><label>Search native skills<input value={skillQuery} onChange={e => setSkillQuery(e.target.value)} /></label>
+        {!skillInventory && <p>Checking native availability…</p>}
+        {skillInventory?.issues.map(issue => <p key={issue}>{issue}</p>)}
+        {skillInventory?.copies.filter(c => !c.hidden && (c.name + ' ' + c.description).toLowerCase().includes(skillQuery.toLowerCase())).map(c =>
+          <div key={c.destination}><button type="button" disabled={!c.callable} onClick={() => {
+            const slash = chat.agent === 'Claude Code'
+            setBindings(old => [...old.filter(s => !slash && s.name !== c.name),{ name:c.name,destination:c.destination,fingerprint:c.fingerprint! }])
+            setDraft(old => mentionsSkill(old,c.name,chat.agent) ? old : slash ? '/' + c.name + ' ' +
+              (bindings.some(s => mentionsSkill(old,s.name,chat.agent)) ? old.trimStart().replace(/^\S+\s*/,'') : old) :
+              (old ? old.trimEnd() + ' ' : '') + '$' + c.name + ' ')
+            setPicker(false); composer.current?.focus()
+          }}>{c.name}</button><small>{c.owner} · {c.description} · {c.destination} · {c.reason}</small></div>)}
+      </div>}
+      {!!bindings.length && <button type="button" onClick={() => { setBindings([]); setDraft(''); setPrepared(undefined) }}>Discard skill draft</button>}
       {commands && <div className="command-list" aria-label="Framework commands">
         {actions.map(a => <button type="button" key={a.invocation} onClick={() => chooseAction(a.invocation)}>{a.invocation}</button>)}
         {!actions.length && <small>No commands installed for this scope.</small>}</div>}
       <div className="composer-tools"><button type="button" aria-expanded={commands} onClick={() => showCommands(!commands)}>Commands <ChevronDown size={12} /></button>
+      <button type="button" aria-label="Choose native skills" aria-expanded={picker} onClick={() => setPicker(!picker)}>Skills</button>
       <small className="chip">{chat.scope ? 'Feature context' : 'Project context'}</small>
       {active
         ? <button type="button" disabled={busy} onClick={() => void submit(true)}>Cancel turn</button>

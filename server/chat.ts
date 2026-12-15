@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto'
+import path from 'node:path'
+import { mentionsSkill, type SkillBinding } from '../shared/skills.ts'
+import { effectiveInventory, stageInventory } from './skill-inventory.ts'
 import type { Decision, TurnEvent } from '../shared/workspace.ts'
 import type { RunHost } from './agent-wire.ts'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
@@ -67,7 +70,7 @@ export class ChatService {
   }
 
   async start(project: string, chatId: string, prompt: unknown = '', action?: ActionRequest,
-    options: { images?: unknown; feedback?: () => { prompt: string; stage: string; submitted(id: string): void } } = {}) {
+    options: { images?: unknown; skills?: SkillBinding[]; feedback?: () => { prompt: string; stage: string; submitted(id: string): void } } = {}) {
     const images = readChatImages(options.images)
     if (typeof prompt !== 'string' || (!prompt.trim() && !images.length) || prompt.length > 32000)
       throw new RequestError(400, 'Enter a message of up to 32,000 characters or paste an image.')
@@ -76,16 +79,35 @@ export class ChatService {
     const agent = String(projectRow.agent)
     const adapter = agentAdapter(agent)
     const initial = this.store.chat(project, chatId)
-    const prepared = await prepareTurn(this.store, project, String(initial.scope), prompt, action)
+    if (options.skills !== undefined && (!Array.isArray(options.skills) || options.skills.length > 16 || options.skills.some(s =>
+      !s || typeof s.name !== 'string' || typeof s.destination !== 'string' || typeof s.fingerprint !== 'string')))
+      throw new RequestError(400,'Invalid skill selection.')
+    const draft = prompt
+    const selected = (options.skills ?? []).filter(s => mentionsSkill(draft,s.name,agent))
+    if (new Set(selected.map(s => s.name)).size !== selected.length) throw new RequestError(409,'Choose one copy for each mention.')
+    if (selected.length) await effectiveInventory(this.store,project,String(initial.scope))
+    const prepared = await prepareTurn(this.store, project, String(initial.scope), prompt, action, !!selected.length && !action)
+    for (const binding of prepared.skillBindings ?? []) {
+      if (binding.required && !selected.some(s => s.destination === binding.destination && s.fingerprint === binding.fingerprint))
+        throw new RequestError(409,'Prepare the stage again with required skill ' + binding.name + '.')
+    }
     if (prepared.manual && images.length) throw new RequestError(400, 'Remove the images before confirming a manual review.')
     const context = prepared.context
-    const { chat, settings, writable, id, turnPrompt, stage } = this.store.transaction(() => {
+    const { chat, settings, writable, id, turnPrompt, stage, nativeSkills } = this.store.transaction(() => {
       const current = this.store.project(project)
       const chat = this.store.chat(project, chatId)
       if (current.agent !== agent || chat.agent !== agent || chat.archived)
         throw new RequestError(409, 'Choose an active conversation for the current project agent.')
       const settings = this.store.selections(project, String(chat.scope)).effective
       if (prepared.stage && !prepared.readOnly && !current.writable) throw new RequestError(409, 'Workspace edits were disabled.')
+      const copies = selected.length ? stageInventory(this.store,project,String(chat.scope)).copies : []
+      if (agent === 'Claude Code' && selected.length && (prepared.readOnly || selected.length > 1 || images.length))
+        throw new RequestError(409,'Use a single text-only Claude slash invocation with workspace edits enabled.')
+      const nativeSkills = selected.map(s => {
+        const copy = copies.find(c => c.callable && !c.hidden && c.destination === s.destination && c.name === s.name && c.fingerprint === s.fingerprint)
+        if (!copy) throw new RequestError(409,'Skill availability or feature settings changed. Refresh the picker.')
+        return { name:s.name,path:path.join(s.destination,'SKILL.md'),description:copy.description + ' (' + copy.scope + ')' }
+      })
       const writable = !!current.writable && !prepared.readOnly
       const mode = prepared.manual ? 'Manual review' : writable ? 'Workspace edits enabled' : 'Read-only tools'
       const bundle = options.feedback?.()
@@ -108,10 +130,11 @@ export class ChatService {
       if (c) this.store.db.prepare('INSERT INTO feature_creations(turn,project,framework,name,description,target,baseline) VALUES(?,?,?,?,?,?,?)')
         .run(id, project, c.framework, c.name, c.description, c.target, JSON.stringify(c.baseline))
       if (prepared.manual) this.store.updateTurn(id, 'complete', '', 'Manual checkpoint confirmed.')
-      return { chat, settings, writable, id, turnPrompt, stage }
+      return { chat, settings, writable, id, turnPrompt, stage, nativeSkills }
     })
     if (prepared.manual) return { id }
-    const parts = [context, stage && 'Workflow stage: ' + stage, turnPrompt.trim() && turnPrompt]
+    const stageContext = stage && 'Workflow stage: ' + stage
+    const parts = agent === 'Claude Code' && nativeSkills.length ? [turnPrompt.trimStart(),context,stageContext] : [context,stageContext,turnPrompt.trim() && turnPrompt]
     let child: ChildProcessWithoutNullStreams
     let reply = ''
     let detail = ''
@@ -173,7 +196,8 @@ export class ChatService {
       },
       finish,
     }
-    const driver = adapter.driver({ ...settings, cwd, session: String(chat.session ?? ''), prompt: parts.filter(Boolean).join('\n\n'), writable, images }, host)
+    const driver = adapter.driver({ ...settings, cwd, session: String(chat.session ?? ''), prompt: parts.filter(Boolean).join('\n\n'), writable, images,
+      skills:nativeSkills }, host)
     try { child = this.provider.startAgent(adapter.tool, driver.args, cwd, this.store.toolPaths(), String(chat.scope).startsWith('speckit:') ? String(chat.scope).slice(8) : undefined) }
     catch (error) {
       this.store.updateTurn(id, 'failed', '', 'Could not start the project agent.')

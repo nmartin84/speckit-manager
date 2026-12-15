@@ -292,3 +292,41 @@ for (const lean of [false, true]) test((lean ? 'Lean' : 'Standard') + ' checks p
   assert.equal(fw.features.find(f => f.key.endsWith('/second')).guidance.workflow, target)
   assert.equal(store.history(chat)[0].workflow, expected)
 })
+
+test('portable required and recommended skill references round-trip and gate only the affected stage', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(),'workflow-skills-'))
+  const store = new WorkspaceStore(path.join(root,'state.sqlite'))
+  t.after(async () => { store.db.close(); await fs.rm(root,{recursive:true,force:true}) })
+  for (const folder of ['.specify/memory','specs/notes']) await fs.mkdir(path.join(root,folder),{recursive:true})
+  await fs.writeFile(path.join(root,'.specify/memory/constitution.md'),'# Ratified')
+  await fs.writeFile(path.join(root,'specs/notes/spec.md'),'# Notes')
+  const project = store.register(root,'Notes','Claude Code').id
+  const workspace = async () => (await projectWorkspace(store,project)).frameworks[0]
+  let fw = await workspace()
+  const op = data => store.transaction(() => changeWorkflow(store,project,fw,fw.features[0],data))
+  const old = op({operation:'export',workflow:fw.defaultWorkflow})
+  const reference = {packageId:'from-another-library',source:'portable-source',name:'review-notes',level:'required'}
+  const base = {...old.stages[0],kind:'prompt',instruction:'Check notes',scope:'feature',needs:[],inputs:[],outputs:[],next:[],
+    command:'',completion:'submission',validation:'none',readOnly:true,enabled:true,optional:false}
+  const definition = {name:'Notes',framework:fw.name,stages:[
+    {...base,id:'required',skills:[reference],skillInstructions:'Check headings.'},
+    {...base,id:'advisory',skills:[{...reference,level:'recommended'}]},
+    {...base,id:'legacy'},
+  ]}
+  assert.deepEqual(op({operation:'import',definition}),definition)
+  const v = op({operation:'publish',definition})
+  assert.deepEqual(op({operation:'export',workflow:v.id}),definition)
+  fw = await workspace()
+  const selection = {scope:fw.features[0].key,target:v.id,expected:fw.features[0].guidance.workflow}
+  const plan = op({operation:'preview',...selection})
+  assert.equal(plan.rows.find(r => r.id === 'required').after,'blocked')
+  op({operation:'apply',...selection,token:plan.token})
+  fw = await workspace()
+  const [required,recommended,legacy] = fw.features[0].guidance.stages
+  assert.match(required.reason,/required skill review-notes/)
+  assert.equal(required.prompt,undefined)
+  assert.ok(recommended.prompt)
+  assert.match(recommended.skillIssues[0],/recommended/)
+  assert.ok(legacy.prompt)
+  assert.equal(store.db.prepare('SELECT count(*) AS n FROM turns').get().n,0)
+})

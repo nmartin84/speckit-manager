@@ -48,7 +48,7 @@ export function dependencyOrder(stages: WorkflowStage[]) {
 }
 
 const artifactPath = /^(?!\/)(?!.*(?:^|\/)\.{1,2}(?:\/|$))[^\\:*?"<>|\x00-\x1f]+\.(?:md|markdown|sdd)$/i
-const fields = new Set('id label description enabled optional scope kind command instruction readOnly needs inputs outputs next validation completion'.split(' '))
+const fields = new Set('id label description enabled optional scope kind command instruction readOnly needs inputs outputs next validation completion skills skillInstructions'.split(' '))
 export function validateTemplate(value: unknown, fw: NativeFramework): WorkflowTemplate {
   if (!value || typeof value !== 'object') throw new RequestError(400, 'Import a workflow definition object.')
   const def = value as WorkflowTemplate
@@ -63,6 +63,12 @@ export function validateTemplate(value: unknown, fw: NativeFramework): WorkflowT
     if (!s || typeof s !== 'object' || Object.keys(s).some(k => !fields.has(k))) fail('use the supported stage fields. Agent selection belongs to project settings.')
     if (typeof s.id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(s.id) || ids.has(s.id)) fail('use a unique stage ID with letters, numbers, dashes or underscores.')
     ids.add(s.id)
+    if (s.skillInstructions !== undefined && (typeof s.skillInstructions !== 'string' || s.skillInstructions.length > 4000)) fail('check the skill invocation instructions.')
+    if (s.skills !== undefined && (!Array.isArray(s.skills) || s.skills.length > 16 || s.skills.some(ref => !ref ||
+        !['required','recommended'].includes(ref.level) || typeof ref.name !== 'string' || !ref.name.trim() || ref.name.length > 128 ||
+        typeof ref.packageId !== 'string' || ref.packageId.length > 128 || typeof ref.source !== 'string' || ref.source.length > 4096 ||
+        Object.keys(ref).some(k => !['level','name','packageId','source'].includes(k))) ||
+        new Set(s.skills.map(ref => ref.packageId || ref.source + ' ' + ref.name)).size !== s.skills.length)) fail('choose distinct required or recommended skills.')
     if (typeof s.label !== 'string' || !s.label.trim() || s.label.length > 120) fail('enter a stage name of up to 120 characters.')
     if (typeof s.description !== 'string' || s.description.length > 4000 || typeof s.instruction !== 'string' || s.instruction.length > 16000 ||
         typeof s.command !== 'string' || [s.enabled,s.optional,s.readOnly].some(v => typeof v !== 'boolean')) fail('check the description, instruction and stage options.')

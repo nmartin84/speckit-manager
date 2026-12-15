@@ -10,6 +10,7 @@ import type { Feature, NativeFramework } from '../shared/workspace.ts'
 import { sections } from '../shared/specification.ts'
 import { inheritedContracts, requiredDocument, specddInstructions } from './stages.ts'
 import { attachGuidance, evaluate } from './workflows.ts'
+import { refreshStageCatalog } from './skill-inventory.ts'
 import { observeDocument, unavailableDocument } from './document-review.ts'
 
 export async function projectWorkspace(store: WorkspaceStore, id: string) {
@@ -21,6 +22,7 @@ export async function projectWorkspace(store: WorkspaceStore, id: string) {
   const [workspace, branch] = await Promise.all([
     discoverWorkspace(root, agent, paths, remembered, false), localExecution.currentBranch(root, findTool('git', paths)),
   ])
+  await refreshStageCatalog(store,id)
   if (store.project(id).agent !== agent) throw new RequestError(409, 'Project agent changed. Refresh the workspace.')
   const reviews = store.transaction(() => {
     const states: Record<string,string> = Object.create(null)
@@ -79,11 +81,11 @@ export async function documentContext(root: string, fw: NativeFramework, feature
 }
 
 export type ActionRequest = { framework: string; id: string; name?: string; target?: string; workflow?: string; expectedWorkflow?: string; origin?: string }
-export async function prepareTurn(store: WorkspaceStore, project: string, scope: string, prompt: string, selected?: ActionRequest) {
+export async function prepareTurn(store: WorkspaceStore, project: string, scope: string, prompt: string, selected?: ActionRequest, genericSkill = false) {
   const createRequest = /^(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:create|start|add)\s+(?:a\s+|an\s+)?(?:new\s+)?feature\b[\s:-]*/i
-  const naturalCreate = !scope && createRequest.test(prompt.trimStart())
+  const naturalCreate = !genericSkill && !scope && createRequest.test(prompt.trimStart())
   const token = prompt.trim().split(/\s+/, 1)[0]
-  const typed = /^[/\$](?:prompts:)?(?:speckit|specdd)[.-]/.test(token)
+  const typed = !genericSkill && /^[/\$](?:prompts:)?(?:speckit|specdd)[.-]/.test(token)
   if (!scope && !selected && !naturalCreate && !typed) {
     let context = ''
     try {
@@ -136,7 +138,7 @@ export async function prepareTurn(store: WorkspaceStore, project: string, scope:
       return { context: [context, !feature && fw.name === 'SpecDD' && bootstrapContext, !custom && guided.instruction,
         'Execute only this requested stage.'].filter(Boolean).join('\n'), stage: guided.id, manual: guided.manual,
         readOnly: guided.manual || !!guided.readOnly, workflow, bindingScope: boundFeature?.key ?? '', inputs: guided.inputs,
-        inputFiles: guided.inputFiles, framework: fw.name, refreshInputs: !guided.readOnly && (custom || guided.id === 'refine') }
+        skillBindings: guided.skillBindings, inputFiles: guided.inputFiles, framework: fw.name, refreshInputs: !guided.readOnly && (custom || guided.id === 'refine') }
     }
     action = fw.actions.find(a => a.id === guided.command)
   } else if (selected?.workflow) throw new RequestError(409, 'Select a stage in the current workflow.')
@@ -171,7 +173,7 @@ export async function prepareTurn(store: WorkspaceStore, project: string, scope:
       'Read the current tasks.md. Preserve checked tasks and continue with the remaining unchecked tasks in dependency order within the requested scope. If all tasks are checked, verify completion. If a requirements checklist has unchecked items, ask whether to proceed and wait for the answer before implementing.',
     creation && 'Feature name: ' + creation.name, creation?.target && 'Requested native specification path: ' + creation.target,
     'Execute only this requested stage. Limit edits to the artifacts and source authorized by the stage and the request.'].filter(Boolean).join('\n'), stage: guided?.id ?? action.id, readOnly: !action.writes, creation,
-    workflow, bindingScope: boundFeature?.key ?? '', inputs: guided?.inputs, inputFiles: guided?.inputFiles, framework: fw.name,
+    skillBindings: guided?.skillBindings, workflow, bindingScope: boundFeature?.key ?? '', inputs: guided?.inputs, inputFiles: guided?.inputFiles, framework: fw.name,
     refreshInputs: ['refine','clarify','implement','converge','update'].includes(action.id) }
 }
 

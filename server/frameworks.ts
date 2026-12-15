@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import { listDocuments, readDocument, readSpecKitMetadata, RequestError } from './repository.ts'
 import type { Feature, NativeFramework, Workspace } from '../shared/workspace.ts'
@@ -79,6 +80,26 @@ function specKit(root: string, files: string[], agent: string, remembered: strin
     checks: actions.some(a => a.id === 'specify') ? [] : ['Install the ' + agent + ' integration to create a Spec Kit feature.'],
     actions: actions.map(a => presetAction(a, lean)), features,
   }
+}
+
+export function frameworkSkillFile(root: string, file: string) {
+  const parts = file.split('/')
+  if (parts.some(part => !part || part === '..' || part === '.' || /[\\:]/.test(part))) return false
+  if (!file.endsWith('/SKILL.md') && !parts.slice(0,-1).some((_,i) => fs.existsSync(path.join(root,...parts.slice(0,i+1),'SKILL.md')))) return false
+  return (['codex','claude','devin'] as const).some(tool => {
+    const manifest = readSpecKitMetadata(root,`integrations/${tool}.manifest.json`)
+    return Object.keys(manifest?.files ?? {}).some(key => key.endsWith('/SKILL.md') && file.startsWith(key.slice(0,-8)))
+  })
+}
+export function frameworkOwnsSkill(root: string, relative: string, agent: string) {
+  const document = relative + '/SKILL.md'
+  const tool = agent === 'Codex' ? 'codex' : agent === 'Claude Code' ? 'claude' : 'devin'
+  const manifest = readSpecKitMetadata(root,`integrations/${tool}.manifest.json`)
+  if (manifest) return Object.keys(manifest.files ?? {}).some(file => file === document || file.startsWith(relative + '/'))
+  if (!fs.existsSync(path.join(root,document))) return false
+  return !!specKit(root, [document, ...(['.specify/memory/constitution.md'].filter(file => {
+    try { return !!readDocument(root, file) } catch { return false }
+  }))], agent, [])?.actions.some(action => action.document === document)
 }
 
 function specDD(root: string, files: string[]): NativeFramework | null {

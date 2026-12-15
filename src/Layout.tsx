@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Columns3, GitBranch, Layers3, PanelLeft, PanelRight, Settings2, Workflow } from 'lucide-react'
 
-const destinations = { Workspace: Columns3, Workflows: Workflow, Git: GitBranch, Settings: Settings2 }
+const destinations = { Workspace: Columns3, Workflows: Workflow, Skills: Layers3, Git: GitBranch, Settings: Settings2 }
 type Destination = keyof typeof destinations
 type Pane = 'chat' | 'documents'
 

@@ -406,6 +406,127 @@ require('node:readline').createInterface({input: process.stdin}).once('line', li
   }
 })
 
+test('feature skill drafts cancel, drop edited-out mentions and revalidate the exact native copy at send', async t => {
+  const {tmp,project} = await fixture(t)
+  const scope = 'speckit:specs/notes', directory = path.join(project,'.agents/skills/notes')
+  for (const dir of [directory,path.join(project,'.specify/memory'),path.join(project,'specs/notes')]) await fs.mkdir(dir,{recursive:true})
+  await fs.writeFile(path.join(project,'.specify/memory/constitution.md'),'# Ratified')
+  await fs.writeFile(path.join(project,'specs/notes/spec.md'),'# Notes')
+  const source = path.join(directory,'SKILL.md')
+  await fs.writeFile(source,'---\nname: notes\ndescription: Summarize notes.\n---\nRead.')
+  const win = process.platform === 'win32'
+  const executable = path.join(tmp,win ? 'codex.cmd' : 'codex')
+  const script = win ? path.join(tmp,'node_modules/@openai/codex/bin/codex.js') : executable
+  await fs.mkdir(path.dirname(script),{recursive:true})
+  if (win) await fs.writeFile(executable,'')
+  await fs.writeFile(script,[
+    '#!/usr/bin/env node',
+    'if (!process.argv.includes("app-server")) process.exit(0)',
+    'const send = value => process.stdout.write(JSON.stringify(value) + "\\n")',
+    'require("node:readline").createInterface({input:process.stdin}).on("line", line => {',
+    'const m=JSON.parse(line), result=value=>send({id:m.id,result:value})',
+    'if (m.method==="initialize") result({})',
+    'if (m.method==="skills/list") result({data:[{cwd:process.cwd(),skills:[{name:"notes",path:require("node:path").join(process.cwd(),".agents/skills/notes/SKILL.md"),enabled:true}],errors:[]}]})',
+    'if (m.method==="thread/start" || m.method==="thread/resume") result({thread:{id:"thread"},model:"fixture-model"})',
+    'if (m.method==="turn/start") {require("node:fs").appendFileSync("skill-turns.jsonl",JSON.stringify(m.params)+"\\n"); result({turn:{id:"turn"}});send({method:"turn/completed",params:{threadId:"thread",turn:{id:"turn",status:"completed"}}})}',
+    '})',
+  ].join('\n'),{mode:0o755})
+  const data = path.join(tmp,'data'); await fs.mkdir(data)
+  const store = new WorkspaceStore(path.join(data,'workspace.sqlite'))
+  const id = store.register(project,'Notes','Codex').id
+  store.setToolPaths({codex:executable}); store.db.close()
+  const server = await startServer(data,0,undefined,{env:{USERPROFILE:tmp,HOME:tmp}})
+  const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined})
+  try {
+    const page = await browser.newPage(); page.setDefaultTimeout(10000)
+    const button = name => page.getByRole('button',{name,exact:true})
+    await page.goto(server.url.href); await featureRow(page,scope).click()
+    const draft = page.getByLabel('Message',{exact:true})
+    async function choose() {
+      await button('Choose native skills').click()
+      await button('notes').click()
+    }
+    const log = path.join(project,'skill-turns.jsonl')
+    await choose(); await button('Discard skill draft').click()
+    assert.equal(await draft.inputValue(),''); await assert.rejects(fs.stat(log),{code:'ENOENT'})
+    await choose(); await draft.fill('Plain question')
+    await button('Send to Codex').click()
+    await page.locator('.turn').filter({hasText:'Plain question'}).locator('[data-status="complete"]').waitFor()
+    await choose(); await fs.appendFile(source,'\nChanged after selection')
+    await button('Send to Codex').click()
+    await page.getByRole('alert').filter({hasText:'Refresh the picker'}).waitFor()
+    await choose(); await draft.fill('$notes Read the selected feature')
+    await button('Send to Codex').click()
+    await page.locator('.turn').filter({hasText:'$notes Read the selected feature'}).locator('[data-status="complete"]').waitFor()
+    const turns = (await fs.readFile(log,'utf8')).trim().split('\n').map(line => JSON.parse(line))
+    assert.equal(turns.length,2)
+    assert.ok(!turns[0].input.some(i => i.type === 'skill'))
+    assert.deepEqual(turns[1].input.filter(i => i.type === 'skill'),[{type:'skill',name:'notes',path:source}])
+    const chats = await (await fetch(new URL('/api/projects/'+id+'/chats?scope='+encodeURIComponent(scope),server.url))).json()
+    const history = await (await fetch(new URL('/api/projects/'+id+'/chats/'+chats[0].id,server.url))).json()
+    assert.ok(history.every(t => !t.workflow))
+  } finally { await browser.close(); await server.stop() }
+})
+
+test('Skills Library works before registration and approves installations separately for two projects', async t => {
+  const {tmp,project} = await fixture(t)
+  const source = path.join(tmp,'example')
+  await fs.mkdir(path.join(source,'assets'),{recursive:true})
+  await fs.writeFile(path.join(source,'SKILL.md'),'---\nname: notes\ndescription: Read the notes.\n---\nExample instructions.')
+  await fs.writeFile(path.join(source,'assets','sample.bin'),Buffer.from([0,255,42]))
+  const data = path.join(tmp,'metadata'), server = await startServer(data)
+  const browser = await chromium.launch({ executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
+  try {
+    const page = await browser.newPage()
+    page.setDefaultTimeout(10000)
+    const button = name => page.getByRole('button',{name,exact:true})
+    await page.goto(server.url.href)
+    await button('Skills').click()
+    await button('Import package').click()
+    await page.getByLabel('Absolute source path').fill(source)
+    await button('Find packages').click()
+    await button('Import selected package').click()
+    await page.getByRole('heading',{name:'notes',exact:true}).waitFor()
+    await button('Edit package').click()
+    await page.getByLabel('Skill description',{exact:true}).fill('Updated description')
+    await button('Save revision').click()
+    await page.getByRole('dialog').waitFor({state:'hidden'})
+    await page.getByLabel('Search skills',{exact:true}).fill('does not match')
+    await page.getByText('No matching packages.').waitFor()
+    await button('Settings').click()
+    await page.getByLabel('Appearance').selectOption('light')
+    await button('Save settings').click()
+    await page.getByText('Settings saved.').waitFor()
+    await button('Skills').focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('heading',{name:'Skills Library'}).waitFor()
+    assert.equal(await page.locator('html').getAttribute('data-theme'),'light')
+    const second = path.join(tmp,'second'); await fs.mkdir(second)
+    const store = new WorkspaceStore(path.join(data,'workspace.sqlite'))
+    for (const [root,name] of [[project,'First notes'],[second,'Second notes']]) {
+      const p = store.register(root,name,'Claude Code')
+      store.db.prepare('UPDATE projects SET writable=1 WHERE id=?').run(p.id)
+    }
+    store.db.close()
+    await page.reload(); await button('Skills').click()
+    await page.getByRole('button',{name:/notes Updated description/}).click()
+    for (const label of ['First notes','Second notes']) await page.getByRole('checkbox',{name: new RegExp(label)}).check()
+    await button('Preview install or repair').click()
+    await button('Close preview').click()
+    await assert.rejects(fs.stat(path.join(project,'.claude/skills/notes')),{code:'ENOENT'})
+    await button('Preview install or repair').click()
+    for (const label of ['First notes','Second notes']) {
+      const target = page.getByRole('dialog').locator('section').filter({has:page.getByRole('heading',{name:label})})
+      await target.getByRole('button',{name:'Approve install'}).click()
+      await target.getByRole('status').waitFor()
+    }
+    await button('Close preview').click()
+    for (const root of [project,second]) assert.deepEqual(await fs.readFile(path.join(root,'.claude/skills/notes/assets/sample.bin')),Buffer.from([0,255,42]))
+    await button('Settings').click(); await button('Project skills').click()
+    await page.getByText(/notes · Project · managed · present/).waitFor()
+  } finally { await browser.close(); await server.stop() }
+})
+
 test('pasted screenshots reach the agent and reopen in their own conversation', { timeout: 45000 }, async t => {
   const { tmp, project } = await fixture(t)
   const metadata = path.join(tmp, 'metadata')

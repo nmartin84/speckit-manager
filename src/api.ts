@@ -19,9 +19,10 @@ export async function api<T>(
   url: string,
   method = 'GET',
   data?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
   const response = await fetch(url, {
-    method,
+    method, signal,
     headers: data ? { 'Content-Type': 'application/json' } : {},
     body: data ? JSON.stringify(data) : undefined,
   })

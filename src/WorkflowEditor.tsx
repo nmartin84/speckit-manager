@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { NativeFramework, WorkflowOption, WorkflowStage, WorkflowTemplate } from '../shared/workspace'
 import { api, message, projectApi } from './api'
 import { newClientId } from './client-id'
+import type { SkillCatalog } from '../shared/skills'
 
 function newStage(): WorkflowStage {
   return { id: newClientId(), label: 'New stage', description: '', enabled: true, optional: false, kind: 'prompt',
@@ -21,6 +22,13 @@ export function WorkflowEditor({ project, framework, source, versions, builtins,
   const [selected, select] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [skills,setSkills] = useState<SkillCatalog>()
+  useEffect(() => {
+    if (!editing) return
+    let active = true
+    api<SkillCatalog>('/api/skills/catalog').then(result => { if (active) setSkills(result) }).catch(e => { if (active) setError(message(e)) })
+    return () => { active = false }
+  },[!!editing,project])
   const stage = draft?.stages.find(s => s.id === selected) ?? draft?.stages[0]
   const request = <T,>(body: Record<string,unknown>) => api<T>(projectApi(project) + '/workflows', 'POST', {
     framework: framework.name, scope: '', ...body,
@@ -122,6 +130,19 @@ export function WorkflowEditor({ project, framework, source, versions, builtins,
             rows={4} value={stage.instruction} onChange={e => update({ instruction: e.target.value })} /></label>}
         {stage.kind === 'prompt' && <label className="check"><input type="checkbox" checked={stage.readOnly}
           onChange={e => update({ readOnly: e.target.checked })} />Read-only tools</label>}
+        <details><summary>Stage skills ({stage.skills?.length ?? 0})</summary>
+          {(stage.skills ?? []).map((ref,i) => <div className="editor-tools" key={i}><span>{ref.name}</span>
+            <select aria-label={'Requirement for ' + ref.name} value={ref.level} onChange={e => update({ skills:stage.skills!.map((r,j) => i === j ? { ...r,level:e.target.value as typeof ref.level } : r) })}>
+              <option value="required">Required</option><option value="recommended">Recommended</option></select>
+            <button onClick={() => update({ skills:stage.skills!.filter((_,j) => j !== i) })}>Remove reference</button></div>)}
+          <label>Add skill<select value="" onChange={e => {
+            const pkg = skills?.packages.find(p => p.id === e.target.value)
+            const rev = skills?.revisions.find(r => r.packageId === pkg?.id && r.id === pkg.latest)
+            if (rev) update({ skills:[...(stage.skills ?? []),{ packageId:rev.packageId,name:rev.name,source:rev.source.locator,level:'required' }] })
+          }}><option value="">Choose a package</option>{skills?.packages.filter(p => !p.removed && (!p.project || p.project === project) && !stage.skills?.some(s => s.packageId === p.id)).map(p =>
+            <option key={p.id} value={p.id}>{skills.revisions.find(r => r.packageId === p.id && r.id === p.latest)?.name} · {p.id.slice(0,8)}</option>)}</select></label>
+          <label>Skill invocation instructions<textarea maxLength={4000} value={stage.skillInstructions ?? ''} onChange={e => update({ skillInstructions:e.target.value })} /></label>
+        </details>
         {(['needs','next'] as const).map(key => <details key={key}><summary>{key === 'needs' ? 'Prerequisites' : 'Suggested next actions'} ({stage[key].length})</summary>
           {draft.stages.filter(s => s.id !== stage.id).map(s => <label key={s.id} className="check"><input type="checkbox" checked={stage[key].includes(s.id)}
             onChange={e => update({ [key]: e.target.checked ? [...stage[key],s.id] : stage[key].filter(id => id !== s.id) })} />{s.label}</label>)}

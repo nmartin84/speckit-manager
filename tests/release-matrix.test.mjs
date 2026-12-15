@@ -3,7 +3,23 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { createServer } from 'node:http'
+import { spawn, execFileSync } from 'node:child_process'
+import { once } from 'node:events'
+import { createInterface } from 'node:readline'
+import { codexRequest, codexSkills, claudeSkills } from '../server/skill-adapters.ts'
+import { findTool } from '../server/environment.ts'
+import { claudeDriver } from '../server/claude-agent.ts'
+import { codexDriver } from '../server/codex-agent.ts'
+import { devinDriver } from '../server/devin-agent.ts'
+import { WorkspaceStore } from '../server/store.ts'
+import { nativeSkillConfiguration } from '../server/skill-configuration.ts'
+import { SkillLibrary } from '../server/skill-library.ts'
+import { SkillInstaller } from '../server/skill-installation.ts'
+import { readTree } from '../server/skill-packages.ts'
+import { projectWorkspace,prepareTurn } from '../server/feature-workspace.ts'
+import { changeWorkflow } from '../server/workflows.ts'
 import { setTimeout as delay } from 'node:timers/promises'
 import { answerPermission } from './native-permission.mjs'
 import { chromium } from 'playwright'
@@ -179,3 +195,232 @@ for (const agent of agents) for (const framework of frameworks) {
     }
   })
 }
+
+// Local transport probes inspect what the native program resolves, without a paid model or a real home.
+const probeSkills = process.env.SPEC_MANAGER_TEST_SKILL_TRANSPORTS === '1'
+async function probeDriver(executable, factory, input, env) {
+  let child, thread = '', failure = '', submitted = false
+  const seen = []
+  const driver = factory(input,{
+    send(msg) {
+      if (msg.method === 'session/prompt' || msg.method === 'turn/start') submitted = true
+      child.stdin.write(JSON.stringify(msg) + '\n')
+    },
+    session(id) { thread = id }, settings() {}, text(value) { seen.push(value) }, event() {}, fileChange() {},
+    withdraw() {}, ask:async () => 'Decline',finish(error) { failure = error || ''; child.stdin.end() },
+  })
+  child = spawn(executable,driver.args,{cwd:input.cwd,env,windowsHide:true,stdio:['pipe','pipe','pipe']})
+  let diagnostic = ''
+  child.stderr.on('data',chunk => {
+    const line = chunk.toString()
+    if (/authenticat|sign.?in|log.?in|not logged/i.test(line)) diagnostic = 'Native sign-in required'
+    else if (/not found|no such file|cannot find/i.test(line)) diagnostic ||= 'Native runtime unavailable in isolated profile'
+    else if (/unknown argument|unexpected argument/i.test(line)) diagnostic ||= 'Native CLI rejected transport arguments'
+  })
+  const timeout = setTimeout(() => { failure = 'Timed out'; child.kill() },18000)
+  try {
+    child.stdin.on('error',() => {})
+    const end = once(child,'close')
+    createInterface({input:child.stdout}).on('line',line => { try { driver.receive(JSON.parse(line)) } catch { child.kill() } })
+    driver.start()
+    await end
+    return {thread,failure:failure || diagnostic || (child.exitCode ? 'Native exit ' + child.exitCode : ''),submitted,text:seen.join('')}
+  } finally { clearTimeout(timeout); child.kill() }
+}
+
+test('live skill catalog · Codex app-server · duplicate paths in the actual cwd', {skip:!probeSkills}, async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(),'codex-skill-probe-'))
+  const env = {...process.env}, marker = randomUUID(), requests = []
+  const endpoint = createServer(async (req,res) => {
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    requests.push(Buffer.concat(chunks).toString())
+    res.writeHead(400,{'Content-Type':'application/json'}); res.end(JSON.stringify({error:{message:'End of isolated probe.'}}))
+  })
+  endpoint.listen(0,'127.0.0.1')
+  await once(endpoint,'listening')
+  try {
+    const home = path.join(root,'home'), repo = path.join(root,'repo')
+    for (const base of [home,repo]) {
+      const dir = path.join(base,'.agents/skills/notes')
+      await fs.mkdir(dir,{recursive:true})
+      await fs.writeFile(path.join(dir,'SKILL.md'),'---\nname: notes\ndescription: Read test notes.\n---\n' + (base === repo ? marker : 'Personal notes'))
+    }
+    execFileSync('git',['init','-q'],{cwd:repo,windowsHide:true})
+    process.env.HOME = home; process.env.USERPROFILE = home; process.env.CODEX_HOME = path.join(home,'.codex')
+    await fs.mkdir(process.env.CODEX_HOME)
+    // Mark only the disposable repository trusted so project skills participate in startup discovery.
+    await fs.writeFile(path.join(process.env.CODEX_HOME,'config.toml'),[
+      'model_provider = "probe"','model = "gpt-5"','[model_providers.probe]','name = "Local test"',
+      'base_url = "http://127.0.0.1:' + endpoint.address().port + '/v1"','wire_api = "responses"',
+      '[projects.' + JSON.stringify(repo) + ']','trust_level = "trusted"',
+    ].join('\n'))
+    const version = execFileSync(findTool('codex',{}),['--version'],{encoding:'utf8',windowsHide:true}).trim()
+    const copies = (await codexSkills(repo,{})).filter(r => r.name === 'notes')
+    const observed = copies.map(r => [r.scope,r.enabled])
+    t.diagnostic(JSON.stringify({platform:process.platform,version,transport:'app-server skills/list',observed}))
+    assert.ok(copies.some(c => !path.relative(c.path,path.join(repo,'.agents/skills/notes/SKILL.md'))))
+    if (!copies.some(c => !path.relative(c.path,path.join(home,'.agents/skills/notes/SKILL.md')))) {
+      t.diagnostic('The isolated home copy was absent from this native catalog. Keep that location unavailable in the picker.')
+    }
+    let session = ''
+    for (const resumed of [false,true]) {
+      requests.length = 0
+      const result = await probeDriver(findTool('codex',{}),codexDriver,{cwd:repo,session,prompt:'$notes',model:'gpt-5',writable:false,
+        skills:[{name:'notes',path:path.join(repo,'.agents/skills/notes/SKILL.md')}]},process.env)
+      session = result.thread
+      const expanded = requests.some(body => body.includes(marker))
+      t.diagnostic(JSON.stringify({resumed,submitted:result.submitted,expanded,observedRequests:requests.length}))
+      assert.ok(result.submitted && session)
+      assert.ok(expanded,'Native request must contain the selected package instructions')
+    }
+    const skillPath = path.join(repo,'.agents/skills/notes/SKILL.md')
+    await codexRequest(repo,{},'skills/config/write',{path:skillPath,enabled:false})
+    const disabled = (await codexSkills(repo,{})).find(s => !path.relative(skillPath,s.path))
+    assert.equal(disabled?.enabled,false)
+    const config = await codexRequest(repo,{},'config/read',{cwd:repo,includeLayers:true})
+    const layer = config.layers.find(l => l.name.type === 'user' && !l.name.profile)
+    const entries = layer.config.skills.config
+    assert.ok(entries.some(s => typeof s.path === 'string' && !path.relative(s.path,skillPath) && s.enabled === false))
+    const write = {keyPath:'skills.config',mergeStrategy:'replace',filePath:layer.name.file,expectedVersion:layer.version,
+      value:entries.map(s => ({...s,enabled:true}))}
+    await codexRequest(repo,{},'config/value/write',write)
+    assert.equal((await codexSkills(repo,{})).find(s => !path.relative(skillPath,s.path)).enabled,true)
+    await assert.rejects(codexRequest(repo,{},'config/value/write',{...write,value:entries}))
+    const store = new WorkspaceStore(path.join(root,'workspace.sqlite'))
+    try {
+      const project = store.register(repo,'Probe','Codex').id
+      const manager = nativeSkillConfiguration(store)
+      const selection = {project,destination:path.dirname(skillPath),enabled:false}
+      const preview = await manager.preview(selection)
+      assert.equal((await codexSkills(repo,{})).find(s => s.path === skillPath)?.enabled,true)
+      assert.equal((await manager.apply(preview.token)).confirmed,true)
+      await assert.rejects(manager.apply(preview.token),/Refresh/)
+      const enable = await manager.preview({...selection,enabled:true})
+      await fs.appendFile(enable.file,'\n# Independent configuration edit\n')
+      await assert.rejects(manager.apply(enable.token),/changed/)
+      assert.equal((await manager.apply((await manager.preview({...selection,enabled:true})).token)).confirmed,true)
+      store.db.prepare('UPDATE projects SET writable=1 WHERE id=?').run(project)
+      const library = new SkillLibrary(store,root), installer = new SkillInstaller(library)
+      const revision = library.publish(readTree(path.dirname(skillPath)),{kind:'directory',locator:path.dirname(skillPath),subdirectory:''},{})
+      await fs.mkdir(path.join(repo,'specs/notes'),{recursive:true})
+      await fs.mkdir(path.join(repo,'.specify/memory'),{recursive:true})
+      await fs.writeFile(path.join(repo,'specs/notes/spec.md'),'# Notes')
+      await fs.writeFile(path.join(repo,'.specify/memory/constitution.md'),'# Ratified')
+      const workspace = async () => (await projectWorkspace(store,project)).frameworks[0]
+      let fw = await workspace()
+      const change = input => store.transaction(() => changeWorkflow(store,project,fw,fw.features[0],input))
+      const base = change({operation:'export',workflow:fw.defaultWorkflow})
+      const stage = {...base.stages[0],id:'notes',label:'Notes',kind:'prompt',scope:'feature',instruction:'Check notes',readOnly:true,
+        skills:[{packageId:revision.packageId,name:revision.name,source:revision.source.locator,level:'required'}],
+        skillInstructions:'Read the headings.',needs:[],inputs:[],outputs:[],next:[],command:'',completion:'submission',validation:'none'}
+      const version = change({operation:'publish',definition:{name:'Notes with skill',framework:fw.name,stages:[stage]}})
+      fw = await workspace()
+      const target = {scope:fw.features[0].key,target:version.id,expected:fw.features[0].guidance.workflow}
+      const transition = change({...target,operation:'preview'})
+      assert.equal(transition.rows.find(r => r.id === 'notes').after,'blocked')
+      change({...target,operation:'apply',token:transition.token})
+      const install = installer.preview({project,packageId:revision.packageId,revision:revision.id,action:'install',scope:'project'})
+      assert.equal(install.owner,'external')
+      installer.apply(install.token)
+      fw = await workspace()
+      const guided = fw.features[0].guidance.stages[0]
+      assert.match(guided.prompt,/\$notes/)
+      assert.match(guided.prompt,/Read the headings/)
+      assert.equal(guided.skillBindings[0].destination,path.dirname(skillPath))
+      const prepared = await prepareTurn(store,project,target.scope,guided.prompt,{id:'notes',framework:fw.name,workflow:version.id})
+      assert.equal(prepared.skillBindings[0].fingerprint,guided.skillBindings[0].fingerprint)
+      assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM turns').get().n,0)
+      installer.apply(installer.preview({project,packageId:revision.packageId,revision:revision.id,action:'remove',scope:'project'}).token)
+      assert.equal((await workspace()).features[0].guidance.stages[0].state,'blocked')
+    } finally { store.db.close() }
+    t.diagnostic('Path-specific enable and disable verified in fresh app-server processes. Stale config version rejected.')
+  } finally {
+    endpoint.close()
+    for (const key of ['HOME','USERPROFILE','CODEX_HOME']) if (env[key] === undefined) delete process.env[key]; else process.env[key] = env[key]
+    await fs.rm(root,{recursive:true,force:true,maxRetries:6,retryDelay:100})
+  }
+})
+
+test('live skill probe · Claude stream-JSON · inspect expansion at the local Messages endpoint', {skip:!probeSkills,timeout:65000}, async t => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(),'claude-skill-probe-'))
+  const home = path.join(tmp,'home'), repo = path.join(tmp,'repo')
+  const marker = randomUUID(), requests = []
+  const endpoint = createServer(async (req,res) => {
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    if (req.url?.startsWith('/v1/messages') && !req.url.includes('count_tokens')) requests.push(Buffer.concat(chunks).toString())
+    res.writeHead(400,{'Content-Type':'application/json'})
+    res.end(JSON.stringify({type:'error',error:{type:'invalid_request_error',message:'End of isolated skill probe.'}}))
+  })
+  endpoint.listen(0,'127.0.0.1')
+  await once(endpoint,'listening')
+  try {
+    await fs.mkdir(home)
+    const folder = path.join(repo,'.claude/skills/notes-probe')
+    await fs.mkdir(folder,{recursive:true})
+    await fs.writeFile(path.join(folder,'SKILL.md'),'---\nname: notes-probe\ndescription: Review example notes.\n---\nReturn ' + marker)
+    const executable = findTool('claude',{})
+    assert.ok(executable)
+    const previous = process.env.CLAUDE_CONFIG_DIR
+    process.env.CLAUDE_CONFIG_DIR = path.join(home,'.claude')
+    try { assert.ok((await claudeSkills(repo,{})).some(c => c.name === 'notes-probe' && c.description.endsWith('(project)'))) }
+    finally { if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = previous }
+    const version = execFileSync(executable,['--version'],{encoding:'utf8',windowsHide:true}).trim()
+    const second = path.join(repo,'.claude/skills/second-probe'), otherMarker = randomUUID()
+    await fs.mkdir(second,{recursive:true})
+    await fs.writeFile(path.join(second,'SKILL.md'),'---\nname: second-probe\ndescription: Second test.\n---\nReturn ' + otherMarker)
+    let session = ''
+    for (const [writable,stack,resume] of [[true,false,false],[true,true,false],[true,false,true],[false,false,false]]) {
+      requests.length = 0
+      let child
+      const driver = claudeDriver({cwd:repo,session:resume ? session : '',prompt:stack ? '/notes-probe /second-probe' : '/notes-probe',writable}, {
+        send:frame => child.stdin.write(JSON.stringify(frame) + '\n'), session(id) { session = id },settings() {},text() {},event() {},finish() { child.stdin.end() },
+      })
+      child = spawn(executable,driver.args,{cwd:repo,env:{...process.env,HOME:home,USERPROFILE:home,CLAUDE_CONFIG_DIR:path.join(home,'.claude'),
+        ANTHROPIC_API_KEY:'local-test-only',CLAUDE_CODE_OAUTH_TOKEN:'',ANTHROPIC_AUTH_TOKEN:'',
+        ANTHROPIC_BASE_URL:'http://127.0.0.1:' + endpoint.address().port,CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:'1',
+      },stdio:['pipe','pipe','ignore'],windowsHide:true})
+      const timeout = setTimeout(() => child.kill(),22000)
+      try {
+        child.stdin.on('error',() => {})
+        createInterface({input:child.stdout}).on('line',line => { try { driver.receive(JSON.parse(line)) } catch { child.kill() } })
+        const exit = once(child,'close')
+        child.stdin.write(JSON.stringify({type:'control_request',request_id:'probe',request:{subtype:'initialize'}}) + '\n')
+        createInterface({input:child.stdout}).on('line',line => {
+          try {
+            const msg = JSON.parse(line)
+            if (msg.type === 'control_response' && msg.response?.request_id === 'probe') {
+              t.diagnostic(JSON.stringify({commands:msg.response.response?.commands?.filter(c => c.name === 'notes-probe')}))
+              driver.start()
+            }
+          } catch { child.kill() }
+        })
+        await exit
+        const expanded = requests.some(body => body.includes(marker))
+        t.diagnostic(JSON.stringify({version,platform:process.platform,transport:'stream-JSON',writable,stack,resume,requests:requests.length,expanded,secondExpanded:requests.some(body => body.includes(otherMarker))}))
+        // A literal slash or a synthetic reply cannot establish command expansion.
+        if (version.startsWith('2.1.263 ')) {
+          assert.equal(expanded,writable)
+          if (stack) assert.ok(!requests.some(body => body.includes(otherMarker)),'Recheck stacking support for this version.')
+        } else if (writable && !expanded) t.diagnostic('Explicit skill invocation unverified for this configuration.')
+      } finally { clearTimeout(timeout); child.kill() }
+    }
+  } finally { endpoint.close(); await fs.rm(tmp,{recursive:true,force:true,maxRetries:6,retryDelay:100}) }
+})
+
+test('live skill probe · Devin ACP · isolated Ask session', {skip:!probeSkills,timeout:45000}, async t => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(),'devin-skill-probe-'))
+  try {
+    const home = path.join(tmp,'home'), repo = path.join(tmp,'repo'), marker = randomUUID()
+    const folder = path.join(repo,'.devin/skills/notes-probe')
+    await fs.mkdir(folder,{recursive:true}); await fs.mkdir(home)
+    await fs.writeFile(path.join(folder,'SKILL.md'),'---\nname: notes-probe\ndescription: Probe a skill.\ntriggers: [user]\n---\nReply with this value only: ' + marker)
+    const exe = findTool('devin',{}), version = execFileSync(exe,['--version'],{encoding:'utf8',windowsHide:true}).trim()
+    const env = {...process.env,HOME:home,USERPROFILE:home,APPDATA:home,LOCALAPPDATA:home,XDG_CONFIG_HOME:home}
+    for (const key of Object.keys(env)) if (/^(DEVIN_|COGNITION_|CODEIUM_)/.test(key)) delete env[key]
+    const result = await probeDriver(exe,devinDriver,{cwd:repo,session:'',prompt:'/notes-probe',writable:false},env)
+    t.diagnostic(JSON.stringify({version,platform:process.platform,transport:'ACP',session:!!result.thread,submitted:result.submitted,
+      explicitSelection:result.text.includes(marker) ? 'observed' : 'unverified',failure:result.failure}))
+  } finally { await fs.rm(tmp,{recursive:true,force:true,maxRetries:5,retryDelay:100}) }
+})

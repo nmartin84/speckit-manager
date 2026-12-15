@@ -4,6 +4,14 @@ export function claudeDriver(input: RunInput, host: RunHost): Driver {
   let streamed = false
   let textSeen = false
   const edits = new Map<string, string>()
+  function submit() {
+    const content = input.images?.length ? [
+      ...input.images.map(image => ({ type:'image',source:{ type:'base64',media_type:image.mimeType,data:image.bytes.toString('base64') } })),
+      ...(input.prompt ? [{ type:'text',text:input.prompt }] : []),
+    ] : input.prompt
+    host.send({type:'user',message:{role:'user',content},parent_tool_use_id:null,session_id:input.session || ''})
+  }
+  let awaitingCatalog = false
   async function permission(msg: NativeMessage) {
     const req = msg.request
     const tool = req.tool_name
@@ -27,13 +35,20 @@ export function claudeDriver(input: RunInput, host: RunHost): Driver {
       ...(input.model ? ['--model', input.model] : []), ...(input.effort ? ['--effort', input.effort] : []),
       ...(input.session ? ['--resume', input.session] : [])],
     start() {
-      const content = input.images?.length ? [
-        ...input.images.map(image => ({ type: 'image', source: { type: 'base64', media_type: image.mimeType, data: image.bytes.toString('base64') } })),
-        ...(input.prompt ? [{ type: 'text', text: input.prompt }] : []),
-      ] : input.prompt
-      host.send({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null, session_id: input.session || '' })
+      if (!input.skills?.length) return submit()
+      awaitingCatalog = true
+      host.send({type:'control_request',request_id:'skills',request:{subtype:'initialize'}})
     },
     receive(msg) {
+      if (awaitingCatalog && msg.type === 'control_response' && msg.response?.request_id === 'skills') {
+        awaitingCatalog = false
+        const skill = input.skills![0]
+        const commands = msg.response?.response?.commands?.filter((c: NativeMessage) => c.name === skill.name)
+        if (!input.writable || commands?.length !== 1 || commands[0].description !== skill.description)
+          return host.finish('Claude command resolution changed. Refresh the picker.')
+        submit()
+        return
+      }
       if (msg.type === 'control_cancel_request') { host.withdraw(msg.request_id); return }
       if (msg.type === 'control_request') { void permission(msg).catch(() => {}); return }
       if (msg.type === 'system' && msg.subtype === 'init') { host.session(msg.session_id); host.settings(msg.model, msg.effort) }

@@ -22,6 +22,19 @@
   color: var(--text);
   background: var(--bg);
 }
+.skills-page { display: grid; gap: 14px; }
+.skills-page .section-title, .skill-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.skills-page .section-title { align-items: center; justify-content: space-between; }
+.skill-filters label { flex: 1 1 116px; min-width: 0; }
+.skill-filters label:first-child { flex: 2 1 180px; }
+.skills-page .page-grid { align-items: start; }
+.skill-row { display: grid; width: 100%; text-align: left; justify-content: start; gap: 3px; margin-block: 6px; padding: 9px 12px; }
+.skill-row[aria-pressed='true'] { background: var(--selected); border-color: var(--accent); }
+.skill-row small, .skill-target small, .skill-picker small { color: var(--muted); display: block; }
+.skills-page .page-card, .skill-picker, .skill-target { overflow-wrap: anywhere; }
+.skill-target { border-block-start: 1px solid var(--line); padding-block: 10px; }
+.skill-picker { max-height: 230px; overflow: auto; background: var(--panel); padding: 10px; }
+.skill-editor textarea { font-family: ui-monospace, monospace; }
 :root[data-theme='light'] {
   color-scheme: light;
   --bg: #fafbfe;

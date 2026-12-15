@@ -25,6 +25,25 @@ export class WorkspaceStore {
         id TEXT PRIMARY KEY, root TEXT NOT NULL UNIQUE, name TEXT NOT NULL, agent TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS preferences (id INTEGER PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS skill_packages (
+        id TEXT PRIMARY KEY, category TEXT NOT NULL, project TEXT NOT NULL, latest TEXT NOT NULL, removed INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE IF NOT EXISTS skill_revisions (
+        packageId TEXT NOT NULL, id TEXT NOT NULL, metadata TEXT NOT NULL, PRIMARY KEY(packageId,id)
+      );
+      CREATE TABLE IF NOT EXISTS skill_assignments (
+        project TEXT NOT NULL, packageId TEXT NOT NULL, revision TEXT NOT NULL, pinned INTEGER NOT NULL, hidden INTEGER NOT NULL,
+        PRIMARY KEY(project,packageId)
+      );
+      CREATE TABLE IF NOT EXISTS skill_picker_preferences (
+        project TEXT NOT NULL, agent TEXT NOT NULL, destination TEXT NOT NULL, PRIMARY KEY(project,agent,destination)
+      );
+      CREATE TABLE IF NOT EXISTS skill_receipts (
+        destination TEXT PRIMARY KEY, project TEXT NOT NULL, agent TEXT NOT NULL, scope TEXT NOT NULL, packageId TEXT NOT NULL, revision TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS skill_operations (
+        destination TEXT PRIMARY KEY, operation TEXT NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS tool_installations (tool TEXT PRIMARY KEY, owner INTEGER NOT NULL, worker_pid INTEGER);
       CREATE TABLE IF NOT EXISTS chats (
         id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id),
@@ -135,7 +154,10 @@ export class WorkspaceStore {
     } catch (e) { this.db.exec('ROLLBACK'); throw e }
   }
 
-  assertIdle(project: string) {
+  assertIdle(project: string, ownSkillDestination = '') {
+    const pending = this.db.prepare(`SELECT 1 FROM skill_operations AS op, json_each(op.operation,'$.affected') AS affected
+      WHERE affected.value=? AND op.destination<>? LIMIT 1`).get(project,ownSkillDestination)
+    if (pending) throw new RequestError(409,'A skill installation is running or needs recovery in this project.')
     const setup = this.db.prepare('SELECT owner,worker_pid FROM framework_setup WHERE project=?').get(project)
     if (setup) {
       if (processAlive(setup.owner)) throw new RequestError(409, 'A Git or setup operation is running in this project.')

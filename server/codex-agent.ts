@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { rpc, usage, type Driver, type RunInput, type RunHost, type NativeMessage } from './agent-wire.ts'
 
 export function codexDriver(input: RunInput, host: RunHost): Driver {
@@ -44,8 +45,17 @@ export function codexDriver(input: RunInput, host: RunHost): Driver {
           const content = [
             ...(input.images ?? []).map(image => ({ type: 'image', url: 'data:' + image.mimeType + ';base64,' + image.bytes.toString('base64') })),
             ...(input.prompt ? [{ type: 'text', text: input.prompt }] : []),
+            ...(input.skills ?? []).map(({name,path}) => ({ type:'skill',name,path })),
           ]
-          wire.call('turn/start', { threadId: thread, input: content, ...(input.effort && { effort: input.effort }) }, r => { turn = r.turn.id })
+          const submit = () => wire.call('turn/start', { threadId: thread, input: content, ...(input.effort && { effort: input.effort }) }, r => { turn = r.turn.id })
+          if (!input.skills?.length) submit()
+          else wire.call('skills/list', { cwds:[input.cwd], forceReload:true }, result => {
+            const catalog = result.data?.find((row: NativeMessage) => typeof row.cwd === 'string' && !path.relative(input.cwd,row.cwd))
+            const ready = !catalog?.errors?.length && input.skills!.every(skill => catalog?.skills?.some((entry: NativeMessage) =>
+              entry.enabled === true && entry.name === skill.name && typeof entry.path === 'string' && !path.relative(entry.path,skill.path)))
+            if (ready) submit()
+            else host.finish('Codex skill resolution changed. Refresh the picker before sending.')
+          })
         })
       })
     },

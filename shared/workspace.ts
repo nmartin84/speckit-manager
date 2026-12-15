@@ -1,3 +1,5 @@
+import type { SkillBinding, StageSkillReference } from './skills.ts'
+
 export type Feature = {
   key: string; name: string; documents: string[]; description?: string; linked?: string[]
   branch?: string; review?: string; stage?: string; outstanding?: string[]; tasks?: { done: number; total: number }
@@ -27,6 +29,7 @@ export type WorkflowStage = {
   needs: string[]; inputs: string[]; outputs: string[]; next: string[]
   validation: 'none' | 'framework' | 'resolved' | 'approved' | 'tasks'
   completion: 'submission' | 'artifacts'
+  skills?: StageSkillReference[]; skillInstructions?: string
 }
 export type WorkflowTemplate = { framework: NativeFramework['name']; name: string; stages: WorkflowStage[] }
 export type StageState = 'blocked' | 'active' | 'optional' | 'outstanding' | 'completed' | 'skipped'
@@ -35,10 +38,11 @@ export type GuidedStage = {
   scope: 'project' | 'feature'; prompt?: string; stale: boolean; retry: boolean
   keepTasksToken?: string
   resume?: boolean
+  skillBindings?: SkillBinding[]; skillIssues?: string[]; missingPackage?: string
   description?: string; next?: string[]; outputs?: string[]; manual?: boolean; command?: string; reviewDocuments?: string[]
 }
 export type Guidance = { workflow: string; stages: GuidedStage[] }
-export type WorkflowTransition = { token: string; rows: { id: string; label: string; before?: StageState; after?: StageState; beforeRequirement?: string; requirement: string; changed: boolean }[] }
+export type WorkflowTransition = { token: string; rows: { id: string; label: string; before?: StageState; after?: StageState; beforeRequirement?: string; requirement: string; changed: boolean; skills?: string[] }[] }
 export type Workspace = { files: string[]; frameworks: NativeFramework[]; branch?: string; frameworkReady?: boolean | null; reviews?: Record<string, string> }
 export type FrameworkPlan = { framework: string; commands: string[][]; note: string; ready: boolean; instructionFile?: string; affected?: string[] }
 export type SetupPreview = FrameworkPlan & {

@@ -11,6 +11,9 @@ const labels: Record<string, string> = {
   checklist: 'Generate checklist', tasks: 'Generate tasks', analyze: 'Analyze consistency', implement: 'Implement feature',
   converge: 'Converge', verify: 'Verify implementation', update: 'Update specification',
 }
+import { stageInventory } from './skill-inventory.ts'
+import { catalog } from './skill-library.ts'
+import type { SkillBinding } from '../shared/skills.ts'
 const constitution = '.specify/memory/constitution.md'
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 
@@ -147,6 +150,9 @@ export function evaluate(store: WorkspaceStore, project: string, fw: NativeFrame
     const paths = resolve(pattern)
     return !paths.length || paths.some(file => !doc(file)?.content.trim())
   })
+  const hasSkills = stages.some(s => s.skills?.length)
+  const library = hasSkills ? catalog(store) : undefined
+  const inventories = new Map<string, ReturnType<typeof stageInventory>>()
   for (const stage of dependencyOrder(stages)) {
     const id = stage.id
     const scope = stage.scope === 'project' ? '' : f.key
@@ -178,6 +184,34 @@ export function evaluate(store: WorkspaceStore, project: string, fw: NativeFrame
     const resumeFromTasks = nativeImplementation && !!f.tasks?.total &&
       (f.tasks.done > 0 || run?.workflow === workflow)
     const blocked: string[] = []
+    const skillBindings: SkillBinding[] = [], skillIssues: string[] = []
+    let missingPackage: string | undefined
+    const references = [...(stage.skills ?? [])].sort((a,b) => Number(b.level === 'required') - Number(a.level === 'required'))
+    for (const ref of references) {
+      if (!inventories.has(scope)) inventories.set(scope,stageInventory(store,project,scope))
+      const registered = library!.packages.find(p => p.id === ref.packageId)
+      const portable = registered ? [registered.id] : [...new Set(library!.revisions
+        .filter(r => r.name === ref.name && (!ref.source || r.source.locator === ref.source)).map(r => r.packageId))]
+      const identity = portable.length === 1 ? portable[0] : undefined
+      const assignment = library!.assignments.find(a => a.project === project && a.packageId === identity)
+      const candidates = inventories.get(scope)!.copies.filter(c => identity && c.packageId === identity)
+      const ready = candidates.filter(c => c.callable && !c.hidden && c.fingerprint && (!assignment?.pinned || c.revision === assignment.revision))
+      const slash = projectRow.agent === 'Claude Code'
+      const unsupported = slash && (stage.kind === 'prompt' ? stage.readOnly : !native?.writes) ? 'Restricted stages cannot submit Claude slash skills.' :
+        slash && skillBindings.length ? 'Prepare additional Claude skills in separate turns.' : ''
+      if (ready.length === 1 && !unsupported && !['review','artifact'].includes(stage.kind))
+        skillBindings.push({ name:ready[0].name,destination:ready[0].destination,fingerprint:ready[0].fingerprint!,required:ref.level === 'required' })
+      else {
+        const reason = ref.level + ' skill ' + ref.name + ' · ' + (unsupported || (ready.length > 1 ? 'Choose a unique installation.' :
+          ready.length ? 'This checkpoint does not submit an agent turn.' : portable.length > 1 ? 'Resolve the ambiguous package reference in the workflow editor.' :
+          candidates.some(c => c.hidden) ? 'Show this copy in the picker from Project skills.' :
+          assignment?.pinned && !candidates.some(c => c.revision === assignment.revision) ? 'Install the pinned revision in Project skills.' :
+          candidates[0]?.reason || 'Assign or install in Project skills.'))
+        skillIssues.push(reason)
+        missingPackage ??= identity ?? ref.packageId
+        if (ref.level === 'required') blocked.push(reason)
+      }
+    }
     if (required.length) blocked.push('Missing required artifacts: ' + required.join(', '))
     const dependencies = results.filter(r => stage.needs.includes(r.id) && !['completed','skipped'].includes(r.state) &&
       !(resumeFromTasks && reusableArtifacts.has(r.id)))
@@ -263,11 +297,12 @@ export function evaluate(store: WorkspaceStore, project: string, fw: NativeFrame
     }
     const resume = resumeFromTasks && state === 'outstanding' && !blocked.length && available
     const prompt = !blocked.length && invocation && run?.status !== 'running' ?
-      String((!resume && run?.retry) || [invocation, resume && 'Resume from the current tasks.md.', 'Project: ' + projectRow.name, scope && 'Feature: ' + f.name,
+      String((!resume && run?.retry) || [...(projectRow.agent === 'Claude Code' ? skillBindings.map(s => '/' + s.name) : []),
+        invocation,...(projectRow.agent === 'Codex' ? skillBindings.map(s => '$' + s.name) : []),stage.skillInstructions, resume && 'Resume from the current tasks.md.', 'Project: ' + projectRow.name, scope && 'Feature: ' + f.name,
         scope && (fw.name === 'SpecDD' ? files('*.sdd').join(', ') : f.key.slice(8)),
         custom && stage.inputs.length && 'Inputs: ' + stage.inputs.join(', '), custom && stage.outputs.length && 'Expected outputs: ' + stage.outputs.join(', ')].filter(Boolean).join('\n')) : undefined
     results.push({ id, label: stage.label, optional: stage.optional, scope: stage.scope, state, reason, retry: !!run?.retry,
-      resume,
+      resume, skillBindings, skillIssues, missingPackage,
       stale: stale || dependencies.some(d => d.stale), prompt, inputs, inputFiles, instruction: stage.kind === 'prompt' ? stage.instruction : undefined,
       readOnly: stage.readOnly, manual: stage.kind === 'review', command: native?.id, description: stage.description, next: stage.next,
       outputs: stage.outputs, keepTasksToken, reviewDocuments: [...new Set([...pendingReview, ...reviewDocuments])],
@@ -332,6 +367,7 @@ export function changeWorkflow(store: WorkspaceStore, project: string, fw: Nativ
   const rows = [...new Set([...ordered,...previous].map(s => s.id))].map(id => {
     const old = previous.find(s => s.id === id), next = ordered.find(s => s.id === id)
     return { id, label: (next || old)!.label, before: before.find(s => s.id === id)?.state, after: after.find(s => s.id === id)?.state,
+      skills:after.find(s => s.id === id)?.skillIssues ?? next?.skills?.map(ref => ref.level + ' skill ' + ref.name),
       beforeRequirement: old && (old.optional ? 'Optional' : 'Required'), changed: prior.get(id) !== proposed.get(id),
       requirement: next ? next.optional ? 'Optional' : 'Required' : 'Removed' }
   })
@@ -348,7 +384,7 @@ function signatures(stages: WorkflowStage[]) {
   const values = new Map<string,string>()
   for (const s of dependencyOrder(stages.filter(s => s.enabled))) {
     values.set(s.id, digest([s.kind,s.scope,s.command,s.instruction,s.readOnly,s.inputs,s.outputs,s.validation,s.completion,
-      s.needs.map(id => [id,values.get(id)])]))
+      s.skills ?? [], s.skillInstructions ?? '', s.needs.map(id => [id,values.get(id)])]))
   }
   return values
 }

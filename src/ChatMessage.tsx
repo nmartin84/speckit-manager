@@ -33,7 +33,9 @@ markdown.renderer.rules.table_close = () => '</table></div>\n'
 
 // Only parser output reaches this sink. Raw HTML is disabled and markdown-it
 // validates destinations for both explicit Markdown links and automatic links.
-export const ChatMessage = memo(function ChatMessage({ source, user = false }: { source: string; user?: boolean }) {
+const inertMarkdown = new MarkdownIt('commonmark', { html:false }).disable(['image','link','autolink'])
+inertMarkdown.enable(['table','strikethrough'])
+export const ChatMessage = memo(function ChatMessage({ source, user = false, inert = false }: { source: string; user?: boolean; inert?: boolean }) {
   return <div className={'markdown chat-message' + (user ? ' user-message' : '')}
-    dangerouslySetInnerHTML={{ __html: markdown.render(source) }} />
+    dangerouslySetInnerHTML={{ __html: (inert ? inertMarkdown : markdown).render(source) }} />
 })
