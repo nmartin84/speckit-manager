@@ -96,7 +96,7 @@ export function SkillsLibrary({ projects, project, openSetup, initialId }: { pro
           setUpstream({...result,id,expected:selected.latest})
         })}>Check source for updates</button>}
         <button onClick={() => void run(async () => { const result = await skillPost<{token:string}>('remove-library',{ id }); setRemoveToken(result.token); setModal('remove') })}>Remove library entry</button></div>
-      <ProjectSkills key={id + revision.id} projects={projects} project={project} revision={revision} data={data} changed={changed} />
+      <ProjectSkills key={id + revision.id} projects={projects} project={project} revision={revision} data={data} inventory={inventory} changed={changed} />
     </section>}</div>
     {Object.entries(inventory).filter(([id,inv]) => (!projectFilter || projectFilter === id) && (!agent || inv.agent === agent)).map(([key,inv]) =>
       <section className="page-card" key={key}><h3>{projects.find(p => p.id === key)?.name || 'User skills'} · {inv.agent}</h3>

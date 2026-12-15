@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "cg": {
+      "disabled": false,
+      "headers": {
+        "Accept": "application/json, text/event-stream"
+      },
+      "url": "http://127.0.0.1:47321/mcp/"
+    }
+  }
+}

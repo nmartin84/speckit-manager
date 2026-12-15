@@ -1,12 +1,15 @@
 import fs from 'node:fs'
+import { RequestError } from './repository.ts'
 import path from 'node:path'
 import { findTool } from './environment.ts'
 import { frameworkOwnsSkill } from './frameworks.ts'
 import { catalog } from './skill-library.ts'
 import { checkedPath, digest, invocationRestriction, readTree } from './skill-packages.ts'
-import { existingRoot, skillsAdapter, codexSkills, claudeSkills, type ClaudeCommand } from './skill-adapters.ts'
+import { existingRoot, skillsAdapter, codexSkills, claudeSkills, devinSkills, type ClaudeCommand } from './skill-adapters.ts'
 import type { WorkspaceStore } from './store.ts'
 import type { SkillInventory, ObservedSkill } from '../shared/skills.ts'
+
+const refreshDevin = 'Refresh discovery to check this skill in the Devin CLI catalog.'
 
 export function userInventories(store: WorkspaceStore): SkillInventory[] {
   const receipts = catalog(store).receipts
@@ -69,7 +72,7 @@ export function diskInventory(store: WorkspaceStore, project: string, feature = 
           const reason = !exe ? agent + ' executable unavailable.' : owner === 'framework' ? 'Use the framework action and Framework setup.' :
             restriction ? restriction :
             agent === 'Claude Code' ? row.writable ? 'Refresh the Claude command catalog.' : 'Restricted Claude sessions disable native slash skills.' :
-            agent === 'Devin CLI' ? 'Trigger, imports and slash resolution in this ACP session are unverified.' : 'Refresh native discovery to confirm this path.'
+            agent === 'Devin CLI' ? refreshDevin : 'Refresh native discovery to confirm this path.'
           const live = tree.manifest()
           const changed = revision && (revision.files.length !== live.length || revision.files.some((f,i) =>
             live[i]?.path !== f.path || live[i].digest !== f.digest || process.platform !== 'win32' && live[i].executable !== f.executable) ||
@@ -99,7 +102,6 @@ export function diskInventory(store: WorkspaceStore, project: string, feature = 
       copy.reason = 'A personal command shadows the project copy.'
   }
   if (agent === 'Devin CLI') {
-    issues.push('ACP has not confirmed explicit slash invocation, duplicate resolution or session reload.')
     for (const copy of copies) if (copies.some(c => c !== copy && c.name === copy.name))
       copy.reason = 'Conflicting skill names. ACP has not confirmed an effective copy.'
   }
@@ -108,6 +110,17 @@ export function diskInventory(store: WorkspaceStore, project: string, feature = 
 
 const observations = new WeakMap<WorkspaceStore,Map<string, { rows: Awaited<ReturnType<typeof codexSkills>>; time: number }>>()
 const claudeObservations = new WeakMap<WorkspaceStore,Map<string,{ commands:ClaudeCommand[]; time:number }>>()
+const devinObservations = new WeakMap<WorkspaceStore,Map<string,{ commands:Awaited<ReturnType<typeof devinSkills>>; time:number }>>()
+function confirmDevin(inventory: SkillInventory, commands: Awaited<ReturnType<typeof devinSkills>>) {
+  for (const copy of inventory.copies) {
+    if (copy.reason !== refreshDevin) continue
+    const matches = commands.filter(c => c.name === copy.name)
+    const entry = matches[0]
+    copy.callable = matches.length === 1 && entry.user && !!entry.destination &&
+      !path.relative(entry.destination,copy.destination) && entry.description === copy.description
+    copy.reason = copy.callable ? 'Available as /' + copy.name + ' in Devin chat.' : 'Devin could not confirm a unique user command at this location.'
+  }
+}
 function confirmClaude(inventory: SkillInventory, commands: ClaudeCommand[]) {
   for (const copy of inventory.copies) {
     if (copy.reason !== 'Refresh the Claude command catalog.') continue
@@ -124,6 +137,8 @@ export function stageInventory(store: WorkspaceStore, project: string, feature: 
   if (inventory.agent === 'Codex' && saved && Date.now() - saved.time < 60000) confirmCopies(store,project,feature,inventory,saved.rows)
   const claude = claudeObservations.get(store)?.get(project)
   if (inventory.agent === 'Claude Code' && claude && Date.now() - claude.time < 60000) confirmClaude(inventory,claude.commands)
+  const devin = devinObservations.get(store)?.get(project)
+  if (inventory.agent === 'Devin CLI' && devin && Date.now() - devin.time < 60000) confirmDevin(inventory,devin.commands)
   return inventory
 }
 function confirmCopies(store: WorkspaceStore, project: string, feature: string, inventory: SkillInventory, rows: Awaited<ReturnType<typeof codexSkills>>) {
@@ -158,13 +173,27 @@ function confirmCopies(store: WorkspaceStore, project: string, feature: string, 
 }
 export async function refreshStageCatalog(store: WorkspaceStore, project: string) {
   const agent = store.project(project).agent
-  const saved = (agent === 'Codex' ? observations : claudeObservations).get(store)?.get(project)
+  const saved = (agent === 'Codex' ? observations : agent === 'Devin CLI' ? devinObservations : claudeObservations).get(store)?.get(project)
   if (saved && Date.now() - saved.time < 30000) return
-  if (agent !== 'Devin CLI' && store.db.prepare("SELECT 1 FROM workflow_definitions WHERE project=? AND stages LIKE '%\"skills\":[{%' LIMIT 1").get(project))
+  if (store.db.prepare("SELECT 1 FROM workflow_definitions WHERE project=? AND stages LIKE '%\"skills\":[{%' LIMIT 1").get(project))
     await effectiveInventory(store,project)
 }
 export async function effectiveInventory(store: WorkspaceStore, project: string, feature = '') {
   const inventory = diskInventory(store, project, feature)
+  if (inventory.agent === 'Devin CLI' && inventory.copies.some(c => c.reason === refreshDevin)) {
+    try {
+      const commands = await devinSkills(String(store.project(project).root),store.toolPaths())
+      const cache = devinObservations.get(store) ?? new Map()
+      devinObservations.set(store,cache)
+      cache.set(project,{commands,time:Date.now()})
+      confirmDevin(inventory,commands)
+    } catch (err) {
+      devinObservations.get(store)?.delete(project)
+      const reason = err instanceof RequestError ? err.message : 'Devin skill discovery failed. Run devin skills list in the project and refresh discovery.'
+      inventory.issues.push(reason)
+      for (const copy of inventory.copies) if (copy.reason === refreshDevin) copy.reason = reason
+    }
+  }
   if (inventory.agent === 'Claude Code' && inventory.copies.some(c => c.reason === 'Refresh the Claude command catalog.')) {
     try {
       const commands = await claudeSkills(String(store.project(project).root),store.toolPaths())

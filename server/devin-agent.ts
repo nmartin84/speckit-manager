@@ -4,6 +4,26 @@ export function devinDriver(input: RunInput, host: RunHost): Driver {
   const wire = rpc(host, true)
   let session = ''
   let prompting = false
+  const skill = input.skills?.[0]
+  const catalogs = new Map<string,NativeMessage[]>()
+  let waiting: (() => void) | undefined
+  let catalogTimer: ReturnType<typeof setTimeout> | undefined
+  function withCatalog(send: () => void) {
+    if (!skill) return send()
+    const check = () => {
+      waiting = undefined
+      clearTimeout(catalogTimer)
+      const matches = catalogs.get(session)?.filter(c => c.name === skill.name) ?? []
+      if (matches.length !== 1 || matches[0].description !== skill.description ||
+          matches[0]._meta?.['cognition.ai/category'] !== 'Skills')
+        return host.finish('Devin did not confirm the selected skill in this session. Refresh the Skills picker.')
+      send()
+    }
+    if (catalogs.has(session)) return check()
+    waiting = check
+    catalogTimer = setTimeout(check,5000)
+    catalogTimer.unref()
+  }
   // ACP permission requests may refer to an earlier tool call by ID alone.
   // Keep its arguments in memory only until this call finishes.
   const calls = new Map<string, NativeMessage>()
@@ -30,7 +50,7 @@ export function devinDriver(input: RunInput, host: RunHost): Driver {
           const modelOption = r.configOptions?.find((o: any) => o.category === 'model')
           const model = r.models?.currentModelId || modelOption?.currentValue
           const mode = input.writable ? 'accept-edits' : 'ask'
-          const prompt = () => {
+          const prompt = () => withCatalog(() => {
             prompting = true
             host.settings(input.model || model)
             const content = [
@@ -41,7 +61,7 @@ export function devinDriver(input: RunInput, host: RunHost): Driver {
               usage(host, result.usage?.inputTokens, result.usage?.outputTokens)
               host.finish(result.stopReason === 'end_turn' ? undefined : 'Devin stopped: ' + String(result.stopReason))
             })
-          }
+          })
           const selectModel = () => {
             host.event('Session mode · ' + mode)
             if (!input.model || model === input.model) return prompt()
@@ -56,6 +76,14 @@ export function devinDriver(input: RunInput, host: RunHost): Driver {
     receive(msg) {
       if (wire.consume(msg)) return
       const p = msg.params
+      if (skill && !prompting && msg.method === 'session/update' && p?.update?.sessionUpdate === 'available_commands_update') {
+        const commands = p.update.availableCommands
+        if (typeof p.sessionId === 'string' && Array.isArray(commands)) {
+          catalogs.set(p.sessionId,commands)
+          if (p.sessionId === session) waiting?.()
+        }
+        return
+      }
       if (msg.method === 'session/request_permission' && p.sessionId === session) {
         const options = p.options.filter((o: any) => (input.writable && o.kind === 'allow_once') || o.kind === 'reject_once')
         const labels = options.map((o: any) => String(o.name))
@@ -88,6 +116,6 @@ export function devinDriver(input: RunInput, host: RunHost): Driver {
         if (u.sessionUpdate === 'current_model_update') host.settings(u.currentModelId)
       }
     },
-    cancel() { if (session) wire.notify('session/cancel', { sessionId: session }) },
+    cancel() { clearTimeout(catalogTimer); waiting = undefined; if (session) wire.notify('session/cancel', { sessionId: session }) },
   }
 }

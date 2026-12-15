@@ -1,4 +1,5 @@
 export type SkillScope = 'project' | 'user'
+export function usesSlashSkills(agent: string) { return agent === 'Claude Code' || agent === 'Devin CLI' }
 export type SkillOwner = 'managed' | 'framework' | 'external'
 export type SkillSource = {
   kind: 'directory' | 'zip' | 'git' | 'editor'
@@ -32,7 +33,7 @@ export type SkillInventory = { agent: string; copies: ObservedSkill[]; issues: s
 export type SkillBinding = { name: string; destination: string; fingerprint: string; required?: boolean }
 export function mentionsSkill(prompt: string, name: string, agent = 'Codex') {
   const tokens = prompt.trim().split(/\s+/)
-  return agent === 'Claude Code' ? tokens[0] === '/' + name : tokens.includes('$' + name)
+  return usesSlashSkills(agent) ? tokens[0] === '/' + name : tokens.includes('$' + name)
 }
 export type SkillPreview = {
   token: string; action: 'install' | 'remove'; destination: string; scope: SkillScope; affected: string[]

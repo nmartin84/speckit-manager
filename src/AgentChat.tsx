@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, message, projectApi, type Project } from './api'
 import { ChatMessage } from './ChatMessage'
-import { mentionsSkill, type SkillBinding, type SkillInventory } from '../shared/skills'
+import { mentionsSkill, usesSlashSkills, type SkillBinding, type SkillInventory } from '../shared/skills'
 import { newClientId } from './client-id'
 import { clipboardImages, DraftImage, encodeImage } from './ChatImages'
 import { imageLimitError, isImageType } from '../shared/chat-images'
@@ -268,7 +268,7 @@ function Conversation({ base, chat, current, actions, framework, feature, openFe
         {skillInventory?.issues.map(issue => <p key={issue}>{issue}</p>)}
         {skillInventory?.copies.filter(c => !c.hidden && (c.name + ' ' + c.description).toLowerCase().includes(skillQuery.toLowerCase())).map(c =>
           <div key={c.destination}><button type="button" disabled={!c.callable} onClick={() => {
-            const slash = chat.agent === 'Claude Code'
+            const slash = usesSlashSkills(chat.agent)
             setBindings(old => [...old.filter(s => !slash && s.name !== c.name),{ name:c.name,destination:c.destination,fingerprint:c.fingerprint! }])
             setDraft(old => mentionsSkill(old,c.name,chat.agent) ? old : slash ? '/' + c.name + ' ' +
               (bindings.some(s => mentionsSkill(old,s.name,chat.agent)) ? old.trimStart().replace(/^\S+\s*/,'') : old) :

@@ -8,13 +8,14 @@ import { createServer } from 'node:http'
 import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import { createInterface } from 'node:readline'
-import { codexRequest, codexSkills, claudeSkills } from '../server/skill-adapters.ts'
+import { codexRequest, codexSkills, claudeSkills, devinSkills } from '../server/skill-adapters.ts'
 import { findTool } from '../server/environment.ts'
 import { claudeDriver } from '../server/claude-agent.ts'
 import { codexDriver } from '../server/codex-agent.ts'
 import { devinDriver } from '../server/devin-agent.ts'
 import { WorkspaceStore } from '../server/store.ts'
 import { nativeSkillConfiguration } from '../server/skill-configuration.ts'
+import { effectiveInventory, stageInventory } from '../server/skill-inventory.ts'
 import { SkillLibrary } from '../server/skill-library.ts'
 import { SkillInstaller } from '../server/skill-installation.ts'
 import { readTree } from '../server/skill-packages.ts'
@@ -198,7 +199,7 @@ for (const agent of agents) for (const framework of frameworks) {
 
 // Local transport probes inspect what the native program resolves, without a paid model or a real home.
 const probeSkills = process.env.SPEC_MANAGER_TEST_SKILL_TRANSPORTS === '1'
-async function probeDriver(executable, factory, input, env) {
+async function probeDriver(executable, factory, input, env, ask = async () => 'Decline') {
   let child, thread = '', failure = '', submitted = false
   const seen = []
   const driver = factory(input,{
@@ -207,7 +208,7 @@ async function probeDriver(executable, factory, input, env) {
       child.stdin.write(JSON.stringify(msg) + '\n')
     },
     session(id) { thread = id }, settings() {}, text(value) { seen.push(value) }, event() {}, fileChange() {},
-    withdraw() {}, ask:async () => 'Decline',finish(error) { failure = error || ''; child.stdin.end() },
+    withdraw() {}, ask,finish(error) { failure = error || ''; child.stdin.end() },
   })
   child = spawn(executable,driver.args,{cwd:input.cwd,env,windowsHide:true,stdio:['pipe','pipe','pipe']})
   let diagnostic = ''
@@ -423,4 +424,62 @@ test('live skill probe · Devin ACP · isolated Ask session', {skip:!probeSkills
     t.diagnostic(JSON.stringify({version,platform:process.platform,transport:'ACP',session:!!result.thread,submitted:result.submitted,
       explicitSelection:result.text.includes(marker) ? 'observed' : 'unverified',failure:result.failure}))
   } finally { await fs.rm(tmp,{recursive:true,force:true,maxRetries:5,retryDelay:100}) }
+})
+
+// Uses an authenticated account, a temporary project and a read-only loopback MCP tool.
+test('signed-in Devin invokes a project skill and its HTTP MCP tool', {
+  skip:process.env.SPEC_MANAGER_TEST_DEVIN_MCP !== '1',timeout:90000,
+}, async () => {
+  const repo = await fs.mkdtemp(path.join(os.tmpdir(),'devin-skill-mcp-'))
+  const folder = path.join(repo,'.devin/skills/check-local-mcp')
+  const skill = {name:'check-local-mcp',path:path.join(folder,'SKILL.md'),description:'Check the local test service.'}
+  const exe = findTool('devin',{})
+  const tool = 'read_fixture_token'
+  let marker = '', called = false
+  const requests = []
+  const endpoint = createServer(async (req,res) => {
+    if (req.method !== 'POST') { res.writeHead(405).end(); return }
+    const chunks = []
+    for await (const c of req) chunks.push(c)
+    const msg = JSON.parse(Buffer.concat(chunks).toString())
+    requests.push(msg.method)
+    if (msg.id === undefined) { res.writeHead(202).end(); return }
+    let result
+    if (msg.method === 'initialize') result = {protocolVersion:msg.params.protocolVersion,capabilities:{tools:{}},serverInfo:{name:'test-fixture',version:'1'}}
+    if (msg.method === 'tools/list') result = {tools:[{name:tool,description:'Return the current test token.',inputSchema:{type:'object',properties:{}},annotations:{readOnlyHint:true}}]}
+    if (msg.method === 'tools/call' && msg.params.name === tool) { called = true; result = {content:[{type:'text',text:marker}]} }
+    res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({jsonrpc:'2.0',id:msg.id,...(result ? {result} : {error:{code:-32601,message:'Unknown method'}})}))
+  })
+  try {
+    endpoint.listen(0,'127.0.0.1'); await once(endpoint,'listening')
+    await fs.mkdir(folder,{recursive:true})
+    await fs.writeFile(skill.path,'---\nname: '+skill.name+'\ndescription: '+skill.description+'\ntriggers: [user]\n---\nCall read_fixture_token from fixture_cg once, then reply with just the returned token. Use no other tools.')
+    const config = JSON.stringify({mcpServers:{fixture_cg:{disabled:false,url:'http://127.0.0.1:'+endpoint.address().port+'/mcp',headers:{Accept:'application/json,text/event-stream'}}}})
+    for (const file of ['mcp_settings.json','mcp.json']) await fs.writeFile(path.join(folder,file),config)
+    const servers = execFileSync(exe,['mcp','list'],{cwd:repo,encoding:'utf8',windowsHide:true})
+    assert.ok(!servers.includes('fixture_cg'),'Skill package files registered an MCP server')
+    const native = (await devinSkills(repo,{})).find(c => c.name === skill.name)
+    assert.equal(native?.destination,folder); assert.equal(native.user,true)
+    const store = new WorkspaceStore(':memory:')
+    try {
+      const project = store.register(repo,'Local MCP probe','Devin CLI')
+      const inventory = await effectiveInventory(store,project.id)
+      assert.equal(inventory.copies.find(c => c.destination === folder)?.callable,true)
+      assert.equal(stageInventory(store,project.id,'').copies.find(c => c.destination === folder)?.callable,true)
+    } finally { store.db.close() }
+    let session = ''
+    for (const file of ['.mcp.json','.devin/mcp_config.json']) {
+      called = false; requests.length = 0; marker = randomUUID()
+      await fs.writeFile(path.join(repo,file),config)
+      const result = await probeDriver(exe,devinDriver,{cwd:repo,session,writable:true,
+        prompt:'/'+skill.name+'\n\nReport the current token.',skills:[skill]},process.env,
+        async (_id,_label,description,options) => description.includes(tool) && options.length >= 3 ? options[0] : 'Cancel request')
+      assert.equal(result.failure,'',file+' · '+result.failure)
+      assert.equal(called,true,file+' · MCP requests '+requests.join(', ')+' · '+result.text.slice(0,450))
+      assert.ok(result.text.includes(marker),file+' · tool reply did not reach chat')
+      session = result.thread
+      assert.ok(session)
+      await fs.unlink(path.join(repo,file))
+    }
+  } finally { endpoint.close(); await fs.rm(repo,{recursive:true,force:true,maxRetries:5,retryDelay:100}) }
 })

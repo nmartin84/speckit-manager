@@ -57,6 +57,26 @@ test('image validation rejects invalid encodings, formats and oversized turns', 
   assert.throws(() => readChatImages([large, large, gif]), /8 MiB/)
 })
 
+test('Devin requires a matching skill command in the active ACP session before sending', () => {
+  for (const category of ['Skills','Commands']) {
+    const sent = [], errors = []
+    const driver = devinDriver({cwd:'/project',session:'',prompt:'/notes check',skills:[{name:'notes',description:'Read notes.'}]},{
+      send:msg => sent.push(msg),finish:e => errors.push(e),session() {},settings() {},event() {},
+    })
+    const command = {'name':'notes',description:'Read notes.',_meta:{'cognition.ai/category':category}}
+    const notify = sessionId => driver.receive({method:'session/update',params:{sessionId,update:{sessionUpdate:'available_commands_update',availableCommands:[command]}}})
+    driver.start()
+    driver.receive({id:1,result:{protocolVersion:1}})
+    notify('other')
+    driver.receive({id:2,result:{sessionId:'current',modes:{currentModeId:'ask'}}})
+    assert.equal(sent.some(m => m.method === 'session/prompt'),false)
+    notify('current')
+    notify('current')
+    assert.equal(sent.filter(m => m.method === 'session/prompt').length,category === 'Skills' ? 1 : 0)
+    assert.equal(errors.length,category === 'Skills' ? 0 : 1)
+  }
+})
+
 test('Devin permission prompts recover the matching ACP tool details without logging arguments', async () => {
   const sent = [], events = [], decisions = []
   const driver = devinDriver({cwd:'/project',writable:true,model:'',effort:'',session:'',prompt:'Check the notes'},{

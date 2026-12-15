@@ -503,8 +503,8 @@ test('Skills Library works before registration and approves installations separa
     assert.equal(await page.locator('html').getAttribute('data-theme'),'light')
     const second = path.join(tmp,'second'); await fs.mkdir(second)
     const store = new WorkspaceStore(path.join(data,'workspace.sqlite'))
-    for (const [root,name] of [[project,'First notes'],[second,'Second notes']]) {
-      const p = store.register(root,name,'Claude Code')
+    for (const [root,name,agent] of [[project,'First notes','Claude Code'],[second,'Second notes','Devin CLI']]) {
+      const p = store.register(root,name,agent)
       store.db.prepare('UPDATE projects SET writable=1 WHERE id=?').run(p.id)
     }
     store.db.close()
@@ -521,7 +521,8 @@ test('Skills Library works before registration and approves installations separa
       await target.getByRole('status').waitFor()
     }
     await button('Close preview').click()
-    for (const root of [project,second]) assert.deepEqual(await fs.readFile(path.join(root,'.claude/skills/notes/assets/sample.bin')),Buffer.from([0,255,42]))
+    for (const [root,agentDir] of [[project,'.claude'],[second,'.devin']]) assert.deepEqual(await fs.readFile(path.join(root,agentDir,'skills/notes/assets/sample.bin')),Buffer.from([0,255,42]))
+    await page.locator('.skill-target').filter({hasText:'Second notes'}).getByText(/Refresh discovery to check this skill in the Devin CLI catalog|Devin CLI executable unavailable/).waitFor()
     await button('Settings').click(); await button('Project skills').click()
     await page.getByText(/notes · Project · managed · present/).waitFor()
   } finally { await browser.close(); await server.stop() }

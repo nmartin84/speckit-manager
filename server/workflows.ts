@@ -13,7 +13,7 @@ const labels: Record<string, string> = {
 }
 import { stageInventory } from './skill-inventory.ts'
 import { catalog } from './skill-library.ts'
-import type { SkillBinding } from '../shared/skills.ts'
+import { usesSlashSkills, type SkillBinding } from '../shared/skills.ts'
 const constitution = '.specify/memory/constitution.md'
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 
@@ -196,9 +196,9 @@ export function evaluate(store: WorkspaceStore, project: string, fw: NativeFrame
       const assignment = library!.assignments.find(a => a.project === project && a.packageId === identity)
       const candidates = inventories.get(scope)!.copies.filter(c => identity && c.packageId === identity)
       const ready = candidates.filter(c => c.callable && !c.hidden && c.fingerprint && (!assignment?.pinned || c.revision === assignment.revision))
-      const slash = projectRow.agent === 'Claude Code'
-      const unsupported = slash && (stage.kind === 'prompt' ? stage.readOnly : !native?.writes) ? 'Restricted stages cannot submit Claude slash skills.' :
-        slash && skillBindings.length ? 'Prepare additional Claude skills in separate turns.' : ''
+      const slash = usesSlashSkills(String(projectRow.agent))
+      const unsupported = projectRow.agent === 'Claude Code' && (stage.kind === 'prompt' ? stage.readOnly : !native?.writes) ? 'Restricted stages cannot submit Claude slash skills.' :
+        slash && skillBindings.length ? 'Prepare additional slash skills in separate turns.' : ''
       if (ready.length === 1 && !unsupported && !['review','artifact'].includes(stage.kind))
         skillBindings.push({ name:ready[0].name,destination:ready[0].destination,fingerprint:ready[0].fingerprint!,required:ref.level === 'required' })
       else {
@@ -297,7 +297,7 @@ export function evaluate(store: WorkspaceStore, project: string, fw: NativeFrame
     }
     const resume = resumeFromTasks && state === 'outstanding' && !blocked.length && available
     const prompt = !blocked.length && invocation && run?.status !== 'running' ?
-      String((!resume && run?.retry) || [...(projectRow.agent === 'Claude Code' ? skillBindings.map(s => '/' + s.name) : []),
+      String((!resume && run?.retry) || [...(usesSlashSkills(String(projectRow.agent)) ? skillBindings.map(s => '/' + s.name) : []),
         invocation,...(projectRow.agent === 'Codex' ? skillBindings.map(s => '$' + s.name) : []),stage.skillInstructions, resume && 'Resume from the current tasks.md.', 'Project: ' + projectRow.name, scope && 'Feature: ' + f.name,
         scope && (fw.name === 'SpecDD' ? files('*.sdd').join(', ') : f.key.slice(8)),
         custom && stage.inputs.length && 'Inputs: ' + stage.inputs.join(', '), custom && stage.outputs.length && 'Expected outputs: ' + stage.outputs.join(', ')].filter(Boolean).join('\n')) : undefined

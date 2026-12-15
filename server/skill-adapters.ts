@@ -116,6 +116,23 @@ export async function codexRequest(cwd: string, paths: ToolPaths, method: string
 }
 
 export type ClaudeCommand = { name: string; description: string }
+export async function devinSkills(cwd: string, paths: ToolPaths) {
+  const exe = findTool('devin',paths)
+  const cmd = exe && toolCommand('devin',exe,paths)
+  if (!cmd) throw new RequestError(409,'Devin CLI executable unavailable.')
+  const options = {cwd, windowsHide:true, timeout:10000, maxBuffer:2 * 1024 * 1024}
+  const run = (args:string[]) => promisify(execFile)(cmd.program,[...cmd.prefix,...args],options)
+  const {stdout:version} = await run(['--version'])
+  if (!/^devin 3000\.11\.1\b/.test(version.trim())) throw new RequestError(409,'Skill invocation has not been verified for this Devin CLI version.')
+  const {stdout} = await run(['skills','list'])
+  return stdout.split(/\r?\n/).flatMap(line => {
+    const match = /^\s*\/(\S+) \[([^\]]*)\] \((.*?)\) - (.*)$/.exec(line)
+    if (!match) return []
+    const [,name,triggers,dir,description] = match
+    const base = /^~[\\/]/.test(dir) ? path.join(homedir(),dir.slice(2)) : path.resolve(cwd,dir)
+    return [{name,description,destination:dir ? base : '',user:triggers.split(',').some(t => t.trim() === 'user')}]
+  })
+}
 export async function claudeSkills(cwd: string, paths: ToolPaths): Promise<ClaudeCommand[]> {
   const exe = findTool('claude',paths)
   const cmd = exe && toolCommand('claude',exe,paths)

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
-import { mentionsSkill, type SkillBinding } from '../shared/skills.ts'
+import { mentionsSkill, usesSlashSkills, type SkillBinding } from '../shared/skills.ts'
 import { effectiveInventory, stageInventory } from './skill-inventory.ts'
 import type { Decision, TurnEvent } from '../shared/workspace.ts'
 import type { RunHost } from './agent-wire.ts'
@@ -103,10 +103,12 @@ export class ChatService {
       const copies = selected.length ? stageInventory(this.store,project,String(chat.scope)).copies : []
       if (agent === 'Claude Code' && selected.length && (prepared.readOnly || selected.length > 1 || images.length))
         throw new RequestError(409,'Use a single text-only Claude slash invocation with workspace edits enabled.')
+      if (agent === 'Devin CLI' && selected.length && (selected.length > 1 || images.length))
+        throw new RequestError(409,'Use a single text-only Devin slash invocation.')
       const nativeSkills = selected.map(s => {
         const copy = copies.find(c => c.callable && !c.hidden && c.destination === s.destination && c.name === s.name && c.fingerprint === s.fingerprint)
         if (!copy) throw new RequestError(409,'Skill availability or feature settings changed. Refresh the picker.')
-        return { name:s.name,path:path.join(s.destination,'SKILL.md'),description:copy.description + ' (' + copy.scope + ')' }
+        return { name:s.name,path:path.join(s.destination,'SKILL.md'),description:agent === 'Claude Code' ? copy.description + ' (' + copy.scope + ')' : copy.description }
       })
       const writable = !!current.writable && !prepared.readOnly
       const mode = prepared.manual ? 'Manual review' : writable ? 'Workspace edits enabled' : 'Read-only tools'
@@ -134,7 +136,7 @@ export class ChatService {
     })
     if (prepared.manual) return { id }
     const stageContext = stage && 'Workflow stage: ' + stage
-    const parts = agent === 'Claude Code' && nativeSkills.length ? [turnPrompt.trimStart(),context,stageContext] : [context,stageContext,turnPrompt.trim() && turnPrompt]
+    const parts = usesSlashSkills(agent) && nativeSkills.length ? [turnPrompt.trimStart(),context,stageContext] : [context,stageContext,turnPrompt.trim() && turnPrompt]
     let child: ChildProcessWithoutNullStreams
     let reply = ''
     let detail = ''

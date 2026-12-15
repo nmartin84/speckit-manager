@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import type { SkillCatalog, SkillPreview, SkillRevision, SkillScope } from '../shared/skills'
+import type { SkillCatalog, SkillInventory, SkillPreview, SkillRevision, SkillScope } from '../shared/skills'
 import { api, message, type Project } from './api'
 import { Dialog } from './Dialog'
 
 export const skillPost = <T,>(resource: string, data: unknown) => api<T>('/api/skills/' + resource,'POST',data)
 type Outcome = { project: Project; preview?: SkillPreview; result?: string; error?: string }
-export function ProjectSkills({ projects, revision, data, changed, project }: {
-  projects: Project[]; revision: SkillRevision; data: SkillCatalog; changed(): void; project?: Project
+export function ProjectSkills({ projects, revision, data, inventory, changed, project }: {
+  projects: Project[]; revision: SkillRevision; data: SkillCatalog; inventory:Record<string,SkillInventory>; changed(): void; project?: Project
 }) {
   const [targets, setTargets] = useState<string[]>(project ? [project.id] : [])
   const [scope, setScope] = useState<SkillScope>('project')
@@ -38,6 +38,7 @@ export function ProjectSkills({ projects, revision, data, changed, project }: {
         <label className="check"><input type="checkbox" checked={targets.includes(p.id)} onChange={e =>
           setTargets(old => e.target.checked ? [...old,p.id] : old.filter(id => id !== p.id))} />{p.name} · {p.agent}</label>
         {receipts.map(r => <small key={r.destination}>{r.scope} · {r.agent} · {r.revision.slice(0,10)} · {r.destination}</small>)}
+        {inventory[p.id]?.copies.filter(c => c.packageId === pkg.id).map(c => <small key={c.destination}>{c.reason}</small>)}
         {a && <><small>Requested {a.revision.slice(0,10)}{a.revision !== pkg.latest ? ' · New revision available' : ''}</small>
           <label className="check"><input type="checkbox" checked={a.pinned} onChange={e => void update(p,{ pinned:e.target.checked })} />Pin requested revision</label>
           <label className="check"><input type="checkbox" checked={a.hidden} onChange={e => void update(p,{ hidden:e.target.checked })} />Hidden from picker</label>
