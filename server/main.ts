@@ -16,6 +16,7 @@ import { skillsApi } from './skill-api.ts'
 import { inNativeSkillDirectory, packageLimits, within } from './skill-packages.ts'
 import { localExecution } from './execution.ts'
 import { openRepositoryLink } from './open-file.ts'
+import { repositoryFiles, repositoryFile } from './repository-files.ts'
 import { findTool, inspectEnvironment } from './environment.ts'
 import { assignComponent, discussionTask, editFeature, projectWorkspace, updateFeatureStatus } from './feature-workspace.ts'
 import { applySetup, setupPlan } from './framework-setup.ts'
@@ -285,7 +286,7 @@ const server = http.createServer(async (req, res) => {
       }
     }
     const match = route.match(
-      /^\/api\/projects\/([\w-]+)\/(files|branch|document|review|open-file)$/,
+      /^\/api\/projects\/([\w-]+)\/(files|branch|document|review|open-file|repository-files|repository-file)$/,
     )
     if (match) {
       const root = String(store.project(match[1]).root)
@@ -295,6 +296,10 @@ const server = http.createServer(async (req, res) => {
         return json(200, {})
       }
       const file = url.searchParams.get('path') || ''
+      if (method === 'GET' && match[2] === 'repository-files')
+        return json(200, await repositoryFiles(root, dataDir))
+      if (method === 'GET' && match[2] === 'repository-file')
+        return json(200, await repositoryFile(root, file, dataDir))
       const key: [string,string] = [match[1], file]
       if (match[2] === 'review') {
         if (method === 'GET') return json(200, store.transaction(() => {

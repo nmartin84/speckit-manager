@@ -35,6 +35,7 @@ import { ReviewMenu, reviewBadge, ReviewBadge, type ReviewSummary } from './Revi
 import { ProjectSwitcher } from './Sidebar'
 import { isRepositoryHref } from '../shared/repository-link'
 import { DocumentPane, hasDocumentDraft } from './DocumentPane'
+import { RepositoryFiles } from './RepositoryFiles'
 import { SystemHealth } from './SystemHealth'
 import { GitWorkspace } from './GitWorkspace'
 import { FeatureChanges } from './GitChanges'
@@ -281,7 +282,9 @@ function ProjectWorkspace({
 }) {
   const [file, setFile] = useState(() => localStorage.getItem('file:' + project.id) || '')
   const [artifact, setArtifact] = useState('')
+  const [repositoryOpen, setRepositoryOpen] = useState(false)
   function select(path: string) {
+    setRepositoryOpen(false)
     setArtifact('')
     setFile(path)
     localStorage.setItem('file:' + project.id, path)
@@ -512,12 +515,15 @@ function ProjectWorkspace({
       const item = selected.getBoundingClientRect(), strip = nav.getBoundingClientRect()
       if (item.left < strip.left) nav.scrollLeft += item.left - strip.left
       else if (item.right > strip.right) nav.scrollLeft += item.right - strip.right
+      if (item.top < strip.top) nav.scrollTop += item.top - strip.top
+      else if (item.bottom > strip.bottom) nav.scrollTop += item.bottom - strip.bottom
     }
-  }, [displayed, artifact, loaded, scope])
+  }, [displayed, artifact, loaded, scope, repositoryOpen])
   function fileButton(label: string, paths: string[], active: boolean, title: string, click: () => void) {
+    active = active && !repositoryOpen
     const badge = reviewBadge(paths, summary)
     return <button key={paths.length === 1 ? paths[0] : label} aria-pressed={active} className={active ? 'chosen' : ''}
-      aria-description={badge?.text} title={title + (badge ? ' · ' + badge.text : '')} onClick={click}>
+      aria-description={badge?.text} title={title + (badge ? ' · ' + badge.text : '')} onClick={() => { setRepositoryOpen(false); click() }}>
       {label}<ReviewBadge badge={badge} />
     </button>
   }
@@ -668,10 +674,14 @@ function ProjectWorkspace({
             {tabs.map(t => fileButton(t.label, t.paths, t === currentTab, t.paths.join('\n') || t.name,
               () => t.paths.length ? select(t.paths.includes(file) ? file : t.paths[0]) : setArtifact(t.label)))}
             {feature && fileButton('Changes', [], showingChanges, 'Changes', () => setArtifact('Changes'))}
+            <button className={repositoryOpen ? 'chosen repository-tab' : 'repository-tab'}
+              aria-pressed={repositoryOpen} onClick={() => setRepositoryOpen(true)}><Folder />Repository files</button>
             {documentTabs.map(f => fileButton(leaf(f), [f], f === displayed, f, () => select(f)))}
-            {!files.length && <span>Document workspace</span>}
+            {!files.length && !repositoryOpen && <span>Document workspace</span>}
           </nav>
         </div>
+        <RepositoryFiles project={project.id} visible={repositoryOpen} />
+        <div className="document-view" hidden={repositoryOpen}>
         {currentTab && currentTab.paths.length > 1 && <select className="artifact-picker" aria-label={currentTab.label + ' file'}
           value={displayed} onChange={e => select(e.target.value)}>{currentTab.paths.map(p => <option key={p}>{p}</option>)}</select>}
         {!displayed && <div className="document-bar">
@@ -707,6 +717,7 @@ function ProjectWorkspace({
             <p>Open or create a repository document to view it here.</p>
           </div>
         )}
+        </div>
       </>}
       toolContent={shell.tool === 'Skills' ? <SkillsLibrary projects={projects} openSetup={openSetup} /> : shell.tool === 'Settings' ? <>
         <div className="settings-sections"><button aria-pressed={!projectSkills} onClick={() => setProjectSkills(false)}>Configuration</button>

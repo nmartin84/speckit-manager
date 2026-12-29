@@ -41,22 +41,16 @@ export function verifyRoot(root: string) {
   }
 }
 
-function resolveRepositoryPath(root: string, name: string, allowMissing = false, allowMissingParents = false) {
+export function excludedSegment(p: string) {
+  return !p || p === '.' || p === '..' || ignored.has(p.toLowerCase()) ||
+    (process.platform === 'win32' && /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(p)) ||
+    /[\\:\x00-\x1f]/.test(p) || /[. ]$/.test(p)
+}
+
+export function resolveRepositoryPath(root: string, name: string, allowMissing = false, allowMissingParents = false) {
   verifyRoot(root)
   const parts = name.split('/')
-  if (
-    parts.some(
-      (p) =>
-        !p ||
-        p === '.' ||
-        p === '..' ||
-        ignored.has(p.toLowerCase()) ||
-        (process.platform === 'win32' &&
-          /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(p)) ||
-        /[\\:\x00-\x1f]/.test(p) ||
-        /[. ]$/.test(p),
-    )
-  ) {
+  if (parts.some(excludedSegment)) {
     throw new RequestError(
       400,
       'Choose a file inside the registered repository.',

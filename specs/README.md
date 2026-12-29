@@ -1,6 +1,6 @@
 # Spec Manager feature catalog
 
-This catalog describes the application in the 2026-12-28 working tree. Each numbered directory contains a Spec Kit specification, implementation plan and task checklist. The identifiers also serve as suggested branch names. The original Git branches and application code are unchanged by this conversion.
+This catalog covers the 2026-12-28 application baseline and subsequent features. Each numbered directory starts with a Spec Kit specification. Plans and task checklists are linked when available. The identifiers also serve as suggested branch names.
 
 ## Features
 
@@ -27,6 +27,8 @@ This catalog describes the application in the 2026-12-28 working tree. Each numb
 | 019 | [Skill assignment, inventory and installation](019-skill-installations/spec.md) | [Plan](019-skill-installations/plan.md) | [Tasks](019-skill-installations/tasks.md) | 8/8 | 18 |
 | 020 | [Native skills in chat and workflow stages](020-skill-invocation/spec.md) | [Plan](020-skill-invocation/plan.md) | [Tasks](020-skill-invocation/tasks.md) | 8/10 | 18 |
 | 021 | [Group features by component](021-feature-components/spec.md) | [Plan](021-feature-components/plan.md) | [Tasks](021-feature-components/tasks.md) | 5/5 | — |
+| 022 | [Application security scanning](022-security-scanning/spec.md) | [Plan](022-security-scanning/plan.md) | [Tasks](022-security-scanning/tasks.md) | 6/8 | — |
+| 023 | [Repository files](023-repository-files/spec.md) | [Plan](023-repository-files/plan.md) | [Tasks](023-repository-files/tasks.md) | 8/8 | — |
 
 ## Reading the baseline
 
@@ -36,6 +38,8 @@ This catalog describes the application in the 2026-12-28 working tree. Each numb
 - The specification, plan and task files are readable without running a workflow. The built-in standard Kit workflow also checks for `research.md`, `data-model.md` and `quickstart.md` as planning outputs. These supporting files are outside this catalog. The planning stage can show **Check framework setup** when the native agent integration is absent.
 
 ## Open work
+
+[Application security scanning](022-security-scanning/tasks.md) tracks automated checks and remediation of High and Critical findings before release.
 
 The [document workspace](011-document-workspace/tasks.md) retains the pending tab design and per-file review badges. [Document review](013-document-review/tasks.md) tracks direct passage resolution and the reject-and-revise flow. Other open tasks concern live integration and release verification. See [release checks](../README.md#release-verification) for opt-in tests and account usage.
 

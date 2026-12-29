@@ -101,6 +101,35 @@ The acceptance suite uses temporary repositories and a separate SQLite database.
 
 ### Release verification
 
+Use Node 24.13.0 and npm 11 as in CI, with Git and access to the npm advisory service. From the repository root, run the following commands.
+
+```sh
+npm ci --include=dev --ignore-scripts --no-audit
+node --test tests/security.test.mjs
+npm run security
+```
+
+The command validates the root manifest and lockfile with a dry run, then requests current advisories for all locked packages, including transitive, development, optional and peer dependencies. npm sends package names and versions to the configured registry. ESLint scans JavaScript and TypeScript (including JSX and TSX) under `src/`, `server/` and `shared/` locally. Both checks run even if one fails. They do not start the app, inspect registered projects or apply fixes.
+
+The console summarizes the run. The local report at `specs/022-security-scanning/security-report.json` is replaced on each run and ignored by Git. It includes the commit, dirty flag, UTC timestamps, tool versions, coverage and individual findings. Counts include each affected package/version at npm's highest severity and each source diagnostic. A package can list several advisory IDs. The report omits source, raw tool output and profile paths.
+
+| Exit | Decision | Next action |
+| --- | --- | --- |
+| 0 | Passed | Review lower-severity items. Only a clean scan of the required commit is release evidence. |
+| 1 | Blocked | Fix every High and Critical finding, including existing and transitive issues. |
+| 2 | Incomplete | Check the failed step, Git state, npm connectivity, lockfile, tool versions and source coverage. Restore missing inputs and rerun. Partial findings still need attention. |
+
+The [rule mapping and remediation advice](scripts/security-policy.mjs) classify dynamic evaluation as Critical. Shell execution, dynamic module loading, unsafe HTML sinks, disabled escaping, CSRF ordering and hidden source controls are High. Buffer, regular expression, timing and randomness checks are Moderate. Dynamic filenames and object keys are Low review prompts. All recommended `eslint-plugin-security` rules are enabled alongside core and DOM rules. Inline disable comments cannot suppress findings. Unknown or suppressed results block approval.
+
+Review the advisory and dependency chain with `npm explain <package>`. Upgrade the affected dependency or its parent and commit the reviewed lockfile change. If no patch exists, remove or replace the dependency or hold the release. Fix code at the reported location and add a regression test. Run `npm run build`, `npm test` and the full `npm run security` again. Never substitute a previous report or waive a failed check.
+
+#### GitHub enforcement
+
+1. Enable [Security](.github/workflows/security.yml) and Issues. In the `main` ruleset, require pull requests, current branches or a merge queue, and **Security gate** from GitHub Actions without bypass. Protect changes to the workflow, scanner, tests and dependency files with maintainer review. Keep the push branch filter aligned with the default branch. The gate fails if the scan is skipped, fails or lacks its report.
+2. Subscribe maintainers to Issues and failed Actions runs. Daily scans run at 06:23 UTC on the default branch. A failure opens an issue linking the run and available report. Download the `security-<sha>-<attempt>` artifact from the run. Treat missing evidence as incomplete.
+3. Restrict creation of `v*` tags to reviewed commits, prohibit tag updates and deletion, and restrict the `release` environment to those tags with required reviewers. Reserve publication for the workflow and restrict other release credentials. Tag pushes only scan. Dispatch the workflow on the tag with `publish` off for a dry run. To publish a GitHub release, dispatch on that tag with `publish` on. A new scan must pass in the same attempt, and the publish job rechecks the tag commit. Rerun **all jobs** after any failure. A local equivalent is `npm run security -- --require-commit <full-commit-sha>`.
+4. Verify enforcement on a disposable PR with the security fixtures, a blocking test change, a broken scanner and a clean revision. Confirm the first two failures prevent merging, verify the passing artifact SHA and repeat on a disposable release tag without publishing. Confirm a scheduled failure reaches maintainers and links its report. Repository rules, notifications and release permissions require GitHub configuration outside this checkout.
+
 <details>
 <summary>Run opt-in native integration checks</summary>
 

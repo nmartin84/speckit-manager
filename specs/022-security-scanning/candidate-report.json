@@ -1,0 +1,1363 @@
+{
+  "startedAt": "2026-12-29T17:32:47.485Z",
+  "finishedAt": "2026-12-29T17:32:52.018Z",
+  "tools": {
+    "node": "24.13.0",
+    "npm": "11.6.2",
+    "eslint": "10.17.0",
+    "@typescript-eslint/parser": "8.79.0",
+    "eslint-plugin-security": "4.2.1",
+    "eslint-plugin-no-unsanitized": "4.1.5",
+    "typescript": "5.9.3"
+  },
+  "result": "passed",
+  "exit": 0,
+  "failures": [],
+  "counts": {
+    "info": 0,
+    "low": 170,
+    "moderate": 19,
+    "high": 0,
+    "critical": 0
+  },
+  "revision": {
+    "commit": "a8f6518c42961ecab9f5aaf2e5a694a115bd58f4",
+    "dirty": false
+  },
+  "dependencies": {
+    "complete": true,
+    "packageCount": 179,
+    "findings": [],
+    "consistent": true
+  },
+  "source": {
+    "complete": true,
+    "fileCount": 78,
+    "expectedFiles": 78,
+    "findings": [
+      {
+        "rule": "security/detect-unsafe-regex",
+        "file": "server/agent-activity.ts",
+        "line": 20,
+        "severity": "moderate",
+        "remediation": "Check worst-case matching and bound untrusted input."
+      },
+      {
+        "rule": "security/detect-unsafe-regex",
+        "file": "server/agent-activity.ts",
+        "line": 21,
+        "severity": "moderate",
+        "remediation": "Check worst-case matching and bound untrusted input."
+      },
+      {
+        "rule": "security/detect-unsafe-regex",
+        "file": "server/agent-activity.ts",
+        "line": 22,
+        "severity": "moderate",
+        "remediation": "Check worst-case matching and bound untrusted input."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/chat.ts",
+        "line": 199,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/environment.ts",
+        "line": 25,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/environment.ts",
+        "line": 44,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/environment.ts",
+        "line": 52,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/environment.ts",
+        "line": 59,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/environment.ts",
+        "line": 107,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/environment.ts",
+        "line": 109,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-unsafe-regex",
+        "file": "server/environment.ts",
+        "line": 112,
+        "severity": "moderate",
+        "remediation": "Check worst-case matching and bound untrusted input."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/environment.ts",
+        "line": 125,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/environment.ts",
+        "line": 127,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/environment.ts",
+        "line": 142,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-unsafe-regex",
+        "file": "server/environment.ts",
+        "line": 160,
+        "severity": "moderate",
+        "remediation": "Check worst-case matching and bound untrusted input."
+      },
+      {
+        "rule": "security/detect-unsafe-regex",
+        "file": "server/environment.ts",
+        "line": 161,
+        "severity": "moderate",
+        "remediation": "Check worst-case matching and bound untrusted input."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/execution.ts",
+        "line": 25,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/feature-workspace.ts",
+        "line": 45,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/feature-workspace.ts",
+        "line": 46,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-unsafe-regex",
+        "file": "server/feature-workspace.ts",
+        "line": 102,
+        "severity": "moderate",
+        "remediation": "Check worst-case matching and bound untrusted input."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/framework-cli.ts",
+        "line": 14,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/framework-setup.ts",
+        "line": 16,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/framework-setup.ts",
+        "line": 25,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/framework-setup.ts",
+        "line": 28,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/framework-setup.ts",
+        "line": 29,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/framework-setup.ts",
+        "line": 69,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/framework-setup.ts",
+        "line": 159,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/framework-setup.ts",
+        "line": 165,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/framework-setup.ts",
+        "line": 178,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/framework-setup.ts",
+        "line": 178,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/frameworks.ts",
+        "line": 88,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/frameworks.ts",
+        "line": 99,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-unsafe-regex",
+        "file": "server/frameworks.ts",
+        "line": 130,
+        "severity": "moderate",
+        "remediation": "Check worst-case matching and bound untrusted input."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/git.ts",
+        "line": 26,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/git.ts",
+        "line": 51,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/git.ts",
+        "line": 73,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/installation.ts",
+        "line": 36,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/installation.ts",
+        "line": 51,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/installation.ts",
+        "line": 59,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/installation.ts",
+        "line": 59,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-unsafe-regex",
+        "file": "server/listen-host.ts",
+        "line": 10,
+        "severity": "moderate",
+        "remediation": "Check worst-case matching and bound untrusted input."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/main.ts",
+        "line": 34,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/main.ts",
+        "line": 35,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/main.ts",
+        "line": 51,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-unsafe-regex",
+        "file": "server/main.ts",
+        "line": 154,
+        "severity": "moderate",
+        "remediation": "Check worst-case matching and bound untrusted input."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/main.ts",
+        "line": 344,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/onboarding.ts",
+        "line": 22,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-unsafe-regex",
+        "file": "server/onboarding.ts",
+        "line": 30,
+        "severity": "moderate",
+        "remediation": "Check worst-case matching and bound untrusted input."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/onboarding.ts",
+        "line": 74,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/repository.ts",
+        "line": 30,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-unsafe-regex",
+        "file": "server/repository.ts",
+        "line": 81,
+        "severity": "moderate",
+        "remediation": "Check worst-case matching and bound untrusted input."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/repository.ts",
+        "line": 100,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/repository.ts",
+        "line": 110,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/repository.ts",
+        "line": 136,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/repository.ts",
+        "line": 146,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/repository.ts",
+        "line": 165,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/repository.ts",
+        "line": 168,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/repository.ts",
+        "line": 182,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/repository.ts",
+        "line": 207,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/repository.ts",
+        "line": 210,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/repository.ts",
+        "line": 227,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/repository.ts",
+        "line": 234,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/repository.ts",
+        "line": 236,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/repository.ts",
+        "line": 240,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-adapters.ts",
+        "line": 32,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-adapters.ts",
+        "line": 45,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-adapters.ts",
+        "line": 46,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-adapters.ts",
+        "line": 48,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/skill-adapters.ts",
+        "line": 52,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-adapters.ts",
+        "line": 159,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-adapters.ts",
+        "line": 160,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-possible-timing-attacks",
+        "file": "server/skill-api.ts",
+        "line": 114,
+        "severity": "moderate",
+        "remediation": "Use a constant-time comparison for secrets."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-configuration.ts",
+        "line": 36,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-configuration.ts",
+        "line": 37,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-installation.ts",
+        "line": 18,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-installation.ts",
+        "line": 89,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-installation.ts",
+        "line": 120,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-installation.ts",
+        "line": 124,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-installation.ts",
+        "line": 128,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-installation.ts",
+        "line": 131,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-installation.ts",
+        "line": 135,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-installation.ts",
+        "line": 138,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-installation.ts",
+        "line": 138,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-installation.ts",
+        "line": 142,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-installation.ts",
+        "line": 174,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-installation.ts",
+        "line": 174,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-installation.ts",
+        "line": 175,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-installation.ts",
+        "line": 177,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-installation.ts",
+        "line": 178,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-installation.ts",
+        "line": 179,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-installation.ts",
+        "line": 180,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-installation.ts",
+        "line": 180,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-inventory.ts",
+        "line": 21,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-inventory.ts",
+        "line": 25,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-inventory.ts",
+        "line": 57,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-inventory.ts",
+        "line": 62,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/skill-inventory.ts",
+        "line": 78,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/skill-inventory.ts",
+        "line": 78,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/skill-inventory.ts",
+        "line": 78,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-library.ts",
+        "line": 31,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-library.ts",
+        "line": 50,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-library.ts",
+        "line": 52,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-library.ts",
+        "line": 54,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-packages.ts",
+        "line": 33,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/skill-packages.ts",
+        "line": 45,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/skill-packages.ts",
+        "line": 45,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-packages.ts",
+        "line": 110,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-packages.ts",
+        "line": 111,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-packages.ts",
+        "line": 118,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-packages.ts",
+        "line": 147,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-non-literal-fs-filename",
+        "file": "server/skill-sources.ts",
+        "line": 73,
+        "severity": "low",
+        "remediation": "Check path ownership and symlink handling."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/stages.ts",
+        "line": 11,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/stages.ts",
+        "line": 11,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/workflow-templates.ts",
+        "line": 78,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/workflow-templates.ts",
+        "line": 78,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/workflow-templates.ts",
+        "line": 78,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/workflow-templates.ts",
+        "line": 79,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/workflow-templates.ts",
+        "line": 79,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "server/workflows.ts",
+        "line": 32,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "shared/environment.ts",
+        "line": 24,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-unsafe-regex",
+        "file": "shared/repository-link.ts",
+        "line": 7,
+        "severity": "moderate",
+        "remediation": "Check worst-case matching and bound untrusted input."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "shared/revision-diff.ts",
+        "line": 6,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "shared/revision-diff.ts",
+        "line": 6,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "shared/revision-diff.ts",
+        "line": 10,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "shared/revision-diff.ts",
+        "line": 17,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "shared/revision-diff.ts",
+        "line": 21,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "shared/revision-diff.ts",
+        "line": 22,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "shared/revision-diff.ts",
+        "line": 27,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "shared/revision-diff.ts",
+        "line": 37,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-unsafe-regex",
+        "file": "shared/specification.ts",
+        "line": 47,
+        "severity": "moderate",
+        "remediation": "Check worst-case matching and bound untrusted input."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "shared/task-threads.ts",
+        "line": 22,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/AgentChat.tsx",
+        "line": 101,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/AgentChat.tsx",
+        "line": 564,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/AgentChat.tsx",
+        "line": 564,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-unsafe-regex",
+        "file": "src/DocumentPane.tsx",
+        "line": 102,
+        "severity": "moderate",
+        "remediation": "Check worst-case matching and bound untrusted input."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/DocumentPane.tsx",
+        "line": 103,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/DocumentPane.tsx",
+        "line": 104,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/DocumentPane.tsx",
+        "line": 104,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/DocumentReview.tsx",
+        "line": 115,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/DocumentReview.tsx",
+        "line": 118,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/DocumentReview.tsx",
+        "line": 322,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/DocumentReview.tsx",
+        "line": 325,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/Layout.tsx",
+        "line": 138,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/ProjectSkills.tsx",
+        "line": 58,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/ProjectSkills.tsx",
+        "line": 59,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/ReviewMenu.tsx",
+        "line": 13,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/ReviewMenu.tsx",
+        "line": 15,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/ReviewMenu.tsx",
+        "line": 82,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/SkillEditor.tsx",
+        "line": 26,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/SkillEditor.tsx",
+        "line": 29,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/SkillEditor.tsx",
+        "line": 29,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/SkillsLibrary.tsx",
+        "line": 87,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/SkillsLibrary.tsx",
+        "line": 124,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/SkillsLibrary.tsx",
+        "line": 124,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/ToolInstallation.tsx",
+        "line": 30,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/WorkflowEditor.tsx",
+        "line": 178,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/WorkflowEditor.tsx",
+        "line": 179,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/WorkflowEditor.tsx",
+        "line": 180,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/WorkflowEditor.tsx",
+        "line": 180,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/WorkflowEditor.tsx",
+        "line": 183,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/document-reader.ts",
+        "line": 21,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/document-reader.ts",
+        "line": 31,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/document-reader.ts",
+        "line": 68,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/document-reader.ts",
+        "line": 73,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/document-reader.ts",
+        "line": 74,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/document-reader.ts",
+        "line": 75,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/document-reader.ts",
+        "line": 86,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-unsafe-regex",
+        "file": "src/document-reader.ts",
+        "line": 90,
+        "severity": "moderate",
+        "remediation": "Check worst-case matching and bound untrusted input."
+      },
+      {
+        "rule": "security/detect-unsafe-regex",
+        "file": "src/document-reader.ts",
+        "line": 116,
+        "severity": "moderate",
+        "remediation": "Check worst-case matching and bound untrusted input."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/document-reader.ts",
+        "line": 119,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/document-reader.ts",
+        "line": 119,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/document-reader.ts",
+        "line": 159,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/document-reader.ts",
+        "line": 179,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/document-reader.ts",
+        "line": 184,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/document-reader.ts",
+        "line": 214,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/main.tsx",
+        "line": 457,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/main.tsx",
+        "line": 535,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/main.tsx",
+        "line": 537,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/main.tsx",
+        "line": 537,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/main.tsx",
+        "line": 537,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/main.tsx",
+        "line": 656,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-unsafe-regex",
+        "file": "src/reader-panels.ts",
+        "line": 4,
+        "severity": "moderate",
+        "remediation": "Check worst-case matching and bound untrusted input."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/reader-panels.ts",
+        "line": 67,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/reader-panels.ts",
+        "line": 74,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/reader-panels.ts",
+        "line": 74,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/reader-panels.ts",
+        "line": 111,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/reader-panels.ts",
+        "line": 111,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/repository-links.ts",
+        "line": 27,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      },
+      {
+        "rule": "security/detect-object-injection",
+        "file": "src/repository-links.ts",
+        "line": 28,
+        "severity": "low",
+        "remediation": "Check dynamic keys against allowed own properties."
+      }
+    ]
+  }
+}

@@ -2,3 +2,4 @@ node_modules/
 dist/
 .spec-manager/
 spec-manager.local.json
+specs/022-security-scanning/security-report.json

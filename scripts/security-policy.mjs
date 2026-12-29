@@ -1,0 +1,23 @@
+// Only these fixed identifiers and advice can reach a report. ESLint messages may contain source.
+export const policy = new Map(Object.entries({
+  'no-eval': ['critical', 'Parse data instead of evaluating code.'],
+  'no-implied-eval': ['critical', 'Pass a function instead of a string.'],
+  'no-new-func': ['critical', 'Replace generated code with a fixed function.'],
+  'security/detect-eval-with-expression': ['critical', 'Remove dynamic evaluation.'],
+  'security/detect-child-process': ['high', 'Use a trusted executable and separate validated arguments without a shell.'],
+  'security/detect-disable-mustache-escape': ['high', 'Keep template escaping enabled.'],
+  'security/detect-no-csrf-before-method-override': ['high', 'Apply method overrides before CSRF checks.'],
+  'security/detect-non-literal-require': ['high', 'Allow only explicit module imports.'],
+  'security/detect-bidi-characters': ['high', 'Remove bidirectional control characters.'],
+  'security/detect-invisible-characters': ['high', 'Use explicit escapes for invisible characters.'],
+  'no-unsanitized/method': ['high', 'Use a text sink or sanitize HTML before insertion.'],
+  'no-unsanitized/property': ['high', 'Prefer textContent or sanitize HTML before assignment.'],
+  'security/detect-buffer-noassert': ['moderate', 'Keep buffer bounds checks enabled.'],
+  'security/detect-new-buffer': ['moderate', 'Use Buffer.from or Buffer.alloc with validated sizes.'],
+  'security/detect-non-literal-regexp': ['moderate', 'Escape dynamic text and bound input length.'],
+  'security/detect-possible-timing-attacks': ['moderate', 'Use a constant-time comparison for secrets.'],
+  'security/detect-pseudoRandomBytes': ['moderate', 'Use crypto.randomBytes for secrets.'],
+  'security/detect-unsafe-regex': ['moderate', 'Check worst-case matching and bound untrusted input.'],
+  'security/detect-non-literal-fs-filename': ['low', 'Check path ownership and symlink handling.'],
+  'security/detect-object-injection': ['low', 'Check dynamic keys against allowed own properties.'],
+}))
