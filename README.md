@@ -23,7 +23,17 @@ Open the local URL printed by the server. In **Register project**, open an exist
 | --- | --- |
 | Coding agent | Codex, Claude Code, or Devin CLI running on your machine |
 | Specification framework | GitHub Spec Kit, Spec Kit Lean, or SpecDD |
-| Agent permissions | Read-only by default. Enable **Allow workspace edits** in project settings for agent changes. |
+| Agent permissions | Read-only by default. Enable **Allow workspace edits** in **Settings** for agent changes. |
+
+### Group features by component
+
+Select a feature and click **Add component** beside its title. If it already has components, click their names in the same spot. Search for a component and check or uncheck it, or type a new name and choose **Create**. Each change saves immediately. Press **Esc** or click outside the picker to close it.
+
+The **Features** sidebar groups features by component automatically. A feature assigned to **UI** and **Skills** appears in both groups. Both entries open the same workspace. **Others** comes last and contains features without a component.
+
+Select a group heading to collapse or expand it. Once a project has a component, use the filter to focus on one group or choose **All components** to restore the grouped list. Filtering leaves the open conversation and document in place.
+
+Assignments are local to the project in your Spec Manager profile. To edit several at once, open **Feature details** and enter comma-separated names such as `UI, Skills` in **Components**. Clear the field to remove all assignments. Choose **Save feature details** to apply these edits.
 
 ### Open Spec Manager from another computer
 
@@ -47,6 +57,8 @@ In the example below, the **Approve delivery rules** stage requires a draft spec
 
 In the workspace, select a stage to see its prerequisites and prepare the next request in chat. You can edit the request before sending it. Each feature keeps its own conversations, so you can switch to a different feature and return to the same discussion.
 
+To remove a custom workflow, open **Workflows**, select one of its versions, and choose **Delete workflow**. If a feature or the project default uses any version, the dialog lists the assignments to change first. **Confirm deletion** permanently removes all versions and their saved stage progress from this project. Chat history and repository files stay intact. Built-in workflows cannot be deleted.
+
 ## Inspect the change before you commit
 
 Open **Changes** beside the conversation for a diff limited to the feature’s files. Switch to **Git** for the whole working tree. Here, the staged diff shows the exact delivery rule that will go into the next commit. The same view supports branches, merges, fetch, pull, and push using your host Git credentials.
@@ -56,8 +68,10 @@ Open **Changes** beside the conversation for a diff limited to the feature’s f
 <details>
 <summary>More workspace controls</summary>
 
+- **Agent activity** shows recent actions while a turn runs. Select **Show all** to review the history. When Codex or Devin shares a plan, the current step appears during the turn. The feed omits token counts, raw commands and tool output.
 - **Feature documents** lets you preview and edit source, inspect structured stories and acceptance criteria, and check off Markdown tasks directly in the file. Repository file links in chat and document previews open in the associated desktop app.
-- **Project settings** sets the agent, model, reasoning effort, and workspace edit permission. **Feature settings** can override the model and reasoning effort for one feature. Native permission requests appear in the conversation that raised them.
+- **Workflows**, **Skills**, **Git**, **Framework & dependencies** and **Settings** open from the bottom of the sidebar. On a phone, tap **Menu** to reach them. Close a dialog with **×** or Escape to return to where you left off.
+- **Settings** lets you choose the project agent, model, reasoning effort and workspace edit permission. **Feature settings** can override the model and reasoning effort for one feature. Native permission requests appear in the conversation that raised them.
 - **Feature details** shows the stage, task counts, clarifications, and review state. You can associate a branch or link additional SpecDD contracts across directories.
 - **Framework setup** can install Specify with uv or SpecDD with npm under the metadata directory. You can choose manual installation, resume setup after a restart, and preview repairs and updates.
 

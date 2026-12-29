@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Feature chat and document reviews · Workspace mockup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<div id="workspace-preview" aria-label="Spec Manager workspace">
+<style>
+body { margin:0 }
+#workspace-preview {
+  --base:light-dark(#f8f8f8,#181818); --sheet:light-dark(#fff,#1f1f1f);
+  --text:light-dark(#3b3b3b,#ccc); --muted:light-dark(#616161,#9d9d9d);
+  --edge:light-dark(#e5e5e5,#2b2b2b); --line:light-dark(#cecece,#3c3c3c);
+  --hover:light-dark(#f2f2f2,#2a2d2e); --blue:light-dark(#005fb8,#4daafc);
+  --selected:light-dark(#e8e8e8,#04395e); --wash:light-dark(#eff7ff,#103149);
+  --action:light-dark(#005fb8,#0078d4); --ok:light-dark(#008000,#4ec9b0);
+  --amber:light-dark(#895503,#e2c08d); --space:12px; --dock:360px; --bar:49px;
+  container:preview / inline-size; color:var(--text); background:var(--base);
+  font:13px/1.5 Inter,system-ui,"Segoe UI",sans-serif; text-align:left; overflow:clip;
+}
+* {box-sizing:border-box;min-width:0;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+:is(h1,h2,h3,p,form) {margin:0}
+:is(button,textarea,select) {font:inherit;color:inherit;border:0;background:transparent;margin:0;padding:0}
+button {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:31px;border-radius:6px}
+button:hover:enabled {background:var(--hover)}
+:is(button,select,summary,input):enabled,summary {cursor:pointer}
+:focus-visible {outline:2px solid var(--blue);outline-offset:-2px}
+[hidden] {display:none!important}
+svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.row {display:flex;align-items:center;gap:8px}
+.end {margin-left:auto}
+:is(.hint,time) {font-size:11.5px;color:var(--muted)}
+.icon {width:32px;flex:none;color:var(--muted)}
+.icon svg {width:17px;height:17px}
+.primary {background:var(--action);color:white;font-size:12px;font-weight:600;padding:0 12px}
+.primary:enabled:hover {background:color-mix(in srgb,var(--action),black 9%)}
+.shell {position:relative;display:flex;height:100dvh;isolation:isolate}
+.sidebar {width:clamp(208px,16.6cqw,264px);background:var(--base);border-right:1px solid var(--edge);flex:none;display:flex;flex-direction:column}
+.brand {margin:10px;background:var(--hover);border-radius:6px;padding:8px;line-height:1.35}
+.brand svg:first-child {height:30px;width:30px;stroke:none}
+.brand strong {font-size:14px}
+.nav {flex:1;overflow:auto;border-block:1px solid var(--edge)}
+.nav section,.tools {padding:10px}
+.nav section+section {border-top:1px solid var(--edge)}
+.entry {padding:6px 7px;border-radius:5px;font-size:12.5px}
+.entry svg {color:var(--muted);width:15px}
+.tree {border-left:1px solid var(--line);margin:2px 0 4px 13px;padding-left:6px}
+.tree .entry {gap:6px}
+.current {background:var(--selected);box-shadow:inset 2px 0 var(--blue);font-weight:600}
+.id {font:11px Consolas,monospace;color:var(--muted)}
+.current .id {color:inherit}
+.switch {padding:3px;background:var(--hover);border-radius:7px;display:flex}
+.switch button {flex:1;font-size:12px;min-height:29px}
+.switch button[aria-pressed=true] {background:var(--sheet);box-shadow:0 1px 3px #0001;font-weight:600}
+.blue {color:var(--blue)}
+.tools .hint {padding:0 7px 5px}
+.main {flex:1;display:grid;grid-template-rows:var(--bar) minmax(0,1fr)}
+.titlebar {gap:10px;padding:0 12px 0 17px;border-bottom:1px solid var(--edge);white-space:nowrap}
+.project {color:var(--muted)}
+.layers {padding:5px;background:var(--action);color:white;border-radius:7px}
+h1 {font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.status {font-size:12px;color:var(--muted);padding:1px 7px;background:var(--sheet);border:1px solid var(--edge);border-radius:5px}
+.right {gap:4px}
+.framework {margin-right:6px;color:var(--muted);font-size:12.5px}
+.toggle {color:var(--text)}
+.toggle[aria-expanded=true] {background:var(--selected);color:var(--blue);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--blue) 36%,transparent)}
+.toggle svg {width:19px;height:19px}
+.body {position:relative;display:flex;overflow:clip}
+.workspace {container:work / inline-size;flex:1;display:flex;flex-direction:column;gap:var(--space);padding:var(--space)}
+.panel {background:var(--sheet);border:1px solid var(--edge);border-radius:9px;box-shadow:0 1px 3px #0000000b;overflow:hidden}
+.workflow {padding:12px 16px;gap:18px;flex:none;white-space:nowrap}
+.stages {flex:1;gap:9px;font-size:12px;color:var(--muted)}
+.stages span {gap:6px}
+.stages i {flex:1;height:1px;background:var(--edge)}
+.stages i.done {background:color-mix(in srgb,var(--ok) 42%,transparent)}
+.stages b {font-size:11px;font-weight:500;display:grid;place-items:center;width:20px;height:20px;border:1px solid var(--line);border-radius:100%}
+.stages svg {width:13px}
+.stages .done b {background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok);border:0}
+.stages strong {color:var(--blue)}
+.stages strong b {background:var(--action);color:white;border:0;box-shadow:0 0 0 3px var(--wash)}
+.compact,.mobile,.menu {display:none}
+.panes {flex:1;min-height:0;display:grid;grid-template-columns:minmax(269px,36.4fr) minmax(0,63.6fr);gap:var(--space)}
+:is(.stack,.thread,.reader) {display:flex;flex-direction:column;min-height:0}
+.stack {gap:var(--space)}
+.thread {flex:1}
+.head {padding:0 13px;min-height:46px;border-bottom:1px solid var(--edge);flex:none}
+.head>svg {color:var(--muted)}
+.head strong {font-weight:600}
+.context {background:var(--wash);border-bottom:1px solid color-mix(in srgb,var(--blue) 34%,transparent);padding:10px 14px;font-size:13px}
+.context summary {font-size:12px;font-weight:600;list-style:none}
+.context[open] summary {margin-bottom:8px}
+.context[open] summary>span:last-child {transform:rotate(180deg)}
+.scroll {overflow:auto;flex:1;overscroll-behavior:contain}
+.feed {padding:16px 15px;font-size:13.5px;overflow-wrap:anywhere}
+.msg {display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px}
+.msg+.msg {margin-top:21px}
+.avatar {height:24px;display:grid;place-items:center;border-radius:50%;background:var(--hover);font-size:11px}
+.agent {color:var(--blue);background:var(--wash);border-radius:6px}
+.msg strong {font-size:12.5px;font-weight:600;min-height:24px}
+time {font-weight:400}
+.msg p {margin-top:4px;white-space:pre-line}
+.msg p+p {margin-top:10px}
+.composer {padding:10px 11px;border-color:var(--line);flex:none}
+.composer:focus-within {border-color:var(--blue)}
+textarea {display:block;resize:none;width:100%;height:54px;padding:2px;font-size:14px;outline:0}
+textarea::placeholder {color:var(--muted)}
+.send {width:32px;padding:0}
+.send:disabled {opacity:.48}
+.reader {container:reader / inline-size}
+.page {padding:19px 16px 32px}
+code {font:12px/1.5 Consolas,monospace;color:var(--muted);overflow-wrap:anywhere}
+h2 {font-size:clamp(20px,4.1cqw,25px);line-height:1.21;letter-spacing:-.6px;margin:9px 0 14px;font-weight:650}
+.progress {font-size:12px;color:var(--muted)}
+progress {height:5px;width:76px;border:0;border-radius:4px;overflow:hidden;appearance:none;background:var(--edge);accent-color:var(--ok)}
+progress::-webkit-progress-bar {background:var(--edge)}
+progress::-webkit-progress-value {background:var(--ok)}
+.phase {margin-top:23px;letter-spacing:.6px;font-size:11px;font-weight:650;color:var(--blue);text-transform:uppercase}
+.phase:after {content:"";height:1px;flex:1;background:var(--edge)}
+h3 {font-size:17px;margin:5px 0 10px;letter-spacing:-.35px;font-weight:600}
+.task {padding:8px 9px;margin:1px -9px;align-items:baseline;gap:9px;border-left:3px solid transparent;border-radius:5px;font-size:13.5px}
+.task input {accent-color:var(--ok);width:15px;height:15px;flex:none;margin:0;align-self:flex-start;margin-top:2px}
+.task code {font-size:11px;flex:none}
+.pin {background:var(--wash);border-color:var(--blue)}
+.pin code {color:var(--blue);font-weight:600}
+.footer {padding:8px 12px;border-top:1px solid var(--edge);gap:14px}
+.history {border-top:1px solid var(--edge);padding-top:12px;margin-top:18px;font-size:12px}
+.dock {width:min(var(--dock),34cqw);padding:var(--space) var(--space) var(--space) 0;flex:none;background:var(--base)}
+.dock .head {min-height:57px;gap:9px}
+.dock .head strong {font-size:14px}
+.project-icon {display:grid;place-items:center;width:30px;height:30px;border-radius:7px;color:var(--blue);background:var(--wash)}
+.project-icon svg {width:18px;height:18px}
+.dock .thread {border-color:color-mix(in srgb,var(--blue) 21%,var(--edge))}
+.threads {padding:5px 10px 5px 15px;border-bottom:1px solid var(--edge)}
+.threads select {font-size:12.5px;font-weight:600;max-width:80%;color:var(--text);background:var(--sheet);cursor:pointer}
+.backdrop {display:none}
+.dock .composer .hint {color:var(--blue);font-weight:500}
+.dock .feed {padding-top:19px}
+.empty {padding:28px 10px;text-align:center;color:var(--muted)}
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes project-slide {from {opacity:.25;transform:translateX(30px)}}
+  .dock {animation:project-slide .19s ease-out}
+}
+@container work (max-width:880px) {
+  .stages {gap:4px;font-size:11px}
+  .stages .row {gap:4px}
+  .workflow {padding-inline:11px;gap:10px}
+}
+@container work (max-width:758px) {
+  .stages {display:none}
+  .compact {display:flex;flex:1;color:var(--blue);font-weight:600}
+  .panes {grid-template-columns:minmax(245px,41fr) minmax(0,59fr)}
+}
+@container preview (max-width:1179px) {
+  .sidebar {display:none;position:absolute;inset:0 auto 0 0;width:min(280px,88%);z-index:4;box-shadow:4px 0 22px #0003}
+  .menu {display:inline-flex}
+  .shell[data-menu] .sidebar {display:flex}
+  .shell[data-menu] .menu-shade {display:block;position:absolute;inset:0;background:#0004;z-index:3}
+  .titlebar {padding-inline:9px}
+}
+@container preview (max-width:959px) {
+  .dock {position:absolute;z-index:2;inset:0 0 0 auto;width:min(100%,var(--dock));padding:var(--space);border-left:1px solid var(--edge);box-shadow:-6px 0 22px #0002}
+  .shell[data-open] .backdrop {display:block;position:absolute;inset:0;background:light-dark(#17233226,#0005);z-index:1}
+}
+@container preview (max-width:880px) {
+  .mobile {display:flex;flex:none}
+  .panes {grid-template-columns:minmax(0,1fr)}
+  .panes[data-pane=feature] .reader,.panes[data-pane=docs] .feature {display:none}
+}
+@container preview (max-width:680px) {
+  .project,.framework {display:none}
+  .workspace {--space:9px}
+  .titlebar {gap:6px}
+}
+@container preview (max-width:480px) {
+  .dock {width:100%;border:0;--space:9px}
+  .status,.layers {display:none}
+  .titlebar {gap:3px;padding-inline:5px}
+  h1 {font-size:13px}
+  .workflow {padding:9px;gap:6px}
+  .workflow .primary {padding-inline:8px}
+  .compact {font-size:12px;gap:5px}
+}
+@media (pointer:coarse) {
+  :is(.titlebar,.dock,.composer) button {min-height:44px;min-width:44px}
+  textarea {font-size:16px}
+}
+
+/* In-panel navigation */
+.chat-head,.doc-head,.path-row {position:relative}
+.chat-head {gap:2px;min-height:51px;padding:7px 8px}
+.trigger {flex:1;padding:0 10px!important;gap:9px;background:color-mix(in srgb,var(--text) 5%,var(--sheet));margin-right:5px}
+.trigger strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trigger svg,.path-row svg,.popup svg {color:var(--muted);width:15px;height:15px}
+[aria-expanded=true] [data-icon=down] {transform:rotate(180deg)}
+.popup {position:absolute;z-index:3;top:calc(100% - 2px);right:7px;left:7px;border-radius:10px;padding:5px;background:var(--sheet);border:1px solid var(--line);box-shadow:0 8px 24px #0002,0 2px 6px #0002;max-height:min(360px,100dvh - 270px);overflow:auto}
+.popup button {width:100%;min-height:39px;justify-content:flex-start;padding:7px 10px;gap:9px;text-align:left;overflow-wrap:anywhere}
+.popup button[aria-selected=true],.popup button[aria-current=true] {background:var(--wash);font-weight:600}
+.popup button[aria-selected=true] svg,.popup button[aria-current=true] svg {color:var(--blue)}
+.popup small,.scenarios small {font-size:11px;font-weight:400;background:var(--base);color:var(--muted);padding:2px 6px;border-radius:5px}
+.naming,.management,.comment-form {padding:9px 12px;border-bottom:1px solid var(--edge)}
+.management button {padding-inline:6px;font-size:12px}
+.naming input,.files input,.comment-form textarea {flex:1;background:var(--base);font:inherit;border:1px solid var(--line);padding:6px 9px;border-radius:6px;color:var(--text)}
+.files input {width:100%;margin-bottom:5px}
+.doc-head {padding:7px 10px;gap:6px;min-height:51px}
+.tabs {max-width:100%;gap:2px;background:color-mix(in srgb,var(--text) 4%,var(--sheet));padding:3px;border:1px solid color-mix(in srgb,var(--text) 8%,var(--sheet));border-radius:11px;overflow-x:auto;scrollbar-width:none}
+.tabs button {white-space:nowrap;flex:none;min-height:30px;gap:7px;border-radius:8px;padding:0 11px;color:var(--muted);font-size:13px;font-weight:500;border:1px solid transparent}
+.tabs button[aria-pressed=true] {color:var(--text);background:var(--sheet);font-weight:600;border-color:color-mix(in srgb,var(--text) 10%,var(--sheet));box-shadow:0 1px 3px #0001}
+.badge {display:inline-flex;align-items:center;gap:4px;font-size:11px;line-height:18px;font-weight:550;padding:0 6px;border-radius:6px;white-space:nowrap;flex:none;color:var(--blue);background:color-mix(in srgb,currentColor 12%,var(--sheet))}
+.badge {min-height:18px}
+.badge svg,.popup button[aria-current=true] .badge svg {width:12px;height:12px;stroke-width:2;color:inherit}
+.badge.open {color:var(--amber)}
+.badge.ok {color:var(--ok)}
+.file-tools {gap:2px}
+.file-tools span {display:grid;place-items:center}
+.path-row {gap:7px;padding:10px 16px 0}
+.path-row code {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
+.reviews {padding-inline:8px!important;gap:6px;color:var(--muted);font-size:12px;flex:none}
+.reviews[aria-expanded=true] {color:var(--blue);background:var(--wash)}
+#reviews,.files {left:auto;width:min(365px,100% - 14px)}
+.review-title {padding:8px 10px 12px;border-bottom:1px solid var(--edge);margin-bottom:5px;font-size:12px}
+.review-title select {font-size:12px;background:var(--base);color:var(--muted);border-radius:5px;padding:5px}
+.review-list button {font-size:12.5px}
+.page {padding-top:0}
+.page p {font-size:14px;line-height:1.6;max-width:84ch}
+.page h2 {margin:7px 0 12px}
+.note {margin:12px 0 4px;border:1px solid var(--edge);border-left:2px solid var(--amber);border-radius:0 7px 7px 0;padding:8px 12px 11px;background:color-mix(in srgb,var(--amber) 4%,var(--sheet))}
+.note .row {color:var(--muted);font-size:12px}
+.note .row svg,.note strong {color:var(--amber)}
+.note .row svg {width:14px}
+.note button {min-height:25px;padding:0 7px;color:var(--text);border:1px solid var(--line);background:var(--sheet)}
+.note p {font-size:13px;margin-top:4px}
+.scenarios {margin-top:14px;font-size:12.5px}
+.scenarios small {margin-left:5px}
+.footer {background:var(--base);flex:none}
+.comment-form {border-top:1px solid var(--line)}
+.comment-form textarea {margin-bottom:8px;height:70px}
+.composer {border-color:color-mix(in srgb,var(--text) 48%,var(--sheet))}
+.composer:focus-within {border-color:color-mix(in srgb,var(--text) 75%,var(--sheet))}
+.nav summary:not(details[open]>summary) [data-icon=down] {transform:rotate(-90deg)}
+@container reader (max-width:725px) {
+  .tabs button {padding-inline:8px;gap:5px}
+  .tabs .badge {padding:0 5px}
+}
+@container reader (min-width:610px) and (max-width:689px) {
+  .file-tools {display:none}
+}
+@container reader (width < 610px) {
+  .tabs .badge em {display:none}
+}
+@container reader (max-width:530px) {
+  .doc-head {padding:6px}
+  .file-tools {display:none}
+  .tabs {width:100%;justify-content:space-between}
+  .tabs button {font-size:12px;padding-inline:5px}
+  .path-row {padding-inline:11px;gap:4px}
+  .footer {gap:9px;padding:8px 10px}
+  .footer .hint {font-size:11px}
+  .footer button {flex:none;font-size:12px}
+}
+@container reader (max-width:370px) {
+  .tabs button {padding-inline:3px;gap:3px;font-size:11.5px}
+  .tabs .badge {padding:0 3px}
+  .path-row>span {display:none}
+  .path-row code {font-size:11.5px}
+  .footer button {padding-inline:4px}
+}
+.badge em {font-style:normal}
+.feature {container:feature / inline-size}
+@container feature (max-width:360px) {
+  .chat-head {gap:0;padding-inline:6px}
+  .chat-head .icon {width:28px}
+  .trigger {padding-inline:6px!important;font-size:12px}
+}
+@media (pointer:coarse) {
+  .popup button {min-height:44px}
+  .tabs button {min-height:36px}
+}
+
+button:disabled {opacity:.5;cursor:default}
+</style>
+<div class="shell">
+  <div class="menu-shade" hidden></div>
+  <aside class="sidebar" aria-label="Project navigation">
+    <div class="brand row">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#a5b6fa"/><path fill="#17213c" d="M6 11 11 6h15l-4 5h-9l13 6v4l-5 5H6l4-5h9L6 15Z"/><path fill="#354e95" d="M6 11h7l13 6v4h-7L6 15Z"/></svg>
+      <div><strong>Spec Manager</strong><div class="hint">GitHub Spec Kit</div></div>
+      <span class="end" data-icon="chevrons"></span>
+      <button class="menu icon" aria-label="Close menu" data-icon="x"></button>
+    </div>
+    <div class="nav">
+      <section>
+        <div class="row entry"><strong>Features</strong><span class="end" data-icon="sliders"></span><span data-icon="plus"></span></div>
+        <details open><summary class="row entry"><span data-icon="down"></span><span data-icon="folder"></span><strong>Workspace</strong></summary>
+          <div class="tree">
+            <div class="row entry current"><span class="id">002</span>Workspace layout</div>
+            <div class="row entry"><span class="id">006</span>Feature management</div>
+            <div class="row entry"><span class="id">008</span>Conversations</div>
+            <div class="row entry"><span class="id">011</span>Document workspace</div>
+          </div>
+        </details>
+      </section>
+    </div>
+    <div class="tools">
+      <div class="hint">Codex · Ready</div>
+      <div class="row entry"><span data-icon="flow"></span>Workflows</div>
+      <div class="row entry"><span data-icon="layers"></span>Skills</div>
+      <div class="row entry"><span data-icon="git"></span>Git</div>
+      <div class="row entry"><span data-icon="box"></span>Framework &amp; dependencies</div>
+      <div class="row entry"><span data-icon="sliders"></span>Settings</div>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="titlebar row">
+      <button class="menu icon" data-icon="menu" aria-label="Open menu"></button>
+      <span class="layers" data-icon="layers"></span>
+      <span class="project row">Spec Manager<span data-icon="next"></span></span>
+      <h1>002-workspace-layout</h1><span class="status">● &nbsp;Under review</span>
+      <div class="right end row">
+        <span class="framework">GitHub Spec Kit</span>
+        <button class="theme icon" aria-label="Switch theme"></button>
+        <button class="toggle icon" aria-label="Open project chat" aria-controls="pc-project" aria-expanded="false" data-icon="project"></button>
+      </div>
+    </header>
+    <div class="body">
+      <div class="workspace">
+        <div class="row workflow panel">
+          <div class="row stages">
+            <span class="row done"><b data-icon="check"></b>Constitution</span><i class="done"></i>
+            <span class="row done"><b data-icon="check"></b>Specify</span><i class="done"></i>
+            <strong class="row"><b>3</b>Review</strong><i></i>
+            <span class="row"><b>4</b>Refine</span><i></i>
+            <span class="row"><b>5</b>Plan</span><i></i>
+            <span class="row"><b>6</b>Tasks</span><i></i>
+            <span class="row"><b>7</b>Implement</span>
+          </div>
+          <span class="compact row">3 · Review <span data-icon="down"></span></span>
+          <button class="primary" data-review>Review specification<span data-icon="arrow"></span></button>
+        </div>
+        <div class="mobile switch" data-switch="pane"><button aria-pressed="true">Chat</button><button aria-pressed="false">Documents</button></div>
+        <div class="panes" data-pane="feature">
+          <section class="stack feature" aria-label="Feature discussion">
+            <div class="panel thread">
+              <div class="head row chat-head">
+                <button class="trigger" aria-haspopup="listbox" aria-label="Feature conversation" aria-controls="chats" aria-expanded="false">
+                  <span data-icon="chat"></span><strong>T003 · Task discussion</strong><span class="end" data-icon="down"></span>
+                </button>
+                <button class="icon prev" data-icon="prev" aria-label="Previous task"></button>
+                <button class="icon next" data-icon="next" aria-label="Next task"></button>
+                <button class="icon add" data-icon="plus" aria-label="New conversation"></button>
+                <button class="icon manage" data-icon="sliders" aria-label="Manage conversations" aria-expanded="false"></button>
+                <div class="popup" id="chats" role="listbox" aria-label="Feature conversations" hidden></div>
+              </div>
+              <form class="naming row" hidden><span data-icon="chat"></span>
+                <input required maxlength="120" aria-label="Conversation name" placeholder="Conversation name" autocomplete="off">
+                <button class="icon" data-icon="check" aria-label="Create conversation"></button>
+                <button class="icon" type="button" data-icon="x" aria-label="Cancel"></button>
+              </form>
+              <div class="management row" hidden><button data-rename>Rename</button><button data-archive>Archive</button><button data-tasks>Task discussions</button></div>
+              <details class="context" open>
+                <summary class="row"><span class="blue" data-icon="link"></span>tasks.md · T003<span class="end" data-icon="down"></span></summary>
+                <span class="task-text">Implement pane resizing and narrow navigation with responsive rules in <code>src/style.css</code></span>
+              </details>
+              <div class="scroll feed" role="log" aria-label="Feature messages">
+                <div class="msg"><span class="avatar">Y</span><div><strong class="row">You <time>10:20 AM</time></strong>
+                  <p>What happens to my draft when I switch to Documents on a phone?</p></div></div>
+                <div class="msg"><span class="avatar agent" data-icon="spark"></span><div><strong class="row">Codex <time>10:21 AM</time></strong>
+                  <p>Your draft stays in the task discussion. Open Documents to read the file, then switch back to Chat to finish your reply.</p>
+                  <p>Each conversation keeps its own draft.</p></div></div>
+              </div>
+            </div>
+            <form class="panel composer">
+              <textarea aria-label="Feature reply" placeholder="Reply to Codex…"></textarea>
+              <div class="row hint"><span data-icon="spark"></span>Native model · Native effort<button class="end primary send" data-icon="up" aria-label="Send feature reply" disabled></button></div>
+            </form>
+          </section>
+          <section class="panel reader" aria-label="Feature documents">
+            <div class="head row doc-head">
+              <nav class="tabs row" data-switch="file" aria-label="Document files">
+                <button>Specification</button><button>Plan</button><button>Tasks</button><button>Changes</button>
+              </nav>
+              <div class="row end file-tools">
+                <button class="icon" data-icon="search" aria-label="Find a document"></button>
+                <span class="icon" title="New document" data-icon="newFile"></span>
+              </div>
+              <div class="popup files" hidden>
+                <input type="search" aria-label="Search documents" placeholder="Find a document">
+                <div></div>
+              </div>
+            </div>
+            <div class="row path-row">
+              <span data-icon="file"></span><code data-path></code>
+              <button class="end reviews" aria-expanded="false" aria-controls="reviews"><span data-icon="review"></span>Reviews<span data-icon="down"></span></button>
+              <div class="popup" id="reviews" hidden>
+                <div class="row review-title"><strong>Document reviews</strong>
+                  <select class="end" aria-label="Review scope"><option>This feature</option><option>All project reviews</option></select>
+                </div>
+                <div class="review-list"></div>
+              </div>
+            </div>
+            <div class="scroll page">
+              <h2>Workspace navigation and preferences</h2>
+              <div data-doc>
+                <p>Keep the selected feature, conversation and document in view while moving between workspace tools on desktop or mobile.</p>
+                <div class="phase row">User story 1</div><h3>Navigate across panes</h3>
+                <p>As a developer, I want to keep my place while checking Git, workflows, skills or settings.</p>
+                <div class="notes"></div>
+                <details class="scenarios"><summary>Acceptance scenarios <small>3</small></summary>
+                  <ol><li>Opening Git keeps the current file in view.</li><li>Switching panes preserves the reply draft.</li><li>Closing the menu returns focus to its button.</li></ol>
+                </details>
+                <div class="phase row">User story 2</div><h3>Personalize future sessions</h3>
+                <p>Use the saved theme and default agent when opening a new workspace.</p>
+                <div class="notes"></div>
+              </div>
+              <div data-doc hidden><div class="phase row">Step 1</div><h3>Navigate across panes</h3><p>Keep the header and workflow above the scrolling conversation and document.</p><div class="phase row">Step 2</div><h3>Personalize future sessions</h3><p>Load preferences at startup and apply the selected palette to the entire workspace.</p></div>
+              <div data-doc>
+                <div class="row progress"><span data-count></span><progress max="6" value="2" aria-label="Task progress"></progress></div>
+                <div class="phase row">Phase 1</div><h3>Foundation</h3>
+                <label class="row task"><input type="checkbox" checked><code>T001</code>Provide shared navigation and panel controls</label>
+                <div class="phase row">Phase 2 &nbsp; · &nbsp; User story 1</div><h3>Navigate across panes</h3>
+                <label class="row task"><input type="checkbox" checked><code>T002</code>Synchronize the sidebar and header with project selection</label>
+                <label class="row task pin"><input type="checkbox"><code>T003</code>Implement pane resizing and narrow navigation with responsive rules in src/style.css</label>
+                <div class="phase row">Phase 3 &nbsp; · &nbsp; User story 2</div><h3>Personalize future sessions</h3>
+                <label class="row task"><input type="checkbox"><code>T004</code>Keep keyboard focus visible in both themes</label>
+                <label class="row task"><input type="checkbox"><code>T005</code>Apply the saved theme to dialogs and panes</label>
+                <div class="phase row">Phase 4</div><h3>Regression coverage</h3>
+                <label class="row task"><input type="checkbox"><code>T006</code>Verify switching pages and resizing panes</label>
+              </div>
+              <div data-doc hidden><h3>Working tree</h3><p>No changes to this feature.</p></div>
+              <div class="extra-notes"></div>
+              <details class="history"><summary>Revision history and changes</summary><p>Initial draft · Today</p></details>
+            </div>
+            <form class="comment-form" hidden>
+              <textarea aria-label="Review comment" placeholder="Leave a review comment…" required></textarea>
+              <div class="row"><button class="end" type="button">Cancel</button><button class="primary">Add comment</button></div>
+            </form>
+            <div class="row footer"><span class="hint" data-status>0 unresolved · Draft</span><button class="end" data-comment><span data-icon="chat"></span>Comment</button><button class="primary" data-approve><span data-icon="check"></span><span>Approve</span></button></div>
+          </section>
+        </div>
+      </div>
+      <div class="backdrop"></div>
+      <aside class="stack dock" id="pc-project" aria-label="Project chat" hidden>
+        <div class="panel thread">
+          <div class="head row">
+            <span class="project-icon" data-icon="project"></span>
+            <div><strong>Project chat</strong><div class="hint">Spec Manager</div></div>
+            <button class="end icon" data-close aria-label="Close project chat" data-icon="x"></button>
+          </div>
+          <div class="threads row">
+            <select aria-label="Project conversation"><option>Release planning</option><option>General</option></select>
+            <button class="icon end" data-new aria-label="New project conversation" data-icon="plus"></button>
+          </div>
+          <div class="scroll feed" role="log" aria-label="Project messages">
+            <div class="msg"><span class="avatar">Y</span><div><strong class="row">You <time>9:42 AM</time></strong>
+              <p>Which features should I test together before the next release?</p></div></div>
+            <div class="msg"><span class="avatar agent" data-icon="spark"></span><div><strong class="row">Codex <time>9:43 AM</time></strong>
+              <p>Start with <b>Workspace layout</b>, <b>Conversations</b> and <b>Document workspace</b>. They all affect how you move between a chat and a file.</p>
+              <p>Leave a draft in a task discussion, open the plan, then ask a question in project chat.</p>
+              <p>When you close the panel, check that the draft and your place in the plan are still there.</p>
+            </div></div>
+          </div>
+        </div>
+        <form class="panel composer">
+          <textarea aria-label="Project message" placeholder="Ask about this project…"></textarea>
+          <div class="row hint"><span data-icon="layers"></span>Spec Manager<button class="end primary send" data-icon="up" aria-label="Send project message" disabled></button></div>
+        </form>
+      </aside>
+    </div>
+  </div>
+</div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('workspace-preview')
+  const one = selector => root.querySelector(selector)
+  const all = selector => [...root.querySelectorAll(selector)]
+  const paths = {
+    prev:'m15 6-6 6 6 6', archive:'M3 4h18v4H3zM5 8v12h14V8M10 12h4',
+    review:'M5 2h9l5 5v15H5zM14 2v6h5M8 14l3 3 5-5',
+    newFile:'M5 2h9l5 5v5M5 2v20h7M14 2v6h5m-2 7v7m-3.5-3.5h7',
+    clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l3 2',
+    project:'M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 2-2ZM7.5 8h9m-9 4h6',
+    chat:'M5 3h14q2 0 2 2v11q0 2-2 2H8l-5 4V5q0-2 2-2Z',
+    layers:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
+    down:'m6 9 6 6 6-6',next:'m9 6 6 6-6 6',chevrons:'m8 9 4-4 4 4m-8 6 4 4 4-4',
+    check:'m5 12 4 4L19 6',x:'m6 6 12 12M18 6 6 18',plus:'M12 5v14M5 12h14',
+    arrow:'M4 12h16m-7-7 7 7-7 7',up:'M12 20V4m-7 7 7-7 7 7',
+    menu:'M4 6h16M4 12h16M4 18h16',folder:'M3 5h7l2 3h9v12H3Z',
+    file:'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h5',
+    link:'M9 12h6m-5-5H7a5 5 0 1 0 0 10h3m4 0h3a5 5 0 0 0 0-10h-3',
+    sliders:'M3 7h8m4 0h6M3 17h3m4 0h11M15 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M10 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+    flow:'M3 3h7v7H3zM14 14h7v7h-7zM6 10v4q0 3 3 3h5',
+    git:'M6 3v12m0 0a3 3 0 1 1 0 6 3 3 0 1 1 0-6Zm3 3q9-1 9-9m0 0a3 3 0 1 1 0-6 3 3 0 1 1 0 6Z',
+    box:'m2 14 4-9h12l4 9v5H2zM2 14h20M6 16.5h1',
+    search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
+    spark:'m10 5 2.2 6L18 13l-5.8 2.2L10 21l-2.2-5.8L2 13l5.8-2ZM18 2v6m-3-3h6',
+    sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+    moon:'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z'
+  }
+  function icon(el, name) {
+    el.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>'
+  }
+  all('[data-icon]').forEach(el => icon(el, el.dataset.icon))
+  const shell = one('.shell'), toggle = one('.toggle'), dock = one('.dock')
+  const theme = one('.theme'), menu = one('.titlebar .menu')
+  const media = matchMedia('(prefers-color-scheme: dark)')
+  let appearance = 'dark', file = 0
+
+  function label(el,text) {
+    el.setAttribute('aria-label',text)
+    el.title = text
+  }
+  function dark() { return appearance ? appearance === 'dark' : media.matches }
+  function paintTheme() {
+    root.style.colorScheme = dark() ? 'dark' : 'light'
+    label(theme, dark() ? 'Switch to light theme' : 'Switch to dark theme')
+    icon(theme, dark() ? 'sun' : 'moon')
+  }
+  theme.onclick = () => {appearance = dark() ? 'light' : 'dark'; paintTheme()}
+  media.addEventListener('change',paintTheme)
+  function updateAccess() {
+    const overlay = !dock.hidden && getComputedStyle(dock).position === 'absolute'
+    one('.workspace').inert = overlay
+    one('.sidebar').inert = overlay
+    menu.disabled = overlay
+    if (shell.hasAttribute('data-menu') && !menu.getClientRects().length) showMenu(false)
+  }
+  new ResizeObserver(updateAccess).observe(root)
+  function showDock(open) {
+    dock.hidden = !open
+    shell.toggleAttribute('data-open',open)
+    toggle.setAttribute('aria-expanded',String(open))
+    label(toggle,open ? 'Hide project chat' : 'Open project chat')
+    updateAccess()
+    const target = open ? one('[data-close]') : toggle
+    target.focus({preventScroll:true})
+  }
+  label(toggle,'Open project chat')
+  toggle.onclick = () => showDock(dock.hidden)
+  one('[data-close]').onclick = one('.backdrop').onclick = () => showDock(false)
+  function showMenu(open) {
+    one('.menu-shade').hidden = !open
+    shell.toggleAttribute('data-menu',open)
+    one('.main').inert = open
+    ;(open ? one('.sidebar .menu') : menu).focus({preventScroll:true})
+  }
+  menu.onclick = () => showMenu(true)
+  one('.menu-shade').onclick = one('.sidebar .menu').onclick = () => showMenu(false)
+
+  // Everything below uses disposable, in-memory sample data.
+  const make = (tag, cls='', text='') => {
+    const el = document.createElement(tag)
+    el.className = cls
+    el.textContent = text
+    return el
+  }
+  const symbol = name => {
+    const el = make('span')
+    icon(el,name)
+    return el
+  }
+  const mobile = all('.mobile button')
+  function pane(index) {
+    one('.panes').dataset.pane = index ? 'docs' : 'feature'
+    mobile.forEach((b,i) => b.setAttribute('aria-pressed',String(i===index)))
+  }
+  mobile.forEach((b,i) => b.onclick = () => pane(i))
+  const trigger = one('.trigger'), chats = one('#chats'), reviews = one('#reviews')
+  let popup, opener
+  function dismiss(focus=false) {
+    if (!popup) return
+    popup.hidden = true
+    opener.setAttribute('aria-expanded','false')
+    if (focus) opener.focus()
+    popup = null
+  }
+  function show(el,button) {
+    if (popup===el) return dismiss(true)
+    dismiss()
+    popup=el
+    opener=button
+    el.hidden=false
+    button.setAttribute('aria-expanded','true')
+    el.querySelector('input,select,[aria-selected=true]')?.focus({preventScroll:true})
+  }
+  document.addEventListener('pointerdown', e=>{
+    if (popup && !popup.contains(e.target) && !opener.contains(e.target)) dismiss()
+  })
+  document.addEventListener('focusin', e=>{
+    if (popup && !popup.contains(e.target) && !opener.contains(e.target)) dismiss()
+  })
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape') return
+    if(popup) dismiss(true)
+    else if(!naming.hidden) cancelName()
+    else if(!comment.hidden) closeComment()
+    else if(shell.hasAttribute('data-menu')) showMenu(false)
+    else if(!dock.hidden) showDock(false)
+  })
+  const log = one('.feature .feed'), reply = one('.feature textarea')
+  const context=one('.context'), naming=one('.naming'), nameField=one('.naming input')
+  const messageTemplate=one('.feature .msg').cloneNode(true)
+  const taskRows=all('.task')
+  const conversations=[
+    {name:'General',question:'Which documents belong to this feature?',answer:'The specification, plan and tasks are in specs/002-workspace-layout.'},
+    {name:'T003 · Task discussion',task:3,messages:[...log.children]},
+    {name:'Reader on mobile',question:'Where can I find the review comments on a phone?',answer:'Open Documents and select Specification. Each comment appears under the passage it refers to.'},
+    {name:'Keyboard navigation',question:'Can I use the picker without a mouse?',answer:'Use the arrow keys to find a chat, Enter to open it and Escape to close the list.'},
+    {name:'Initial layout',archived:true,question:'What belongs in the sidebar?',answer:'Project selection, grouped features and workspace tools.'}
+  ]
+  let active=conversations[1], renaming=false
+  function menuItems(tasksOnly=false) {
+    chats.replaceChildren()
+    const items=tasksOnly ? taskRows.map((t,i)=>({name:t.innerText.trim(),task:i+1})) : conversations
+    items.forEach(item=>{
+      const b=make('button')
+      b.setAttribute('role','option')
+      const chosen=tasksOnly ? item.task===active.task : item===active
+      b.setAttribute('aria-selected',String(chosen))
+      b.append(symbol(item.archived?'archive':'chat'),make('span','',item.name))
+      if(item.archived) b.append(make('small','end','Archived'))
+      if(chosen) {
+        const check=symbol('check')
+        check.className='end'
+        b.append(check)
+      }
+      b.onclick=()=>{dismiss(true);tasksOnly?jump(item.task):switchChat(item)}
+      chats.append(b)
+    })
+  }
+  trigger.onclick=()=>{menuItems();show(chats,trigger)}
+  trigger.onkeydown=e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();trigger.click()}}
+  chats.onkeydown=e=>{
+    const items=[...chats.children], i=items.indexOf(document.activeElement)
+    const at={ArrowDown:i+1,ArrowUp:i-1,Home:0,End:items.length-1}[e.key]
+    if(at!==undefined){e.preventDefault();items[(at+items.length)%items.length].focus()}
+  }
+  function switchChat(item) {
+    active.messages=[...log.children]
+    active.draft=reply.value
+    active.scroll=log.scrollTop
+    active=item
+    one('.trigger strong').textContent=item.name
+    trigger.title=item.name
+    context.hidden=!item.task
+    for(const b of all('.prev,.next')) b.hidden=!item.task
+    taskRows.forEach((row,i)=>row.classList.toggle('pin',i+1===item.task))
+    if(item.task) {
+      one('.context summary').childNodes[1].textContent='tasks.md · T00'+item.task
+      one('.task-text').textContent=taskRows[item.task-1].lastChild.textContent
+      one('.prev').disabled=item.task===1
+      one('.next').disabled=item.task===taskRows.length
+    }
+    if(!item.messages && item.question) {
+      item.messages=conversations[1].messages.slice(0,2).map((original,i)=>{
+        const m=original.cloneNode(true)
+        m.querySelector('p').textContent=i ? item.answer : item.question
+        m.querySelector('p+p')?.remove()
+        return m
+      })
+    }
+    log.replaceChildren(...(item.messages||[make('div','empty','Start a conversation about Workspace layout.')]))
+    log.scrollTop=item.scroll||0
+    reply.value=item.draft||''
+    reply.disabled=!!item.archived
+    reply.placeholder=item.archived?'Archived conversation':'Reply to Codex…'
+    reply.oninput()
+    one('.feature .send').disabled=!!item.archived||!reply.value.trim()
+    naming.hidden=true
+    manage(false)
+  }
+  function jump(task) {
+    let item=conversations.find(c=>c.task===task && !c.archived)
+    if(!item){item={name:'T00'+task+' · Task discussion',task};conversations.push(item)}
+    switchChat(item)
+  }
+  one('.prev').onclick=()=>jump(active.task-1)
+  one('.next').onclick=()=>jump(active.task+1)
+  function manage(open) {
+    one('.management').hidden=!open
+    one('.manage').setAttribute('aria-expanded',String(open))
+    one('[data-archive]').textContent=active.archived?'Restore':'Archive'
+  }
+  one('.manage').onclick=()=>manage(one('.management').hidden)
+  one('[data-archive]').onclick=()=>{active.archived=!active.archived;switchChat(active)}
+  one('[data-tasks]').onclick=()=>{manage(false);menuItems(true);show(chats,trigger);if(!active.task)chats.firstChild.focus()}
+  function startName(edit) {
+    manage(false)
+    renaming=edit
+    naming.hidden=false
+    nameField.value=edit?active.name:''
+    nameField.select()
+    nameField.focus()
+  }
+  function cancelName(){naming.hidden=true;one('.add').focus()}
+  one('.add').onclick=()=>startName(false)
+  one('[data-rename]').onclick=()=>startName(true)
+  one('.naming [type=button]').onclick=cancelName
+  naming.onsubmit=e=>{
+    e.preventDefault()
+    const name=nameField.value.trim()
+    if(!name) return
+    const item=renaming?active:{}
+    item.name=name
+    if(!renaming) conversations.unshift(item)
+    switchChat(item)
+    reply.focus()
+  }
+  function count() {
+    const value = all('.task input:checked').length
+    one('progress').value = value
+    one('[data-count]').textContent = value+' of 6 tasks complete'
+  }
+  all('.task input').forEach(box => box.onchange = () => {count()})
+
+  // Keep example messages and drafts in this preview only.
+  all('.composer').forEach(form => {
+    const input = form.querySelector('textarea'), send = form.querySelector('button')
+    const feed = form.parentElement.querySelector('.feed')
+    input.oninput = () => send.disabled = !input.value.trim()
+    input.onkeydown = e => {
+      if (e.key==='Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault()
+        if (!send.disabled) form.requestSubmit()
+      }
+    }
+    form.onsubmit = e => {
+      e.preventDefault()
+      if (!input.value.trim()) return
+      const entry = messageTemplate.cloneNode(true)
+      entry.querySelector('time').textContent = 'Just now'
+      entry.querySelector('p').textContent = input.value.trim()
+      feed.querySelector('.empty')?.remove()
+      feed.append(entry)
+      input.value = ''
+      input.oninput()
+      feed.scrollTop = feed.scrollHeight
+      input.focus()
+    }
+  })
+  const field = one('.dock textarea'), picker = one('.threads select'), feed = one('.dock .feed')
+  const discussions = []
+  let selected = 0
+  function switchThread(next) {
+    discussions[selected] = {messages:[...feed.children],draft:field.value,top:feed.scrollTop}
+    selected = picker.selectedIndex = next
+    const data = discussions[next]
+    const empty = document.createElement('div')
+    empty.className = 'empty'
+    empty.textContent = 'Start a conversation about Spec Manager.'
+    feed.replaceChildren(...(data?.messages || [empty]))
+    field.value = data?.draft || ''
+    field.oninput()
+    feed.scrollTop = data?.top || 0
+  }
+  picker.onchange = () => switchThread(picker.selectedIndex)
+  one('[data-new]').onclick = () => {
+    picker.add(new Option('New chat ' + (picker.length-1)))
+    switchThread(picker.length-1)
+    field.focus()
+  }
+
+  const page=one('.page'), tabs=all('.tabs button'), comment=one('.comment-form')
+  const docs=[
+    {name:'Specification',path:'spec.md',notes:['Does switching to Documents on a phone preserve the unsent reply and attachments?', 'Please specify whether the theme applies to all projects or just this one.']},
+    {name:'Plan',path:'plan.md',approved:true,notes:[]},
+    {name:'Tasks',path:'tasks.md',notes:[]},
+    {name:'Changes',path:'',notes:[]},
+    {name:'Registration',path:'specs/003-registration/spec.md',notes:['What happens if the project is already registered?']}
+  ]
+  const other=make('div')
+  other.hidden=true
+  other.append(make('h3','','Project registration'),make('p','','Register a local folder and choose the project framework.'))
+  other.dataset.doc=''
+  one('.extra-notes').before(other)
+  function badge(doc) {
+    const n=doc.notes.length
+    const b=make('span','badge '+(n?'open':doc.approved?'ok':'pending'))
+    const title=n?n+' unresolved':doc.approved?'Approved':'Needs review'
+    b.title=title
+    b.setAttribute('aria-label',title)
+    b.append(symbol(n?'chat':doc.approved?'check':'clock'))
+    if(n) b.append(String(n))
+    b.append(make('em','',n?'unresolved':title))
+    return b
+  }
+  function listReviews() {
+    const list=one('.review-list')
+    list.replaceChildren()
+    docs.forEach((d,i)=>{
+      if(i===3 || (i>3 && !one('#reviews select').selectedIndex))return
+      const b=make('button')
+      b.append(symbol('file'),make('span','',i>3?d.name+' / spec.md':d.name))
+      b.title=d.path
+      b.setAttribute('aria-current',String(i===file))
+      const mark=badge(d)
+      mark.classList.add('end')
+      b.append(mark)
+      b.onclick=()=>{dismiss(true);openFile(i);one('.note')?.scrollIntoView({block:'nearest'})}
+      list.append(b)
+    })
+  }
+  function render() {
+    tabs.forEach((b,i)=>{
+      b.textContent=docs[i].name
+      if(i<3) b.append(badge(docs[i]))
+      b.setAttribute('aria-pressed',String(file===i))
+    })
+    const d=docs[file], n=d.notes.length
+    one('[data-status]').textContent=n?n+' unresolved · Changes requested':d.approved?'Approved':'Needs review'
+    const approve=one('[data-approve]')
+    approve.disabled=!!n
+    approve.title=n?'Resolve all comments before approving':''
+    approve.lastElementChild.textContent=d.approved?'Reopen':'Approve'
+    all('.notes,.extra-notes').forEach(el=>el.replaceChildren())
+    d.notes.forEach((text,i)=>{
+      const note=make('article','note'), head=make('div','row')
+      const resolve=make('button','end','Resolve')
+      head.append(symbol('chat'),make('strong','','Unresolved'),make('span','','·  Review comment'),resolve)
+      note.append(head,make('p','',text))
+      resolve.onclick=()=>{d.notes.splice(i,1);render()}
+      const group=file===0 ? all('.notes')[text.includes('theme')?1:0] : one('.extra-notes')
+      group.append(note)
+    })
+    listReviews()
+  }
+  function openFile(i) {
+    docs[file].position=page.scrollTop
+    file=i
+    const d=docs[i]
+    all('[data-doc]').forEach((node,j)=>node.hidden=i!==j)
+    one('[data-path]').textContent=i===3?'Working tree':(i<3?'specs/002-workspace-layout/':'')+d.path
+    one('.page h2').textContent=i===3?'Feature changes':i===4?'Registration':'Workspace navigation and preferences'
+    one('.history').hidden=one('.footer').hidden=i===3
+    comment.hidden=true
+    render()
+    page.scrollTop=d.position||0
+    tabs[i]?.scrollIntoView({inline:'nearest',block:'nearest'})
+  }
+  tabs.forEach((b,i)=>b.onclick=()=>openFile(i))
+  one('[data-review]').onclick=()=>{pane(1);openFile(0)}
+  one('.reviews').onclick=()=>show(reviews,one('.reviews'))
+  one('#reviews select').onchange=listReviews
+  one('[data-approve]').onclick=()=>{docs[file].approved=!docs[file].approved;render()}
+  function closeComment(){comment.hidden=true;one('[data-comment]').focus()}
+  one('[data-comment]').onclick=()=>{comment.hidden=false;one('.comment-form textarea').focus()}
+  one('.comment-form [type=button]').onclick=closeComment
+  comment.onsubmit=e=>{
+    e.preventDefault()
+    const input=one('.comment-form textarea')
+    if(!input.value.trim())return
+    docs[file].notes.push(input.value.trim())
+    docs[file].approved=false
+    input.value=''
+    closeComment()
+    render()
+    all('.note').at(-1)?.scrollIntoView({block:'nearest'})
+  }
+  const find=one('.files input')
+  find.oninput=()=>{
+    const results=one('.files div')
+    results.replaceChildren()
+    docs.forEach((doc,i)=>{
+      if(i===3 || !doc.path.includes(find.value.toLowerCase())) return
+      const b=make('button','',doc.path)
+      b.onclick=()=>{dismiss(true);openFile(i)}
+      results.append(b)
+    })
+  }
+  one('[data-icon=search]').onclick=e=>{find.value='';find.oninput();show(one('.files'),e.currentTarget)}
+  all('button[aria-label]').forEach(b=>b.title=b.getAttribute('aria-label'))
+  paintTheme()
+  count()
+  openFile(0)
+})()
+</script>
+</html>

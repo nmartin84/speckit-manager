@@ -10,6 +10,79 @@ import { readDocument } from '../server/repository.ts'
 import { ChatService } from '../server/chat.ts'
 import { changeReview, observeDocument, reviewDetails } from '../server/document-review.ts'
 
+test('deleting a custom workflow checks every version and preserves chats, built-ins and namesakes', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'workflow-delete-'))
+  const file = path.join(root, 'state.sqlite')
+  let store = new WorkspaceStore(file)
+  t.after(async () => { store.db.close(); await fs.rm(root, { recursive: true, force: true }) })
+  await fs.mkdir(path.join(root, '.specdd'))
+  await fs.writeFile(path.join(root, '.specdd/bootstrap.md'), 'Version: 1.0')
+  await fs.writeFile(path.join(root, 'search.sdd'), 'Spec: Search')
+  const project = store.register(root, 'Search').id
+  const workspace = async () => (await projectWorkspace(store, project)).frameworks[0]
+  let fw = await workspace()
+  const builtin = fw.defaultWorkflow
+  const scope = fw.features[0].key
+  const op = data => store.transaction(() => changeWorkflow(store, project, fw, data.scope ? fw.features[0] : undefined, data))
+  const preview = workflow => op({ operation: 'previewDelete', workflow })
+  const remove = (workflow, token) => op({ operation: 'delete', workflow, token })
+  for (const option of fw.workflows) {
+    assert.throws(() => preview(option.id), /Built-in workflows cannot be deleted/)
+    assert.throws(() => remove(option.id, 'invalid'), /Built-in workflows cannot be deleted/)
+  }
+  const definition = { name: 'Review', framework: fw.name, stages: [{
+    id: 'check', label: 'Read spec', scope: 'feature', description: '', kind: 'review', enabled: true, optional: true,
+    command: '', instruction: 'Reviewed.', readOnly: true, needs: [], inputs: [], outputs: [], next: [],
+    validation: 'none', completion: 'submission',
+  }] }
+  const first = op({ operation: 'publish', definition })
+  const namesake = op({ operation: 'publish', definition })
+  fw = await workspace()
+  const initial = preview(first.id)
+  const second = op({ operation: 'publish', parent: first.id, definition: { ...definition, name: 'Renamed' } })
+  assert.throws(() => remove(first.id, initial.token), /Workflow changed/)
+  fw = await workspace()
+  const unused = preview(second.id)
+  assert.deepEqual(unused.versions.map(v => v.id), [first.id, second.id])
+  assert.throws(() => remove(second.id, undefined), /Workflow changed/)
+  async function assign(scope, target) {
+    const expected = scope ? fw.features[0].guidance.workflow : fw.defaultWorkflow
+    const request = { scope, expected, target }
+    const { token } = op({ ...request, operation: 'preview' })
+    op({ ...request, operation: 'apply', token })
+    fw = await workspace()
+  }
+  await assign(scope, first.id)
+  assert.throws(() => remove(second.id, unused.token), /Reassign/)
+  assert.ok(preview(second.id).assignments[0].includes(fw.features[0].name))
+  const chat = store.chats(project, scope, 'Codex')[0].id
+  const service = new ChatService(store, { startAgent() { assert.fail('Manual review launched an agent') } })
+  await service.start(project, chat, 'Reviewed.', { framework: fw.name, workflow: first.id, id: 'check' })
+  op({ operation: 'skip', scope, stage: 'check', expected: first.id })
+  await assign('', second.id)
+  await assign(scope, builtin)
+  assert.throws(() => remove(first.id, unused.token), /Project default/)
+  await assign('', builtin)
+  const progress = () => store.db.prepare('SELECT count(*) AS n FROM custom_stage_progress WHERE project=?').get(project).n
+  assert.equal(progress(), 1)
+  remove(first.id, preview(first.id).token)
+  assert.equal(progress(), 0)
+  assert.throws(() => remove(first.id, unused.token), /no longer available/)
+  store.db.close()
+  store = new WorkspaceStore(file)
+  fw = await workspace()
+  assert.equal(fw.defaultWorkflow, builtin)
+  assert.equal(fw.features[0].guidance.workflow, builtin)
+  assert.deepEqual(fw.workflows.filter(w => w.template).map(w => w.id), [namesake.id])
+  for (const w of [first, second]) assert.throws(() => op({ operation: 'export', workflow: w.id }), /available workflow/)
+  assert.deepEqual(op({ operation: 'export', workflow: namesake.id }), definition)
+  const [turn] = store.history(chat)
+  assert.equal(turn.workflow, first.id)
+  assert.equal(turn.deletedWorkflowLabel, first.label)
+  assert.equal(turn.prompt, 'Reviewed.')
+  assert.equal(await fs.readFile(path.join(root, 'search.sdd'), 'utf8'), 'Spec: Search')
+})
+
 test('custom command bindings follow the installed adapter and project checkpoints follow the originating feature pin', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'custom-bindings-'))
   let store = new WorkspaceStore(path.join(root, 'state.sqlite'))

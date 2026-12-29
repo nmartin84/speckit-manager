@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Columns3, GitBranch, Layers3, PanelLeft, PanelRight, Settings2, Workflow } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { GitBranch, HardDrive, Layers3, Menu, Settings2, Workflow, X } from 'lucide-react'
+import { Dialog } from './Dialog'
 
-const destinations = { Workspace: Columns3, Workflows: Workflow, Skills: Layers3, Git: GitBranch, Settings: Settings2 }
-type Destination = keyof typeof destinations
+const tools = { Workflows: Workflow, Skills: Layers3, Git: GitBranch }
+type Tool = keyof typeof tools | 'Settings'
 type Pane = 'chat' | 'documents'
 
 function useBreakpoint(query: string) {
@@ -18,34 +19,22 @@ function useBreakpoint(query: string) {
 }
 
 export function useShellNavigation() {
-  const [page, setPage] = useState<Destination>('Workspace')
-  const [single, setSingle] = useState<Pane | null>(null)
+  const [tool, setTool] = useState<Tool | null>(null)
   const [mobilePane, setMobilePane] = useState<Pane>('chat')
   const [drawer, setDrawer] = useState(false)
-  const [sidebar, setSidebar] = useState(true)
   const compact = useBreakpoint('(max-width: 880px)')
   const phone = useBreakpoint('(max-width: 600px)')
-  function navigate(next: Destination) {
-    setPage(next)
-    setDrawer(false)
-  }
+  useEffect(() => { if (!phone) setDrawer(false) }, [phone])
   function reveal(pane: Pane) {
-    navigate('Workspace')
+    setTool(null)
+    setDrawer(false)
     setMobilePane(pane)
-    setSingle(current => current && current !== pane ? null : current)
-  }
-  function toggle(pane: Pane) {
-    if (compact) return reveal(pane)
-    setSingle(current => current ? null : pane === 'chat' ? 'documents' : 'chat')
   }
   return {
-    page, navigate, reveal, toggle,
-    sidebar: phone ? drawer : sidebar,
-    toggleSidebar: () => phone ? setDrawer(!drawer) : setSidebar(!sidebar),
-    showContent: !phone || !drawer,
-    chat: compact ? mobilePane === 'chat' : single !== 'documents',
-    documents: compact ? mobilePane === 'documents' : single !== 'chat',
-    phone,
+    tool, setTool, reveal, setDrawer, phone, compact,
+    sidebar: !phone || drawer,
+    chat: !compact || mobilePane === 'chat',
+    documents: !compact || mobilePane === 'documents',
   }
 }
 
@@ -53,7 +42,7 @@ type ShellNavigation = ReturnType<typeof useShellNavigation>
 
 function Divider({ label, resize }: {
   label: string
-  resize: (width: number) => void
+  resize: (width: number, divider: HTMLDivElement) => void
 }) {
   const handleRef = useRef<HTMLDivElement>(null)
   const [percentage, setPercentage] = useState(0)
@@ -74,7 +63,7 @@ function Divider({ label, resize }: {
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault()
         const width = event.currentTarget.previousElementSibling!.getBoundingClientRect().width
-        resize(width + (event.key === 'ArrowRight' ? 20 : -20))
+        resize(width + (event.key === 'ArrowRight' ? 20 : -20), event.currentTarget)
       }
     }}
     onPointerDown={event => {
@@ -83,65 +72,112 @@ function Divider({ label, resize }: {
       handle.setPointerCapture(event.pointerId)
       const origin = event.clientX
       const width = handle.previousElementSibling!.getBoundingClientRect().width
-      handle.onpointermove = move => resize(width + move.clientX - origin)
+      handle.onpointermove = move => resize(width + move.clientX - origin, handle)
       handle.onlostpointercapture = () => { handle.onpointermove = null }
     }} />
 }
 
-export function Layout({ shell, navigation, header, workspace, documents, secondary, onPaneClick }: {
+export function Layout({ shell, navigation, readiness, setup, header, workflow, workspace, documents, projectChat, toolContent, onPaneClick }: {
   shell: ShellNavigation
   navigation: ReactNode
+  readiness?: ReactNode
+  setup?: () => void
   header?: ReactNode
+  workflow?: ReactNode
+  projectChat?: { open: boolean; close(): void; render(menu: ReactNode): ReactNode }
   workspace: ReactNode
   documents?: ReactNode
-  secondary: ReactNode
+  toolContent: ReactNode
   onPaneClick?: React.MouseEventHandler<HTMLDivElement>
 }) {
-  const panes = useRef<HTMLDivElement>(null)
   const [sidebarWidth, setSidebarWidth] = useState<number>()
-  const [split, setSplit] = useState(48)
-  const isWorkspace = shell.page === 'Workspace'
-  const dual = !!documents && shell.chat && shell.documents
-  const tools = [
-    { label: 'Navigation', Icon: PanelLeft, active: shell.sidebar, click: shell.toggleSidebar },
-    ...(isWorkspace && documents ? [
-      { label: 'Workspace', Icon: Columns3, active: shell.chat && shell.showContent, click: () => shell.toggle('chat') },
-      { label: 'Documents', Icon: PanelRight, active: shell.documents && shell.showContent, click: () => shell.toggle('documents') },
-    ] : []),
-  ]
+  const [chatWidth, setChatWidth] = useState(36)
+  const menu = useRef<HTMLButtonElement>(null)
+  const dismiss = useRef<HTMLButtonElement>(null)
+  function changeMenu(open: boolean) {
+    shell.setDrawer(open)
+    requestAnimationFrame(() => (open ? dismiss : menu).current?.focus())
+  }
+  const body = useRef<HTMLDivElement>(null)
+  const [overlay, setOverlay] = useState(false)
+  const open = !!projectChat?.open
+  useLayoutEffect(() => {
+    if (!open) return
+    const container = body.current!
+    // Measure after sidebar resizing so both feature panes remain usable while docked.
+    const measure = () => setOverlay(container.clientWidth < 940)
+    const observer = new ResizeObserver(measure)
+    measure()
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [open])
+  const covered = open && overlay
+  const menuButton = shell.phone && <button ref={menu} aria-label="Menu" aria-controls="sidebar"
+    className={open ? 'icon-btn' : undefined} onClick={() => changeMenu(true)}><Menu />{!open && 'Menu'}</button>
+  const split = !!workspace && !!documents
+  const dual = split && shell.chat && shell.documents
+  function resizeChat(width: number, divider: HTMLDivElement) {
+    const percent = width / divider.parentElement!.clientWidth * 100
+    setChatWidth(Math.min(60, Math.max(26, percent)))
+  }
   return <div className="app" style={{ '--sidebar-width': sidebarWidth === undefined ? undefined : sidebarWidth + 'px' } as CSSProperties}>
-    <header className="topbar">
-      <div className="brand"><span className="brand-icon"><Layers3 size={18} /></span><span>Spec Manager</span></div>
-      <nav className="destinations" aria-label="Main navigation">
-        {(Object.keys(destinations) as Destination[]).map(name => {
-          const Icon = destinations[name]
-          return <button key={name} title={name} aria-label={name} aria-current={shell.page === name ? 'page' : undefined}
-            onClick={() => shell.navigate(name)}><Icon /><span>{name}</span></button>
-        })}
-      </nav>
-      <div className="panel-toggles">{tools.map(({ label, Icon, active, click }) =>
-        <button key={label} title={label + ' panel'} aria-label={label + ' panel'} aria-pressed={active} className="icon-btn"
-          onClick={click}><Icon /></button>)}</div>
-    </header>
     <div className="shell-body">
-      <section aria-label="Navigation" hidden={!shell.sidebar} className="panel sidebar">{navigation}</section>
-      {shell.sidebar && !shell.phone && <Divider label="Navigation"
+      <section id="sidebar" aria-label="Navigation" hidden={!shell.sidebar} className="panel sidebar"
+        onKeyDown={event => {
+          if (shell.phone && event.key === 'Escape' && !event.defaultPrevented) {
+            event.preventDefault()
+            changeMenu(false)
+          }
+        }}>
+        {shell.phone && <button ref={dismiss} className="icon-btn close-menu" aria-label="Close menu"
+          onClick={() => changeMenu(false)}><X /></button>}
+        {navigation}
+        <nav className="sidebar-foot" aria-label="Workspace tools">
+          {readiness}
+          {(Object.keys(tools) as (keyof typeof tools)[]).map(name => {
+            const Icon = tools[name]
+            return <button key={name} className="nav-row" aria-haspopup="dialog"
+              onClick={() => shell.setTool(name)}><Icon />{name}</button>
+          })}
+          {setup && <button className="nav-row" aria-haspopup="dialog" onClick={setup}>
+            <HardDrive />Framework &amp; dependencies</button>}
+          <button className="nav-row" aria-haspopup="dialog" onClick={() => shell.setTool('Settings')}>
+            <Settings2 />Settings</button>
+        </nav>
+      </section>
+      {!shell.phone && <Divider label="Navigation"
         resize={width => setSidebarWidth(Math.max(164, Math.min(window.innerWidth * .4, width)))} />}
-      <main hidden={!shell.showContent}>
-        <div className="workspace-page" hidden={!isWorkspace}>
+      <main hidden={shell.phone && shell.sidebar}>
+        <div className="workspace-page margin-threads">
           {header}
-          <div className="panes" ref={panes} onClick={onPaneClick} onAuxClick={onPaneClick}>
-            <section aria-label="Workspace" hidden={!!documents && !shell.chat} className="panel chat-panel"
-              style={dual ? { flex: '0 0 ' + split + '%' } : undefined}>{workspace}</section>
-            {dual && <Divider label="Workspace"
-              resize={width => setSplit(Math.min(74, Math.max(26, width / panes.current!.clientWidth * 100)))} />}
-            {documents && <section aria-label="Documents" hidden={!shell.documents} className="panel documents-panel">{documents}</section>}
+          <div ref={body} className="workspace-body">
+            <div className="feature-workspace" inert={covered}>
+              {workflow}
+              {shell.compact && (shell.phone || split) && <nav className="pane-switch" aria-label="Workspace panes">
+                {!open && menuButton}
+                {split && <>
+                  <button aria-pressed={shell.chat} onClick={() => shell.reveal('chat')}>Chat</button>
+                  <button aria-pressed={shell.documents} onClick={() => shell.reveal('documents')}>Documents</button>
+                </>}
+              </nav>}
+              <div className="panes" onClick={onPaneClick} onAuxClick={onPaneClick}>
+                {workspace && <section aria-label="Workspace" hidden={split && !shell.chat} className="panel chat-panel"
+                  style={dual ? { flex: '0 0 ' + chatWidth + '%' } : undefined}>{workspace}</section>}
+                {dual && <Divider label="Workspace" resize={resizeChat} />}
+                {documents && <section aria-label="Documents" hidden={split && !shell.documents} className="panel documents-panel">{documents}</section>}
+              </div>
+            </div>
+            {covered && <div className="project-chat-shade" onClick={projectChat.close} />}
+            {projectChat && <aside id="project-chat" aria-label="Project chat" hidden={!open}
+              className={'project-chat' + (covered ? ' overlay' : '')} onClick={onPaneClick} onAuxClick={onPaneClick}>
+              {projectChat.render(open && menuButton)}
+            </aside>}
           </div>
         </div>
-        {!isWorkspace && <div className="secondary-page"><div className="page-inner">
-          <h1>{shell.page}</h1>{secondary}
-        </div></div>}
       </main>
     </div>
+    {shell.tool && <Dialog key={shell.tool} title={shell.tool} close={() => shell.setTool(null)} wide>
+      <div className="tool-content">{toolContent}</div>
+    </Dialog>}
   </div>
 }

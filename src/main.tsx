@@ -1,19 +1,26 @@
-import React, { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  Settings2,
   Check,
+  ChevronDown,
   ChevronRight,
+  CircleCheck,
+  ListFilter,
+  MessageSquare,
+  MessageSquareText,
   FilePlus2,
   FileText,
   Folder,
   FolderOpen,
   GitBranch,
-  HardDrive,
+  LoaderCircle,
   LockKeyhole,
+  Moon,
   Plus,
   Search,
   SlidersHorizontal,
+  Sun,
+  X,
 } from 'lucide-react'
 import {
   api,
@@ -24,6 +31,8 @@ import {
   type State,
 } from './api'
 import { Layout, useShellNavigation } from './Layout'
+import { ReviewMenu, reviewBadge, ReviewBadge, type ReviewSummary } from './ReviewMenu'
+import { ProjectSwitcher } from './Sidebar'
 import { isRepositoryHref } from '../shared/repository-link'
 import { DocumentPane, hasDocumentDraft } from './DocumentPane'
 import { SystemHealth } from './SystemHealth'
@@ -31,10 +40,13 @@ import { GitWorkspace } from './GitWorkspace'
 import { FeatureChanges } from './GitChanges'
 import { Register } from './Register'
 import { AgentChat, type PreparedRequest } from './AgentChat'
+import { useTaskThreads } from './task-threads'
 import { AgentSettings } from './AgentSettings'
 import { StageNavigation, WorkflowControls } from './WorkflowControls'
-import type { Feature, GuidedStage, NativeFramework, Workspace } from '../shared/workspace'
+import { featureStatuses, type Feature, type FeatureStatus, type GuidedStage, type NativeFramework, type Workspace } from '../shared/workspace'
 import { artifactTabs } from '../shared/specification'
+import { componentIndex } from '../shared/components'
+import { ComponentPicker } from './ComponentPicker'
 import { FrameworkSetup, FeatureDetails, NewFeature } from './FrameworkControls'
 import { agents, assessTools, type EnvironmentReport } from '../shared/environment'
 import './style.css'
@@ -172,6 +184,10 @@ function scopeDocument(feature: Feature | undefined, frameworks: NativeFramework
   return frameworks.flatMap(f => f.projectDocuments)[0] || files.find(path => !owned.has(path)) || ''
 }
 
+function featureNumber(feature: Feature) {
+  return feature.key.startsWith('speckit:') ? /^(\d+)-/.exec(leaf(feature.key))?.[1] : undefined
+}
+
 function featureLabel(feature: Feature) {
   const folder = feature.key.slice(feature.key.indexOf(':') + 1)
   if (feature.name !== folder) return feature.name
@@ -179,20 +195,89 @@ function featureLabel(feature: Feature) {
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
 
+function statusClass(status: string) {
+  if (status === 'Complete' || status === 'Approved') return 'chip success'
+  return status === 'Draft' ? 'chip' : 'chip pending'
+}
+
+function featureStatus(feature: Feature, documentReview?: string) {
+  return feature.review && feature.review !== 'Draft' ? feature.review : documentReview || 'Draft'
+}
+
+function FeatureStatusPicker({ project, feature, documentReview, saved }: {
+  project: string; feature: Feature; documentReview?: string; saved(review: FeatureStatus): void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const review = feature.review ?? 'Draft'
+  const status = featureStatus(feature, documentReview)
+  async function change(value: string) {
+    if (busy || value === review) return
+    setBusy(true)
+    setError('')
+    try {
+      const result = await api<{ review: FeatureStatus }>(projectApi(project) + '/features', 'PATCH',
+        { key: feature.key, review: value })
+      saved(result.review)
+    } catch (e) { setError(message(e)) }
+    finally { setBusy(false) }
+  }
+  return <>
+    <label className="feature-status" title={status === review ? 'Change feature status' : status + ' from document reviews'}>
+      <span aria-hidden="true" className={statusClass(status)}>
+        {status}{busy ? <LoaderCircle size={12} /> : <ChevronDown size={12} />}
+      </span>
+      <select aria-label="Feature status" aria-busy={busy} aria-disabled={busy} value={review}
+        onChange={event => void change(event.target.value)}>
+        {featureStatuses.map(value => <option key={value} value={value}>
+          {value === 'Draft' && documentReview ? 'Draft (show ' + documentReview + ' from documents)' : value}
+        </option>)}
+      </select>
+    </label>
+    {error && <span role="alert">{error}</span>}
+  </>
+}
+
+function ThemeSwitch({ settings, saved }: { settings: Settings; saved(value: Settings): void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const theme = settings.theme === 'dark' ? 'light' : 'dark'
+  const label = 'Switch to ' + theme + ' theme'
+  async function change() {
+    setBusy(true)
+    setError('')
+    try {
+      saved(await api<Settings>('/api/settings', 'PUT', { ...settings, theme }))
+    } catch (e) { setError(message(e)) }
+    finally { setBusy(false) }
+  }
+  return <>
+    <button className="icon-btn theme-switch" aria-label={label} title={label} disabled={busy} onClick={change}>
+      {theme === 'light' ? <Sun /> : <Moon />}
+    </button>
+    {error && <span role="alert">{error}</span>}
+  </>
+}
+
 function ProjectWorkspace({
   project, projects, openSetup,
+  projectOpen, setProjectOpen,
   updated,
   navigation,
   shell,
   preferences,
+  themeSwitch,
 }: {
   project: Project
   projects: Project[]
+  projectOpen: boolean
+  setProjectOpen(open: boolean): void
   openSetup(project:string):void
   updated: (project: Project) => void
   navigation: React.ReactNode
   shell: ReturnType<typeof useShellNavigation>
   preferences: React.ReactNode
+  themeSwitch: React.ReactNode
 }) {
   const [file, setFile] = useState(() => localStorage.getItem('file:' + project.id) || '')
   const [artifact, setArtifact] = useState('')
@@ -203,7 +288,10 @@ function ProjectWorkspace({
   }
   const [files, setFiles] = useState<string[]>([])
   const [frameworks, setFrameworks] = useState<NativeFramework[]>([])
-  const [reviews, setReviews] = useState<Record<string,string>>({})
+  const [componentFilter, setComponentFilter] = useState('')
+  const [summary, setSummary] = useState<ReviewSummary>({ reviews: {}, unresolved: {} })
+  const { reviews } = summary
+  const [runningFeature, setRunningFeature] = useState<string>()
   const [reviewTarget, setReviewTarget] = useState<{ file: string }>()
   const [frameworkReady, setFrameworkReady] = useState<boolean | null>(null)
   const [control, setControl] = useState('')
@@ -212,19 +300,43 @@ function ProjectWorkspace({
   const initialized = useRef(false)
   const [initialRequest, setInitialRequest] = useState<PreparedRequest>()
   const [feedbackTurn, setFeedbackTurn] = useState<{ chat: string; turn: string }>()
+  const [projectRequest, setProjectRequest] = useState<PreparedRequest>()
+  const [projectFeedback, setProjectFeedback] = useState<typeof feedbackTurn>()
+  // Only keep a hidden chat mounted if it was opened in this project.
+  const [keepProjectChat, setKeepProjectChat] = useState(false)
+  const projectToggle = useRef<HTMLButtonElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
+  const closeProjectChat = React.useCallback(() => {
+    setKeepProjectChat(true)
+    setProjectOpen(false)
+    projectToggle.current?.focus({preventScroll:true})
+  }, [setProjectOpen])
+  useLayoutEffect(() => {
+    if (!projectOpen) return
+    closeButton.current?.focus({preventScroll:true})
+    function escape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing ||
+          document.querySelector('dialog[open], :popover-open')) return
+      event.preventDefault()
+      closeProjectChat()
+    }
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [projectOpen, closeProjectChat])
   const [settingsScope, setSettingsScope] = useState<string | null>(null)
   const [projectSkills, setProjectSkills] = useState(false)
   const [remediation,setRemediation] = useState<{stage:string;packageId?:string}>()
   function openSettings(key: string) {
-    if (!key) { shell.navigate('Settings'); return }
+    if (!key) { shell.setTool('Settings'); return }
     setSettingsScope(key)
   }
   const [settingsVersion, setSettingsVersion] = useState(0)
-  const [chatNavigation, setChatNavigation] = useState<HTMLDivElement | null>(null)
+  const [railAction, setRailAction] = useState<HTMLSpanElement | null>(null)
+  const [allReviews, setAllReviews] = useState(false)
   const [environment, setEnvironment] = useState<EnvironmentReport>()
   const [environmentError, setEnvironmentError] = useState(false)
   const checkingSetup = control === 'Framework setup'
-  const checkingPreferences = shell.page === 'Settings'
+  const checkingPreferences = shell.tool === 'Settings'
   useEffect(() => {
     if (checkingSetup) return
     let alive = true
@@ -261,12 +373,11 @@ function ProjectWorkspace({
             initialized.current = true
             const features = workspace.frameworks.flatMap(f => f.features)
             const savedScope = localStorage.getItem(scopeKey)
-            const initial = savedScope === null
-              ? features.find(f => f.documents.includes(selected.current)) ?? features[0]
-              : features.find(f => f.key === savedScope)
+            const initial = savedScope ? features.find(f => f.key === savedScope)
+              : features.find(f => f.documents.includes(selected.current)) ?? features[0]
             setScope(initial?.key ?? '')
             localStorage.setItem(scopeKey, initial?.key ?? '')
-            if (!selected.current || (savedScope && !initial) || (savedScope === null && initial && !initial.documents.includes(selected.current))) {
+            if (!selected.current || (savedScope && !initial) || (!savedScope && initial && !initial.documents.includes(selected.current))) {
               const first = scopeDocument(initial, workspace.frameworks, list)
               selected.current = first; select(first)
             }
@@ -280,7 +391,10 @@ function ProjectWorkspace({
               else setArtifact('')
             }
           }
-          if (alive) setReviews(workspace.reviews ?? {})
+          if (alive) {
+            setSummary({ reviews: workspace.reviews ?? {}, unresolved: workspace.unresolved ?? {} })
+            setRunningFeature(workspace.runningFeature)
+          }
           if (alive) { setFrameworks(workspace.frameworks); setBranch(workspace.branch || ''); setFrameworkReady(workspace.frameworkReady ?? null) }
         } catch (e) {
           list = await api<string[]>(apiBase + '/files')
@@ -306,7 +420,19 @@ function ProjectWorkspace({
       clearTimeout(timer)
     }
   }, [apiBase, settingsVersion, workflowVersion, project.agent, project.framework])
-  const feature = frameworks.flatMap(framework => framework.features).find(f => f.key === scope)
+  const features = frameworks.flatMap(framework => framework.features)
+  const feature = features.find(f => f.key === scope)
+  const components = [...componentIndex(features).values()].sort((a, b) => a.name.localeCompare(b.name))
+  const componentNames = components.map(item => item.name)
+  const groups = components.map(({ name, features }) => ({
+    id: 'c:' + name, label: name.toLowerCase() === 'others' ? name + ' (component)' : name, features,
+  }))
+  const unassigned = features.filter(item => !item.components?.length)
+  if (unassigned.length) groups.push({ id: 'unassigned', label: 'Others', features: unassigned })
+  const filter = components.length && groups.some(group => group.id === componentFilter) ? componentFilter : ''
+  useEffect(() => {
+    if (componentFilter && !filter) setComponentFilter('')
+  }, [componentFilter, filter])
   const activeFramework = frameworks.find(f => f.features.includes(feature!))
   const agent = agents.find(a => a === project.agent)
   const checkedFramework = activeFramework ?? frameworks.find(f => f.name === project.framework) ?? frameworks[0]
@@ -327,11 +453,24 @@ function ProjectWorkspace({
   }, [artifact, displayed])
   const documentTabs = feature ? (file && !tabs.some(t => t.paths.includes(file)) ? [file] : []) :
     files.filter(f => parent(f) === parent(file))
-  function reviewStatus(item: Feature) {
+  function documentReview(item: Feature) {
     const reviewed = [...item.documents, ...(item.linked || [])].map(path => reviews[path]).filter(Boolean)
-    return (item.review !== 'Draft' && item.review) || reviewed.find(status => status !== 'Approved') || reviewed[0] || 'Draft'
+    return reviewed.find(status => status !== 'Approved') || reviewed[0]
+  }
+  function updateFeature(key: string, changes: Pick<Feature, 'review' | 'components'>) {
+    setFrameworks(current => current.map(f => ({ ...f, features: f.features.map(item =>
+      item.key === key ? { ...item, ...changes } : item) })))
+    refreshWorkflow(v => v + 1)
   }
   function openFeature(key: string, request?: PreparedRequest) {
+    if (!key) {
+      setProjectRequest(request)
+      setProjectFeedback(undefined)
+      shell.setDrawer(false)
+      setProjectOpen(true)
+      return
+    }
+    setAllReviews(false)
     setFeedbackTurn(undefined)
     setInitialRequest(request)
     localStorage.setItem(scopeKey, key)
@@ -359,17 +498,48 @@ function ProjectWorkspace({
     setBrowsing(false)
     shell.reveal('documents')
   }
+  function openReview(path: string) {
+    setReviewTarget({ file: path })
+    openDocument(path)
+  }
+  const reviewMenu = <ReviewMenu summary={summary} feature={feature} displayed={displayed}
+    all={allReviews} setAll={setAllReviews} openFile={openReview} />
+  const fileTabs = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const nav = fileTabs.current
+    const selected = nav?.querySelector<HTMLElement>('.chosen')
+    if (nav && selected) {
+      const item = selected.getBoundingClientRect(), strip = nav.getBoundingClientRect()
+      if (item.left < strip.left) nav.scrollLeft += item.left - strip.left
+      else if (item.right > strip.right) nav.scrollLeft += item.right - strip.right
+    }
+  }, [displayed, artifact, loaded, scope])
+  function fileButton(label: string, paths: string[], active: boolean, title: string, click: () => void) {
+    const badge = reviewBadge(paths, summary)
+    return <button key={paths.length === 1 ? paths[0] : label} aria-pressed={active} className={active ? 'chosen' : ''}
+      aria-description={badge?.text} title={title + (badge ? ' · ' + badge.text : '')} onClick={click}>
+      {label}<ReviewBadge badge={badge} />
+    </button>
+  }
+  const threads = useTaskThreads(project.id, feature, displayed, openDocument)
+  const projectThreads = useTaskThreads(project.id, undefined, undefined, openDocument)
   const workflowControls = (activeFramework ? [activeFramework] : frameworks).map(f =>
     <WorkflowControls key={f.name + ':' + scope} project={project.id} framework={f} feature={feature}
-      saved={assigned => { refreshWorkflow(v => v + 1); if (assigned) shell.navigate('Workspace') }} />)
+      saved={assigned => { refreshWorkflow(v => v + 1); if (assigned) shell.setTool(null) }} />)
   const setup = <button onClick={() => setControl('Framework setup')}>{frameworkReady === false ? 'Resume setup' : 'Framework setup'}</button>
   const workflow = activeFramework?.workflows?.find(w => w.id === feature?.guidance?.workflow)
+  const frameworkName = activeFramework?.name || project.framework
   const projectFramework = frameworks.find(f => f.name === project.framework)
-  const openPreferences = () => { setControl(''); shell.navigate('Settings') }
+  const openPreferences = () => { setControl(''); shell.setTool('Settings') }
   function agentSaved(p: Project) { updated(p); setSettingsVersion(v => v + 1) }
-  const status = feature ? reviewStatus(feature) : file && reviews[file]
+  const documentStatus = file && reviews[file]
   const reviewFile = feature && [...feature.documents, ...(feature.linked ?? [])].find(p =>
     reviews[p] && reviews[p] !== 'Approved' && reviews[p] !== 'Draft')
+  const title = feature ? (feature.key.startsWith('speckit:') ? leaf(feature.key) : featureLabel(feature)) : project.name
+  const componentPicker = feature && <ComponentPicker key={feature.key} project={project.id} feature={feature} components={components}
+    saved={components => updateFeature(feature.key, { components })} />
+  const statusPicker = feature && <FeatureStatusPicker key={feature.key} project={project.id} feature={feature}
+    documentReview={documentReview(feature)} saved={review => updateFeature(feature.key, { review })} />
   return <>
     <Layout shell={shell} onPaneClick={event => {
       if (event.defaultPrevented || event.button > 1 || !(event.target instanceof Element)) return
@@ -384,111 +554,148 @@ function ProjectWorkspace({
     }}
       navigation={<>
         {navigation}
-        <div className="nav-group">
-          <div className="group-label">Features</div>
-          <button className={'nav-row ' + (!scope ? 'active' : '')} data-scope="" aria-current={!scope || undefined}
-            onClick={() => openFeature('')}><Folder />Project chat</button>
-          {frameworks.flatMap(f => f.features.map(item => {
-            const folder = leaf(item.key.slice(item.key.indexOf(':') + 1))
-            const number = f.name !== 'SpecDD' && /^(\d+)-/.exec(folder)?.[1]
-            const status = reviewStatus(item)
-            return <button key={item.key} data-scope={item.key} title={item.name + ' · ' + status}
-              aria-current={scope === item.key || undefined} className={'nav-row ' + (scope === item.key ? 'active' : '')}
-              onClick={() => openFeature(item.key)}>{number ? <code>{number}</code> : <Folder />}<span>{featureLabel(item)}</span>
-              <i className="review-mark" data-status={status} aria-label={status} /></button>
-          }))}
-          {!frameworks.some(f => f.features.length) && <p className="hint">{loaded ? 'No features discovered.' : 'Loading features…'}</p>}
-          {canCreateFeature && <button className="nav-row" onClick={() => setControl('New feature')}><Plus />New feature</button>}
-          {feature && <button className="nav-row" onClick={() => setControl('Feature details')}><Folder />Feature details</button>}
-        </div>
-        <div ref={setChatNavigation} />
-        {Object.entries(reviews).some(([path]) => !feature || feature.documents.includes(path) || feature.linked?.includes(path)) &&
-          <div className="nav-group"><div className="group-label">Document reviews</div>
-            {Object.entries(reviews).filter(([path]) => !feature || feature.documents.includes(path) || feature.linked?.includes(path)).map(([path, status]) =>
-              <button className="nav-row" key={path} title={path} onClick={() => { setReviewTarget({ file: path }); openDocument(path) }}>
-                <FileText /><span>{leaf(path)}</span><small>{status}</small>
-              </button>)}</div>}
-        <div className="sidebar-foot">
-          <small className="readiness" title={toolIssues.map(t => t.label + ' · ' + t.status).join('\n')}>{project.agent} · {readiness}</small>
-          <button className="nav-row" onClick={() => setControl('Framework setup')}><HardDrive />Framework &amp; dependencies</button>
-          <button className="nav-row" onClick={() => openSettings('')}><Settings2 />Project settings</button>
+        <div className="sidebar-lists">
+          <div className="nav-group feature-navigation">
+            <div className="sidebar-feature-tools">
+              <strong>Features</strong>
+              {feature && <button className="icon-btn" aria-label="Feature details" title="Feature details"
+                onClick={() => setControl('Feature details')}><SlidersHorizontal /></button>}
+              {canCreateFeature && <button className="icon-btn" aria-label="New feature" title="New feature"
+                onClick={() => setControl('New feature')}><Plus /></button>}
+            </div>
+            {!!components.length && <div className="component-picker-row">
+              <ListFilter size={15} />
+              <select className="component-filter" aria-label="Filter features by component"
+                value={filter} onChange={event => setComponentFilter(event.target.value)}>
+                <option value="">All components ({features.length})</option>
+                {groups.map(group => <option key={group.id} value={group.id}>{group.label} ({group.features.length})</option>)}
+              </select>
+            </div>}
+            {groups.map((group, index) => (!filter || group.id === filter) &&
+              <details className="component-group" key={filter ? 'filtered:' + group.id : group.id} open>
+                <summary><ChevronRight size={14} /><Folder size={16} className="component-folder"
+                  style={{ color: group.id === 'unassigned' ? 'var(--muted)' : ['var(--accent)', 'var(--purple)', 'var(--green)'][index % 3] }} />
+                  <span>{group.label}</span><small>{group.features.length}</small></summary>
+                <div className="component-children">{group.features.map(item => {
+                  const number = featureNumber(item)
+                  const status = featureStatus(item, documentReview(item))
+                  const running = item.key === runningFeature
+                  return <button key={item.key} data-scope={item.key} title={item.name + ' · ' + status + (running ? ' · Chat in progress' : '')}
+                    aria-current={scope === item.key || undefined} className={'nav-row ' + (scope === item.key ? 'active' : '')}
+                    onClick={() => openFeature(item.key)}>{number ? <code>{number}</code> : <Folder />}<span>{featureLabel(item)}</span>
+                    {running
+                      ? <LoaderCircle className="feature-chat-spinner" strokeWidth={3} role="img" aria-label={'Chat in progress · ' + status} />
+                      : status === 'Complete'
+                        ? <CircleCheck className="feature-complete" role="img" aria-label={status} />
+                        : <i className="review-mark" data-status={status} aria-label={status} />}</button>
+                })}</div>
+              </details>)}
+            {!features.length && <p className="hint">{loaded ? 'No features discovered.' : 'Loading features…'}</p>}
+          </div>
         </div>
       </>}
-      header={<div className="workspace-header">
-        <header className="feature-head">
-          <div className="breadcrumb"><span>{project.name}</span><ChevronRight size={12} />{feature ? 'Features' : 'Workspace'}</div>
-          <div className="feature-title"><h1 title={feature?.name ?? project.name}>{feature ? featureLabel(feature) : project.name}</h1>
-            {feature && <button onClick={() => openSettings(scope)}><Settings2 />Feature settings</button>}</div>
+      readiness={<small className="readiness" title={toolIssues.map(t => t.label + ' · ' + t.status).join('\n')}>
+        {readiness === 'Ready' && <CircleCheck size={14} />}{project.agent} · {readiness}
+      </small>}
+      setup={() => setControl('Framework setup')}
+      header={<div className="workspace-header" aria-busy={!loaded}>
+        <header className="feature-head inline-feature">
+          {componentPicker}
+          {feature && <span className="project-crumb"><span>{project.name}</span><ChevronRight /></span>}
+          <h1 aria-label={title}>{feature ? <button aria-label="Feature settings" title={title + ' · Feature settings'}
+            onClick={() => openSettings(scope)}>{title}</button> : title}</h1>
           <div className="feature-meta">
-            {status && <span className={'chip ' + (status === 'Approved' ? 'success' : status === 'Draft' ? '' : 'pending')}>{status}</span>}
-            {branch && <span className="branch" title={branch}><GitBranch size={13} />{branch}</span>}
-            <span>{project.agent}</span>
-            {(activeFramework || project.framework) && <span>{activeFramework?.name || project.framework}</span>}
+            {statusPicker || (loaded && documentStatus && <span className={statusClass(documentStatus)}>{documentStatus}</span>)}
           </div>
+          {branch && <span className="branch" title={branch}><GitBranch size={13} />{branch}</span>}
+          {frameworkName && <button className="framework-label" aria-label="Workflow selection" onClick={() => openSettings(scope)}
+            title={[workflow?.label, project.agent].filter(Boolean).join(' · ')}>{frameworkName}</button>}
+          {themeSwitch}
+          <button ref={projectToggle} className="icon-btn project-chat-toggle" aria-label="Project chat"
+            title={projectOpen ? 'Hide project chat' : 'Open project chat'} aria-expanded={projectOpen}
+            aria-controls="project-chat" onClick={() => projectOpen ? closeProjectChat() : setProjectOpen(true)}>
+            <MessageSquare />
+          </button>
         </header>
+      </div>}
+      workflow={<div className="workflow-header">
         <section className="workflow-rail" aria-label="Feature workflow">
-          <div className="rail-heading"><strong className="group-label">Feature workflow</strong>
-            {!!frameworks.length && <button className="chip" title={workflow?.label} aria-label="Workflow selection" onClick={() => openSettings(scope)}>{workflow?.label || 'Workflow selection'}</button>}
-            {feature?.guidance && <><span className="guided-indicator">Guided progression</span>
-              <button className="icon-btn" title="Edit workflows" aria-label="Edit workflows" onClick={() => shell.navigate('Workflows')}><SlidersHorizontal /></button></>}</div>
-          {feature?.guidance && activeFramework ? <StageNavigation key={feature.key + ':' + feature.guidance.workflow} feature={feature}
-            review={path => { setReviewTarget({ file: path }); openDocument(path) }}
+          {feature?.guidance && activeFramework ? <StageNavigation key={feature.key + ':' + feature.guidance.workflow} feature={feature} custom={!!workflow?.template}
+            suggestedStage={threads.suggestedStage}
+            review={openReview}
             updateStage={async (stage, operation) => {
               await api(apiBase + '/workflows', 'POST', { operation, framework: activeFramework.name,
                 scope, expected: feature.guidance!.workflow, stage: stage.id, token: stage.keepTasksToken })
               refreshWorkflow(v => v + 1)
-            }} prepare={prepareStage} manageSkills={stage => { setRemediation({stage:stage.label,packageId:stage.missingPackage}); setProjectSkills(true); shell.navigate('Settings') }} /> : <div className="rail-empty">{!loaded ? 'Loading workspace…' : frameworkReady === false ? 'Framework setup is incomplete.' :
+            }} prepare={prepareStage} manageSkills={stage => { setRemediation({stage:stage.label,packageId:stage.missingPackage}); setProjectSkills(true); shell.setTool('Settings') }} /> : <div className="rail-empty">{!loaded ? 'Loading workspace…' : frameworkReady === false ? 'Framework setup is incomplete.' :
             canCreateFeature ? 'Select or create a feature to view its workflow.' : 'Complete framework setup to create features.'}
             {loaded && (!canCreateFeature || frameworkReady === false) && setup}</div>}
+          <span ref={setRailAction} className="thread-workflow" />
         </section>
         {error && <p role="alert">{error}</p>}
         {linkError && <p role="alert">{linkError}</p>}
       </div>}
-      workspace={<>
+      projectChat={{open: projectOpen, close: closeProjectChat, render: menu => <>
+        <header className="pane-heading project-chat-heading">
+          {menu || <MessageSquareText />}
+          <div><h2>Project chat</h2><small title={project.name}>{project.name}</small></div>
+          <button ref={closeButton} className="icon-btn" aria-label="Close project chat" title="Close project chat (Esc)"
+            onClick={closeProjectChat}><X /></button>
+        </header>
+        {loaded && (projectOpen || keepProjectChat) && <AgentChat key={project.agent} project={project} scope="" settingsVersion={settingsVersion}
+          frameworks={frameworks} threads={projectThreads} visible={projectOpen} configure={() => openSettings('')}
+          files={files} openDocument={path => { closeProjectChat(); openDocument(path) }} feedbackTurn={projectFeedback}
+          initialRequest={projectRequest} consumed={() => setProjectRequest(undefined)}
+          openFeature={(key, request) => { closeProjectChat(); openFeature(key, request) }} changed={() => refreshWorkflow(v => v + 1)} />}
+      </>}}
+      workspace={(!loaded || !!feature) && <>
         {loaded && <AgentChat key={scope + ':' + project.agent} project={project} scope={scope} settingsVersion={settingsVersion} frameworks={frameworks}
-          navigation={chatNavigation} reveal={() => shell.reveal('chat')} configure={() => openSettings(scope)}
+          threads={threads} railAction={railAction}
+          reveal={() => shell.reveal('chat')} configure={() => openSettings(scope)}
           files={files} openDocument={openDocument} feedbackTurn={feedbackTurn}
           reviewAction={reviewFile ? { file: reviewFile, status: reviews[reviewFile] } : undefined}
-          openRevision={path => { setReviewTarget({ file: path }); openDocument(path) }}
+          openRevision={openReview}
           initialRequest={initialRequest} consumed={() => setInitialRequest(undefined)}
           openFeature={openFeature} changed={() => refreshWorkflow(v => v + 1)} />}
       </>}
-      documents={<>
-        <div className="pane-heading"><FileText /><h2>{feature ? 'Feature documents' : 'Project documents'}</h2>
-          <button className="icon-btn" title="Search documents" aria-label="Search documents" onClick={() => { setQuery(''); setBrowsing(true) }}><Search /></button>
-          <button className="icon-btn" title="New document" aria-label="New document" onClick={() => { setTemplate(''); setCreating(true) }}><FilePlus2 /></button>
-        </div>
-        <div className="tabs">
-          {tabs.map(t => <button key={t.label} aria-pressed={t === currentTab} className={t === currentTab ? 'chosen' : ''}
-            title={t.paths.join('\n') || t.name} onClick={() => t.paths.length ? select(t.paths.includes(file) ? file : t.paths[0]) : setArtifact(t.label)}>
-            {t.label}</button>)}
-          {feature && <button aria-pressed={showingChanges} className={showingChanges ? 'chosen' : ''}
-            onClick={() => setArtifact('Changes')}>Changes</button>}
-          {documentTabs
-            .map((f) => (
-              <button
-                key={f}
-                className={f === displayed ? 'chosen' : ''}
-                onClick={() => select(f)}
-              >
-                {leaf(f)}
-              </button>
-            ))}
-          {!files.length && <span>Document workspace</span>}
+      documents={!loaded ? <div aria-busy="true" /> : <>
+        <div className="document-head">
+          <div className="pane-heading"><h2>{feature ? 'Feature documents' : 'Project documents'}</h2>
+            <button className="icon-btn" title="Search documents" aria-label="Search documents" onClick={() => { setQuery(''); setBrowsing(true) }}><Search /></button>
+            <button className="icon-btn" title="New document" aria-label="New document" onClick={() => { setTemplate(''); setCreating(true) }}><FilePlus2 /></button>
+          </div>
+          <nav ref={fileTabs} className="tabs" aria-label="Document files">
+            {tabs.map(t => fileButton(t.label, t.paths, t === currentTab, t.paths.join('\n') || t.name,
+              () => t.paths.length ? select(t.paths.includes(file) ? file : t.paths[0]) : setArtifact(t.label)))}
+            {feature && fileButton('Changes', [], showingChanges, 'Changes', () => setArtifact('Changes'))}
+            {documentTabs.map(f => fileButton(leaf(f), [f], f === displayed, f, () => select(f)))}
+            {!files.length && <span>Document workspace</span>}
+          </nav>
         </div>
         {currentTab && currentTab.paths.length > 1 && <select className="artifact-picker" aria-label={currentTab.label + ' file'}
           value={displayed} onChange={e => select(e.target.value)}>{currentTab.paths.map(p => <option key={p}>{p}</option>)}</select>}
-        {showingChanges ? shell.page === 'Workspace' && <FeatureChanges key={feature.key} project={project.id} feature={feature} initialFile={file} /> :
-          currentTab && !displayed ? <>{feature?.key.startsWith('speckit:') && <div className="path" aria-label="Expected document path">
-          <FileText size={14} /><span>{feature.key.slice('speckit:'.length)}/{currentTab.name}</span></div>}
-          <div className="empty-doc"><h2>{currentTab.label}</h2>
+        {!displayed && <div className="document-bar">
+          {currentTab && feature?.key.startsWith('speckit:') &&
+            <div className="path" aria-label="Expected document path"><FileText size={14} /><span>{feature.key.slice('speckit:'.length)}/{currentTab.name}</span></div>}
+          {reviewMenu}
+        </div>}
+        {showingChanges ? <FeatureChanges key={feature.key} project={project.id} feature={feature} initialFile={file} /> :
+          currentTab && !displayed ? <div className="empty-doc"><h2>{currentTab.label}</h2>
           <p>{currentTab.name} has not been generated.</p><p>{currentTab.stage?.reason || 'No preparation stage in the assigned workflow.'}</p>
           {currentTab.stage?.prompt && <button onClick={() => prepareStage(currentTab.stage!)}>Prepare {currentTab.label.toLowerCase()}</button>}
-        </div></> : displayed ? (
-          <DocumentPane key={displayed} id={project.id} file={displayed}
+        </div> : displayed ? (
+          <DocumentPane key={displayed} id={project.id} file={displayed} reviewMenu={reviewMenu}
+            threads={displayed === threads.file ? threads : undefined}
             scope={artifact ? scope : reviewScope} reviewTarget={reviewTarget?.file === displayed ? reviewTarget : undefined}
             changed={() => refreshWorkflow(v => v+1)} opened={(chat, targetScope, turn) => {
               localStorage.setItem('chat:' + project.id + ':' + targetScope, chat)
+              if (!targetScope) {
+                setProjectRequest(undefined)
+                setProjectFeedback({ chat, turn })
+                setProjectOpen(true)
+                setSettingsVersion(v => v + 1)
+                return
+              }
               setFeedbackTurn({ chat, turn })
               setInitialRequest(undefined); setScope(targetScope); localStorage.setItem(scopeKey, targetScope)
               shell.reveal('chat')
@@ -501,7 +708,7 @@ function ProjectWorkspace({
           </div>
         )}
       </>}
-      secondary={shell.page === 'Skills' ? <SkillsLibrary projects={projects} openSetup={openSetup} /> : shell.page === 'Settings' ? <>
+      toolContent={shell.tool === 'Skills' ? <SkillsLibrary projects={projects} openSetup={openSetup} /> : shell.tool === 'Settings' ? <>
         <div className="settings-sections"><button aria-pressed={!projectSkills} onClick={() => setProjectSkills(false)}>Configuration</button>
           <button aria-pressed={projectSkills} onClick={() => setProjectSkills(true)}>Project skills</button></div>
         {remediation && <button onClick={() => { setRemediation(undefined); refreshWorkflow(v => v + 1); shell.reveal('chat') }}>Return to {remediation.stage}</button>}
@@ -513,7 +720,7 @@ function ProjectWorkspace({
           <p>{project.framework || 'Choose a project framework'} · {frameworkReady ? 'Repository configured' : 'Setup required'}</p>{setup}</section>
           {projectFramework && <WorkflowControls key={projectFramework.name} compact project={project.id} framework={projectFramework} saved={() => refreshWorkflow(v => v + 1)} />}
           <section className="page-card"><h2>Environment and app preferences</h2><p>Execution provider · Local host</p>{preferences}</section></div></div>}</> :
-        shell.page === 'Git' ? <div className="page-card"><GitWorkspace project={project.id} name={project.name} feature={feature}
+        shell.tool === 'Git' ? <div className="page-card"><GitWorkspace project={project.id} name={project.name} feature={feature}
           editFeature={() => setControl('Feature details')} /></div> :
         <>{frameworks.length ? workflowControls :
           <section className="page-card">Set up a specification framework to manage workflows. {setup}</section>}</>}
@@ -526,7 +733,7 @@ function ProjectWorkspace({
         openFeature(''); setSettingsVersion(v => v + 1); setControl('')
       }} />}
       {control === 'Feature details' && feature && <FeatureDetails project={project} feature={feature} files={files}
-        framework={frameworks.find(f => f.features.includes(feature))!} saved={() => { setSettingsVersion(v => v + 1); setControl('') }} />}
+        componentNames={componentNames} framework={frameworks.find(f => f.features.includes(feature))!} saved={() => { setSettingsVersion(v => v + 1); setControl('') }} />}
     </Dialog>}
     {settingsScope && settingsScope === feature?.key && activeFramework && <Dialog title="Feature settings" close={() => setSettingsScope(null)}>
       <p><strong>{feature.name}</strong><br />Project framework · {project.framework || 'Unassigned'}
@@ -536,7 +743,7 @@ function ProjectWorkspace({
       <AgentSettings project={project} scope={settingsScope} done={agentSaved} />
       <WorkflowControls compact project={project.id} framework={activeFramework} feature={feature} saved={() => refreshWorkflow(v => v + 1)} />
       <details><summary>Feature details</summary><FeatureDetails project={project} feature={feature} files={files} framework={activeFramework}
-        saved={() => refreshWorkflow(v => v + 1)} /></details>
+        componentNames={componentNames} saved={() => refreshWorkflow(v => v + 1)} /></details>
     </Dialog>}
 
     {browsing && <Dialog title="Repository documents" close={() => setBrowsing(false)}>
@@ -628,53 +835,9 @@ function ProjectWorkspace({
   </>
 }
 
-function ProjectList({
-  projects,
-  active,
-  choose,
-  register,
-}: {
-  projects: Project[]
-  active: string
-  choose: (id: string) => void
-  register: () => void
-}) {
-  return (
-    <div className="nav-group">
-      <div className="group-label">
-        Projects
-        <button
-          aria-label="Register another project"
-          className="icon-btn"
-          onClick={register}
-        >
-          <Plus size={15} />
-        </button>
-      </div>
-      {projects.map((p) => (
-        <button
-          key={p.id}
-          onClick={() => choose(p.id)}
-          aria-current={active === p.id ? 'true' : undefined}
-          aria-label={p.name}
-          className={'nav-row ' + (active === p.id ? 'active' : '')}
-        >
-          <FolderOpen size={15} />
-          <span>{p.name}{active === p.id && <small>{p.framework || 'No configured framework'}</small>}</span>
-        </button>
-      ))}
-      {!projects.length && (
-        <button className="nav-row" onClick={register}>
-          <Plus size={15} />
-          Register project
-        </button>
-      )}
-    </div>
-  )
-}
-
 function App() {
   const [state, setState] = useState<State>()
+  const [projectOpen, setProjectOpen] = useState(false)
   const [error, setError] = useState('')
   const [active, setActive] = useState(
     localStorage.getItem('activeProject') || '',
@@ -695,15 +858,18 @@ function App() {
       })
       .catch((e) => setError(message(e)))
   }, [])
-  useEffect(() => {
-    document.documentElement.dataset.theme = state?.settings.theme || 'dark'
+  useLayoutEffect(() => {
+    const theme = state?.settings.theme
+    if (theme) localStorage.setItem('workspaceTheme', theme)
+    document.documentElement.dataset.theme = theme ?? (localStorage.getItem('workspaceTheme') === 'light' ? 'light' : 'dark')
   }, [state?.settings.theme])
   if (!state)
     return <main className="inset">{error || 'Opening workspace…'}</main>
   const project = state.projects.find((p) => p.id === active)
   const register = () => setModal('register')
-  const navigation = <ProjectList projects={state.projects} active={active} choose={choose} register={register} />
-  const preferences = <Preferences state={state} project={project} done={settings => setState(s => s && { ...s, settings })} />
+  const navigation = <ProjectSwitcher projects={state.projects} active={active} choose={choose} register={register} />
+  const saveSettings = (settings: Settings) => setState(s => s && { ...s, settings })
+  const preferences = <Preferences state={state} project={project} done={saveSettings} />
   function registered(p: Project, framework: string) {
     setState(
       (s) =>
@@ -722,14 +888,16 @@ function App() {
       {project ? (
         <ProjectWorkspace
           key={active}
+          projectOpen={projectOpen} setProjectOpen={setProjectOpen}
           project={project} projects={state.projects} openSetup={id => { choose(id); setModal('setup:' + (state.projects.find(p => p.id === id)?.framework || '')) }}
           updated={p => setState(s => s && { ...s, projects: s.projects.map(existing => existing.id === p.id ? p : existing) })}
           navigation={navigation} shell={shell} preferences={preferences}
+          themeSwitch={<ThemeSwitch settings={state.settings} saved={saveSettings} />}
         />
       ) : (
         <Layout shell={shell} navigation={navigation}
-          secondary={shell.page === 'Skills' ? <SkillsLibrary projects={state.projects} /> : shell.page === 'Settings' ? <div className="page-card">{preferences}</div> :
-            <p>Register a project to use {shell.page === 'Git' ? 'Git' : 'workflows'}. <button onClick={register}>Register project</button></p>}
+          toolContent={shell.tool === 'Skills' ? <SkillsLibrary projects={state.projects} /> : shell.tool === 'Settings' ? <div className="page-card">{preferences}</div> :
+            <p>Register a project to use {shell.tool === 'Git' ? 'Git' : 'workflows'}. <button onClick={register}>Register project</button></p>}
           workspace={
             <div className="onboarding">
               <span className="large-icon">
@@ -753,7 +921,7 @@ function App() {
         </Dialog>
       )}
       {project && modal.startsWith('setup:') && <Dialog title="Framework setup" close={() => setModal('')}><FrameworkSetup project={project} initial={modal.slice(6)}
-        preferences={() => { setModal(''); shell.navigate('Settings') }}
+        preferences={() => { setModal(''); shell.setTool('Settings') }}
         selected={framework => setState(s => s && { ...s, projects: s.projects.map(p => p.id === project.id ? { ...p, framework } : p) })} /></Dialog>}
     </>
   )

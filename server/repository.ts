@@ -111,10 +111,24 @@ export function checkNewDocument(root: string, name: string) {
 }
 
 // Native agents can report absolute paths. Apply the same containment and link checks as the editor.
-export function changedFilePath(root: string, reported: unknown, deleted: boolean) {
+function reportedPath(root: string, reported: unknown) {
   if (typeof reported !== 'string' || !reported || reported.length > 4096 ||
       reported.split(/[\\/]/).includes('..')) return
-  const name = path.relative(root, path.resolve(root, reported)).split(path.sep).join('/')
+  return path.relative(root, path.resolve(root, reported)).split(path.sep).join('/')
+}
+
+export function activityPath(root: string, reported: unknown) {
+  const name = reportedPath(root, reported)
+  if (!name || name.length > 512) return
+  try {
+    resolveRepositoryPath(root, name)
+    return name
+  } catch { return }
+}
+
+export function changedFilePath(root: string, reported: unknown, deleted: boolean) {
+  const name = reportedPath(root, reported)
+  if (!name) return
   try {
     if (!deleted && documentName.test(name)) readDocument(root, name)
     else {

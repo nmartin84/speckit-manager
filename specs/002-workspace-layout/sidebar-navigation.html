@@ -1,0 +1,409 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<div id="sm-footer-preview" aria-label="Spec Manager sidebar navigation">
+  <div class="shell" data-menu="open" data-pane="Chat">
+    <aside>
+      <div class="project">
+        <svg viewBox="0 0 32 32" aria-label="Spec Manager" role="img">
+          <rect width="32" height="32" rx="8" fill="#a5b6fa"/>
+          <path fill="#17213c" d="M6 11 11 6h15l-4 5h-9l13 6v4l-5 5H6l4-5h9L6 15Z"/>
+          <path fill="#354e95" d="M6 11h7l13 6v4h-7L6 15Z"/>
+        </svg>
+        <div><b>Spec Manager</b><small>GitHub Spec Kit</small></div>
+        <i data-icon="select"></i>
+        <button class="phone" data-action="close" aria-label="Close menu"><i data-icon="close"></i></button>
+      </div>
+      <div class="lists">
+        <section class="features">
+          <div class="row project-chat"><i data-icon="chat"></i>Project chat</div>
+          <div class="row"><b>Features</b><i class="push" data-icon="settings"></i><i data-icon="plus"></i></div>
+          <div class="row folder"><i data-icon="down"></i><i data-icon="folder"></i><b>Workspace</b><small class="push">2</small></div>
+          <div class="tree">
+            <div class="row selected"><code>002</code> Workspace layout<span class="dot push"></span></div>
+            <div class="row"><code>003</code> Project setup</div>
+          </div>
+        </section>
+        <section class="context">
+          <div class="switch">
+            <button aria-pressed="true" data-list="Chats"><i data-icon="chat"></i>Chats</button>
+            <button aria-pressed="false" data-list="Reviews"><i data-icon="file"></i>Reviews</button>
+          </div>
+          <div class="row scope">002 · Workspace layout<i class="push" data-icon="plus"></i></div>
+          <div class="entries">
+            <div class="row current"><i data-icon="chat"></i>Navigation changes</div>
+            <div class="row"><i data-icon="chat"></i>General</div>
+          </div>
+          <div class="entries" hidden>
+            <div class="row"><i data-icon="file"></i>spec.md<small class="push">Draft</small></div>
+            <div class="row"><i data-icon="file"></i>tasks.md<small class="push">Draft</small></div>
+          </div>
+        </section>
+      </div>
+      <nav aria-label="Main navigation">
+        <button data-page="Workspace" aria-current="page"><i data-icon="columns"></i>Workspace</button>
+        <button data-page="Workflows"><i data-icon="workflow"></i>Workflows</button>
+        <button data-page="Skills"><i data-icon="layers"></i>Skills</button>
+        <button data-page="Git"><i data-icon="branch"></i>Git</button>
+        <small class="readiness">Codex · Setup required</small>
+        <button data-action="setup"><i data-icon="drive"></i>Framework &amp; dependencies</button>
+        <button data-page="Settings"><i data-icon="settings"></i>Settings</button>
+      </nav>
+    </aside>
+    <main>
+      <header class="title">
+        <button class="phone" data-action="menu"><i data-icon="menu"></i>Menu</button>
+        <span class="box"><i data-icon="layers"></i></span>
+        <span class="crumb">Spec Manager <i data-icon="right"></i></span>
+        <b class="name">002-workspace-layout</b>
+        <small class="status">Draft</small>
+        <span class="framework push">GitHub Spec Kit</span>
+        <button class="theme" data-action="theme" aria-label="Switch theme"><i data-icon="sun"></i></button>
+      </header>
+      <div class="workspace">
+        <div class="steps">
+          <span class="done"><em>✓</em> Constitution</span>
+          <span class="done"><em>✓</em> Specify</span>
+          <span class="next"><em>3</em> Review<i data-icon="down"></i></span>
+          <span><em>4</em> Refine</span><span><em>5</em> Plan</span>
+          <span><em>6</em> Tasks</span><span><em>7</em> Implement</span>
+          <b class="primary push">Review specification <i data-icon="arrow"></i></b>
+        </div>
+        <div class="panes">
+          <button data-view="Chat" aria-pressed="true">Chat</button>
+          <button data-view="Documents" aria-pressed="false">Documents</button>
+        </div>
+        <div class="split">
+          <div class="chat">
+            <section class="conversation">
+              <div class="bar"><i data-icon="chat"></i><b>Navigation changes</b><i data-icon="down"></i><i class="push" data-icon="plus"></i><i data-icon="settings"></i></div>
+              <div class="messages">
+                <div class="by"><span>Y</span><b>You</b><small>4:12 PM</small></div>
+                <p>Can I check Git and come back to this conversation without losing my draft?</p>
+                <div class="by"><span><i data-icon="spark"></i></span><b>Codex</b><small class="push">Completed</small></div>
+                <p>Yes. Open Git in the sidebar, then choose Workspace to return to the same conversation and file.</p>
+                <p>Your unsent reply stays in the composer.</p>
+              </div>
+            </section>
+            <div class="composer">
+              <textarea aria-label="Draft reply" placeholder="Reply to Codex…"></textarea>
+              <div class="row"><i data-icon="plus"></i><i data-icon="spark"></i>Native model · Native effort <i data-icon="down"></i><span class="box push"><i data-icon="up"></i></span></div>
+            </div>
+          </div>
+          <section class="reader">
+            <div class="bar"><i data-icon="file"></i><b>Specification</b><span>Plan</span><span>Tasks</span><span>Changes</span><i class="push" data-icon="search"></i></div>
+            <article>
+              <div class="path"><code>specs/002-workspace-layout/spec.md</code><i class="push" data-icon="edit"></i></div>
+              <h1>Workspace navigation and preferences</h1>
+              <h2>Overview</h2>
+              <p>Keep the selected feature, conversation and document in view while moving between workspace tools on desktop or mobile.</p>
+              <h2>User scenarios</h2>
+              <h3>Navigate across panes <small class="status">P1</small></h3>
+              <p>As a developer, I want to keep my place while checking Git, workflows, skills or settings.</p>
+              <h3>Acceptance scenarios</h3>
+              <ol>
+                <li><b>Given</b> a selected feature and document, <b>when</b> I visit another destination and return, <b>then</b> the workspace restores the same context.</li>
+                <li><b>Given</b> a narrow screen, <b>when</b> I switch from chat to documents and back, <b>then</b> the composer and document actions remain reachable.</li>
+              </ol>
+            </article>
+            <div class="review"><small>0 unresolved · Draft</small><span class="push"><i data-icon="chat"></i>Comment</span><b class="primary">✓ Approve</b></div>
+          </section>
+        </div>
+      </div>
+      <section class="secondary" hidden aria-live="polite">
+        <h1></h1><div class="details"></div>
+        <button data-action="back"><i data-icon="columns"></i>Back to Workspace</button>
+      </section>
+    </main>
+    <div class="overlay" hidden>
+      <section role="dialog" aria-modal="true" aria-label="Framework &amp; dependencies">
+        <div class="bar"><b>Framework &amp; dependencies</b><button class="push" data-action="dismiss" aria-label="Close setup"><i data-icon="close"></i></button></div>
+        <div class="row">GitHub Spec Kit <small class="push">Selected</small></div>
+        <div class="row">Codex <small class="push">Setup required</small></div>
+      </section>
+    </div>
+  </div>
+</div>
+<style>
+#sm-footer-preview {
+  container-type:inline-size; color-scheme:light dark;
+  --shell-height:740px; --nav-height:34px;
+  & .shell {
+    --side:light-dark(#f8f8f8,#181818); --paper:light-dark(#fff,#1f1f1f);
+    --ink:light-dark(#3b3b3b,#ccc); --sub:light-dark(#616161,#a6a6a6);
+    --line:light-dark(#e5e5e5,#2b2b2b); --edge:light-dark(#cecece,#3c3c3c);
+    --hover:light-dark(#eaeaea,#2a2b2c); --selected:light-dark(#e8e8e8,#04395e);
+    --strong:light-dark(#000,#fff); --blue:light-dark(#005fb8,#4daafc);
+    --action:light-dark(#005fb8,#0078d4); --success:light-dark(#136d58,#64cfb6);
+    display:grid; grid-template-columns:238px minmax(0,1fr); height:var(--shell-height);
+    color:var(--ink); background:var(--side); font:13px/1.45 "Segoe UI",Arial,sans-serif;
+    text-align:left; position:relative; overflow:hidden;
+  }
+  & * { box-sizing:border-box; min-width:0; min-height:0 }
+  & [hidden], & .phone, & .panes, & .next i { display:none!important }
+  & :is(header,main,aside,article,nav,section,h1,h2,h3,p,button,textarea) { margin:0; padding:0; color:inherit; font:inherit; letter-spacing:normal; background:transparent; border:0 }
+  & :is(button,.row,.project,.title,.bar,.review,.by,.path,.primary,.steps,.steps span,.crumb,.review span,.panes) { display:flex; align-items:center; gap:8px }
+  & button { border-radius:5px; text-align:left; justify-content:flex-start; padding:5px 8px; cursor:pointer }
+  & button:hover { background:var(--hover); color:var(--strong) }
+  & :focus-visible { outline:2px solid var(--blue); outline-offset:-2px }
+  & i { display:inline-flex; flex:none; color:var(--sub) }
+  & i svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round }
+  & .push { margin-left:auto }
+  & b { font-weight:600 }
+  & small, & code { font-size:11.5px; color:var(--sub) }
+  & code { font-family:Consolas,monospace }
+  & :is(aside,.context,main,.workspace,.chat,.conversation,.reader) { display:flex; flex-direction:column }
+  & aside { border-right:1px solid var(--line) }
+  & .project { margin:10px; padding:6px 9px; background:color-mix(in srgb,var(--ink) 7%,var(--side)); border-radius:6px; gap:10px; flex:none; font-size:14px }
+  & .project > svg { width:29px; height:29px }
+  & .project small { display:block; color:inherit; font-size:11px }
+  & .project div { flex:1 }
+  & :is(.lists,.context,.workspace,.conversation,.entries,article) { flex:1 }
+  & .lists { display:flex; flex-direction:column; border-block:1px solid var(--line) }
+  & :is(.features,.entries,article,.messages) { overflow:auto; scrollbar-width:thin; scrollbar-color:var(--edge) transparent }
+  & .features { max-height:min(66.66%, calc(100% - 115px)); border-bottom:1px solid var(--line); padding:8px 10px }
+  & .row { padding:5px 8px; min-height:31px; border-radius:5px }
+  & .folder { padding-left:1px; gap:5px }
+  & .tree { margin-left:23px; padding-left:6px; border-left:1px solid var(--edge) }
+  & .tree .row { gap:6px; padding-inline:6px }
+  & .selected, & nav [aria-current] { background:var(--selected); color:var(--strong); font-weight:600; box-shadow:inset 2px 0 var(--action) }
+  & .selected code, & nav [aria-current] i { color:inherit }
+  & .dot { border-radius:50%; width:6px; height:6px; background:var(--blue) }
+  & .context { padding:10px }
+  & .switch { display:flex; background:var(--hover); padding:3px; border-radius:7px; flex:none }
+  & .switch button { flex:1; justify-content:center; gap:5px; font-size:12px }
+  & .switch [aria-pressed=true] { background:var(--paper); font-weight:600 }
+  & .scope, & .composer .row, & .framework, & .crumb { color:var(--sub); font-size:12px }
+  & .scope { margin:4px 0 }
+  & .current { background:var(--hover); font-weight:600 }
+  & .current i, & .next, & .reader .bar b, & .by span i { color:var(--blue) }
+  & nav { padding:10px; flex:none }
+  & nav button { width:100%; min-height:var(--nav-height); gap:10px; font-size:12.5px }
+  & .readiness { display:block; border-top:1px solid var(--line); padding:9px 8px 4px 18px; margin:7px -10px 0 }
+  & .title, & .steps, & .bar, & .panes { flex:none; border-bottom:1px solid var(--line); padding:0 16px; min-height:49px; gap:12px }
+  & .title { font-size:14px }
+  & .box, & .by span, & em { display:grid; place-items:center; width:25px; height:25px; border-radius:7px; background:var(--action); flex:none }
+  & .box i, & .primary i { color:white }
+  & .status { padding:2px 6px; border:1px solid var(--line); border-radius:5px; background:var(--paper); font-weight:500; vertical-align:middle }
+  & .status:before { content:""; display:inline-block; width:6px; height:6px; background:currentColor; border-radius:50%; margin-right:5px }
+  & .theme { padding:6px }
+  & .steps { font-size:12px; color:var(--sub); background:var(--paper); gap:8px }
+  & .steps span { flex:1; gap:6px; white-space:nowrap }
+  & .steps span:after { content:""; flex:1; height:1px; background:var(--line); margin:0 2px }
+  & .steps .done:after { background:color-mix(in srgb,var(--success) 45%,transparent) }
+  & em { font:11px "Segoe UI",sans-serif; border-radius:50%; border:1px solid var(--edge); width:20px; height:20px; background:none }
+  & .done em { color:var(--success); border:0; background:color-mix(in srgb,currentColor 14%,transparent) }
+  & .next em { background:var(--action); color:white; border:0 }
+  & .next { font-weight:600 }
+  & .primary { font-size:12px; border-radius:6px; color:white; background:var(--action); padding:7px 11px; white-space:nowrap }
+  & .split { display:grid; grid-template-columns:36% minmax(0,1fr); flex:1; padding:12px; gap:12px }
+  & .chat { gap:12px }
+  & .conversation, & .reader, & .composer, & .details, & [role=dialog] { background:var(--paper); border:1px solid var(--line); border-radius:8px; overflow:hidden }
+  & .bar { min-height:47px; gap:10px; padding:0 14px }
+  & .messages { padding:14px; line-height:1.52 }
+  & .by { gap:7px; font-size:12px }
+  & .by span { font-size:11px; background:var(--hover); border-radius:50% }
+  & .by:not(:first-child) { margin-top:18px }
+  & .by:not(:first-child) span { background:color-mix(in srgb,var(--blue) 13%,transparent); border-radius:6px }
+  & .messages p { margin:5px 0 10px 32px }
+  & .composer { padding:12px; border-color:var(--edge); flex:none }
+  & textarea { width:100%; resize:none; font-size:14px; height:50px }
+  & textarea::placeholder { color:var(--sub) }
+  & .composer .row { padding:0; gap:7px }
+  & .composer .box { width:32px; height:32px; opacity:.55 }
+  & .reader .bar { gap:20px; color:var(--sub) }
+  & .reader .bar b { line-height:44px; border-bottom:2px solid var(--action) }
+  & article { padding:20px 16px; font-size:14px; line-height:1.55 }
+  & .path { margin-bottom:9px; overflow-wrap:anywhere }
+  & h1 { font-size:24px; line-height:1.23; font-weight:650; letter-spacing:-.035em }
+  & h2 { margin:21px 0 9px; font-size:18px; font-weight:600; padding-bottom:5px; border-bottom:1px solid var(--line) }
+  & h3 { margin:14px 0 6px; font-size:15px; font-weight:600 }
+  & ol { padding-left:21px; margin:5px 0 }
+  & li { margin-bottom:8px }
+  & .review { padding:9px 12px; border-top:1px solid var(--line); flex:none; font-size:12px; gap:13px }
+  & .secondary { padding:24px; overflow:auto }
+  & .details { margin:18px 0; padding:8px; max-width:640px }
+  & .details .row, & [role=dialog] .row { padding:14px; flex-wrap:wrap }
+  & .details .row + .row { border-top:1px solid var(--line) }
+  & .overlay { position:absolute; inset:0; background:#0007; display:grid; place-items:center; padding:12px }
+  & [role=dialog] { width:min(390px,100%); border-color:var(--edge); padding-bottom:6px }
+  @container (max-width:1120px) {
+    & .shell { grid-template-columns:215px minmax(0,1fr) }
+    & .steps { font-size:11px; padding-inline:8px; gap:4px }
+    & .steps span { flex:1 0 auto; gap:4px }
+    & .steps .primary { font-size:11px; padding-inline:7px }
+    & .steps em { width:17px; height:17px }
+    & .split { grid-template-columns:39% minmax(0,1fr); gap:8px; padding:8px }
+    & .bar, & .reader .bar { gap:10px; padding-inline:10px; font-size:12px }
+    & .messages { padding:12px 10px }
+    & .composer .row { font-size:11px }
+    & nav button { font-size:12px; gap:7px; padding-inline:6px }
+  }
+  @container (max-width:975px) {
+    & .steps span:not(.next), & .steps .next:after { display:none }
+    & .next i { display:flex!important }
+    & .steps { font-size:12px }
+    & .steps .primary { font-size:12px; padding-inline:10px }
+    & .steps em { width:20px; height:20px }
+  }
+  @container (max-width:880px) {
+    & .split { display:flex }
+    & .chat, & .reader { flex:1 }
+    & [data-pane=Chat] .reader, & [data-pane=Documents] .chat, & .crumb, & .framework { display:none }
+    & .theme { margin-left:auto }
+    & .panes { display:flex!important; justify-content:center; min-height:37px }
+    & .panes [aria-pressed=true] { color:var(--blue); box-shadow:inset 0 -2px var(--action); border-radius:0 }
+  }
+  @container (max-width:600px) {
+    & .shell { display:block; height:var(--phone-height,568px) }
+    & aside, & main { height:100% }
+    & .phone { display:flex!important; min-height:44px }
+    & [data-menu=open] main, & [data-menu=closed] aside, & .title .box { display:none }
+    & .features > .row { min-height:27px; padding-block:3px }
+    & .title, & .steps { padding-inline:7px; gap:6px }
+    & .name { font-size:12px; overflow-wrap:anywhere }
+    & .title .status { display:none }
+    & .project { margin:4px 8px; padding-block:0 }
+    & .tree { margin:0; border:0; padding:0 }
+    & .features, & .context, & nav { padding:4px 9px }
+    & .readiness { padding:4px 17px 0; margin:4px -9px 0 }
+    & .features { max-height:calc(100% - 134px) }
+    & .switch button, & nav button, & .panes button, & .entries .row, & .tree .row { min-height:44px }
+    & .scope { margin:0; min-height:28px }
+    & .reader .bar > i:first-child, & .review small { display:none }
+    & .reader .bar { gap:8px }
+    & .composer textarea { height:36px; font-size:16px }
+  }
+}
+</style>
+<script>
+(() => {
+  const root = document.getElementById('sm-footer-preview')
+  const find = selector => root.querySelector(selector)
+  const all = selector => [...root.querySelectorAll(selector)]
+  const shell = find('.shell')
+  // Fill a standalone browser window while keeping the inline preview bounded.
+  if (location.protocol === 'file:' && root.parentElement === document.body) {
+    document.body.style.margin = '0'
+    root.style.setProperty('--shell-height','max(610px,100dvh)')
+    root.style.setProperty('--phone-height','max(568px,100dvh)')
+  }
+  const paths = {
+    columns:'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M9 3v18M15 3v18',
+    workflow:'M4 3h5q1 0 1 1v5q0 1-1 1H4q-1 0-1-1V4q0-1 1-1M15 14h5q1 0 1 1v5q0 1-1 1h-5q-1 0-1-1v-5q0-1 1-1M6.5 10v4q0 3.5 3.5 3.5h4',
+    layers:'m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5',
+    branch:'M6 3v12m0 0a3 3 0 1 0 .01 0M18 3a3 3 0 1 0 .01 0M6 15Q6 6 15 6',
+    drive:'M2 13h20v6H2zM2 13l4-8h12l4 8M6 16h.1M10 16h.1',
+    settings:'M3 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M9 7h12M15 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M3 17h12',
+    folder:'M3 5h6l2 3h10v12H3z', chat:'M3 5q0-2 2-2h14q2 0 2 2v11q0 2-2 2H7l-4 3z',
+    file:'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h4', plus:'M4 12h16M12 4v16',
+    select:'m7 9 5-5 5 5M7 15l5 5 5-5', down:'m6 9 6 6 6-6', right:'m9 6 6 6-6 6',
+    arrow:'M4 12h16m-7-7 7 7-7 7', up:'M12 20V4m-7 7 7-7 7 7',
+    edit:'m4 16 13-13 4 4-13 13-5 1zM14 6l4 4', search:'M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0m12 5 6 6',
+    spark:'m10 4 2.5 7L19 13l-6.5 2.5L10 22l-2-6.5L2 13l6-2zM19 2v6m-3-3h6',
+    menu:'M3 5h18M3 12h18M3 19h18', close:'M5 5l14 14M19 5 5 19',
+    sun:'M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
+    moon:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z'
+  }
+  function icon(node, name) {
+    node.setAttribute('aria-hidden','true')
+    node.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + paths[name] + '"/></svg>'
+  }
+  all('[data-icon]').forEach(node => icon(node,node.dataset.icon))
+  const pages = {
+    Workflows:[['GitHub Spec Kit','Active framework'],['Standard workflow','7 stages'],['Next step','Review specification']],
+    Skills:[['Skills library','Codex'],['Specify','GitHub Spec Kit'],['Plan','GitHub Spec Kit'],['Tasks','GitHub Spec Kit']],
+    Git:[['Current branch','main'],['specs/002-workspace-layout/spec.md','Modified'],['specs/002-workspace-layout/tasks.md','Modified']],
+    Settings:[['Project','Spec Manager'],['Agent defaults and permissions','Codex'],['Framework configuration','GitHub Spec Kit'],['Project skills','Codex'],['Environment and app preferences','Local host']]
+  }
+  const initial = {page:'Workspace', pane:'Chat', list:'Chats', menu:'open', theme:'auto'}
+  let state = {...initial}
+  const dark = matchMedia('(prefers-color-scheme: dark)')
+  const isDark = () => state.theme === 'dark' || (state.theme === 'auto' && dark.matches)
+  function render() {
+    const home = state.page === 'Workspace'
+    shell.dataset.menu = state.menu
+    shell.dataset.pane = state.pane
+    shell.style.colorScheme = isDark() ? 'dark' : 'light'
+    icon(find('.theme i'), isDark() ? 'sun' : 'moon')
+    find('.theme').setAttribute('aria-label', isDark() ? 'Switch to light theme' : 'Switch to dark theme')
+    all('[data-page]').forEach(button => {
+      if (button.dataset.page === state.page) button.setAttribute('aria-current','page')
+      else button.removeAttribute('aria-current')
+    })
+    all('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === state.pane))
+    all('[data-list]').forEach((b,index) => {
+      const active = b.dataset.list === state.list
+      b.setAttribute('aria-pressed',active)
+      all('.entries')[index].hidden = !active
+    })
+    find('.workspace').hidden = !home
+    find('.secondary').hidden = home
+    find('.name').textContent = home ? '002-workspace-layout' : state.page
+    find('.title .status').hidden = !home
+    if (!home) {
+      find('.secondary h1').textContent = state.page
+      find('.details').replaceChildren(...pages[state.page].map(([name,value]) => {
+        const row = document.createElement('div')
+        row.className = 'row'
+        const label = document.createElement('small')
+        label.className = 'push'
+        label.textContent = value
+        row.append(name,label)
+        return row
+      }))
+    }
+  }
+  function restore(snapshot) {
+    const saved = snapshot?.privateContent
+    if (saved && all('[data-page]').some(b => b.dataset.page === saved.page)) {
+      state = {...initial,...saved}
+    }
+    render()
+  }
+  restore(window.openai?.widgetState)
+  const features = find('.features')
+  const selected = find('.selected')
+  const keepSelectionVisible = () => {
+    if (!features.clientHeight) return
+    const bottom = selected.getBoundingClientRect().bottom - features.getBoundingClientRect().bottom
+    if (bottom > 0) features.scrollTop += Math.ceil(bottom) + 5
+  }
+  new ResizeObserver(keepSelectionVisible).observe(features)
+  keepSelectionVisible()
+  window.addEventListener('openai:set_globals', event => {
+    if (event.detail?.globals?.widgetState) restore(event.detail.globals.widgetState)
+  })
+  dark.addEventListener('change',render)
+  function setup(open) {
+    find('.overlay').hidden = !open
+    find('aside').inert = find('main').inert = open
+    find(open ? '[data-action=dismiss]' : '[data-action=setup]').focus()
+  }
+  root.addEventListener('click', event => {
+    const button = event.target.closest('button')
+    if (!button) return
+    const {page, action, view, list} = button.dataset
+    if (action === 'setup' || action === 'dismiss') return setup(action === 'setup')
+    if (page || action === 'back') state.page = page || 'Workspace'
+    if (view) state.pane = view
+    if (list) state.list = list
+    if (action === 'theme') state.theme = isDark() ? 'light' : 'dark'
+    if (action === 'menu') state.menu = 'open'
+    if (action === 'close' || page) state.menu = 'closed'
+    render()
+    if (action === 'menu') find('[data-action=close]').focus()
+    if ((page || action === 'close') && find('aside').offsetWidth === 0) find('[data-action=menu]').focus()
+    window.openai?.setWidgetState?.({modelContent:{destination:state.page},privateContent:state}).catch(() => {})
+  })
+  root.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return
+    if (!find('.overlay').hidden) setup(false)
+    else if (find('[data-action=close]').offsetWidth) find('[data-action=close]').click()
+  })
+  if (globalThis.Tweak) {
+    const options = {height:34}
+    const tweak = new Tweak({container:find('nav'), onChange:() => root.style.setProperty('--nav-height',options.height+'px')})
+    tweak.addSlider(options,'height',{label:'Row height',min:30,max:44,step:2,unit:'px'})
+  }
+})()
+</script>

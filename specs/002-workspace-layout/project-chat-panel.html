@@ -1,0 +1,555 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<div id="project-chat-preview" aria-label="Spec Manager workspace">
+<style>
+body:has(> #project-chat-preview) { margin:0 }
+#project-chat-preview {
+  --base:light-dark(#f8f8f8,#181818); --sheet:light-dark(#fff,#1f1f1f);
+  --text:light-dark(#3b3b3b,#ddd); --muted:light-dark(#60656a,#a9aeb4);
+  --edge:light-dark(#e5e5e5,#2e2e2e); --line:light-dark(#cecece,#414141);
+  --hover:light-dark(#ececee,#2a2b2c); --blue:light-dark(#005fb8,#4daafc);
+  --selected:light-dark(#e4f1ff,#04395e); --wash:light-dark(#eff7ff,#103149);
+  --action:light-dark(#005fb8,#0078d4); --ok:light-dark(#13745d,#4ac9b0);
+  --space:12px; --dock:360px; --bar:49px;
+  container:preview / inline-size; color:var(--text); background:var(--base);
+  font:13px/1.48 "Segoe UI",system-ui,sans-serif; text-align:left; overflow:clip;
+}
+#project-chat-preview * {box-sizing:border-box;min-width:0;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#project-chat-preview :is(h1,h2,h3,p,form) {margin:0}
+#project-chat-preview :is(button,textarea,select) {font:inherit;color:inherit;border:0;background:transparent;margin:0;padding:0}
+#project-chat-preview button {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:31px;border-radius:6px}
+#project-chat-preview button:hover:enabled {background:var(--hover)}
+#project-chat-preview :is(button,select,summary,input):enabled,#project-chat-preview summary {cursor:pointer}
+#project-chat-preview :focus-visible {outline:2px solid var(--blue);outline-offset:-2px}
+#project-chat-preview [hidden] {display:none!important}
+#project-chat-preview svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+#project-chat-preview .row {display:flex;align-items:center;gap:8px}
+#project-chat-preview .end {margin-left:auto}
+#project-chat-preview :is(.hint,time) {font-size:11.5px;color:var(--muted)}
+#project-chat-preview .icon {width:32px;flex:none;color:var(--muted)}
+#project-chat-preview .icon svg {width:17px;height:17px}
+#project-chat-preview .primary {background:var(--action);color:white;font-size:12px;font-weight:600;padding:0 12px}
+#project-chat-preview .primary:enabled:hover {background:color-mix(in srgb,var(--action),black 9%)}
+#project-chat-preview .shell {position:relative;display:flex;height:732px;isolation:isolate}
+#project-chat-preview .sidebar {width:clamp(208px,16.6cqw,264px);background:var(--base);border-right:1px solid var(--edge);flex:none;display:flex;flex-direction:column}
+#project-chat-preview .brand {margin:10px;background:var(--hover);border-radius:6px;padding:8px;line-height:1.35}
+#project-chat-preview .brand svg:first-child {height:30px;width:30px;stroke:none}
+#project-chat-preview .brand strong {font-size:14px}
+#project-chat-preview .nav {flex:1;overflow:auto;border-block:1px solid var(--edge)}
+#project-chat-preview .nav section,#project-chat-preview .tools {padding:10px}
+#project-chat-preview .nav section+section {border-top:1px solid var(--edge)}
+#project-chat-preview .entry {padding:6px 7px;border-radius:5px;font-size:12.5px}
+#project-chat-preview .entry svg {color:var(--muted);width:15px}
+#project-chat-preview .tree {border-left:1px solid var(--line);margin:2px 0 4px 13px;padding-left:6px}
+#project-chat-preview .tree .entry {gap:6px}
+#project-chat-preview .current {background:var(--selected);box-shadow:inset 2px 0 var(--blue);font-weight:600}
+#project-chat-preview .id {font:11px Consolas,monospace;color:var(--muted)}
+#project-chat-preview .current .id {color:inherit}
+#project-chat-preview .switch {padding:3px;background:var(--hover);border-radius:7px;display:flex}
+#project-chat-preview .switch button {flex:1;font-size:12px;min-height:29px}
+#project-chat-preview .switch button[aria-pressed=true] {background:var(--sheet);box-shadow:0 1px 3px #0001;font-weight:600}
+#project-chat-preview .scope {margin:9px 6px}
+#project-chat-preview .active-chat {background:var(--hover);font-weight:600}
+#project-chat-preview .active-chat svg,#project-chat-preview .blue {color:var(--blue)}
+#project-chat-preview .tools .hint {padding:0 7px 5px}
+#project-chat-preview .main {flex:1;display:grid;grid-template-rows:var(--bar) minmax(0,1fr)}
+#project-chat-preview .titlebar {gap:10px;padding:0 12px 0 17px;border-bottom:1px solid var(--edge);white-space:nowrap}
+#project-chat-preview .project {color:var(--muted)}
+#project-chat-preview .layers {padding:5px;background:var(--action);color:white;border-radius:7px}
+#project-chat-preview h1 {font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+#project-chat-preview .status {font-size:12px;color:var(--muted);padding:1px 7px;background:var(--sheet);border:1px solid var(--edge);border-radius:5px}
+#project-chat-preview .right {gap:4px}
+#project-chat-preview .framework {margin-right:6px;color:var(--muted);font-size:12.5px}
+#project-chat-preview .toggle {color:var(--text)}
+#project-chat-preview .toggle[aria-expanded=true] {background:var(--selected);color:var(--blue);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--blue) 36%,transparent)}
+#project-chat-preview .toggle svg {width:19px;height:19px}
+#project-chat-preview .body {position:relative;display:flex;overflow:clip}
+#project-chat-preview .workspace {container:work / inline-size;flex:1;display:flex;flex-direction:column;gap:var(--space);padding:var(--space)}
+#project-chat-preview .panel {background:var(--sheet);border:1px solid var(--edge);border-radius:9px;box-shadow:0 1px 3px #0000000b;overflow:hidden}
+#project-chat-preview .workflow {padding:12px 16px;gap:18px;flex:none;white-space:nowrap}
+#project-chat-preview .stages {flex:1;gap:9px;font-size:12px;color:var(--muted)}
+#project-chat-preview .stages span {gap:6px}
+#project-chat-preview .stages i {flex:1;height:1px;background:var(--edge)}
+#project-chat-preview .stages i.done {background:color-mix(in srgb,var(--ok) 42%,transparent)}
+#project-chat-preview .stages b {font-size:11px;font-weight:500;display:grid;place-items:center;width:20px;height:20px;border:1px solid var(--line);border-radius:100%}
+#project-chat-preview .stages svg {width:13px}
+#project-chat-preview .stages .done b {background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok);border:0}
+#project-chat-preview .stages strong {color:var(--blue)}
+#project-chat-preview .stages strong b {background:var(--action);color:white;border:0;box-shadow:0 0 0 3px var(--wash)}
+#project-chat-preview .compact,#project-chat-preview .mobile,#project-chat-preview .menu {display:none}
+#project-chat-preview .panes {flex:1;min-height:0;display:grid;grid-template-columns:minmax(269px,36fr) minmax(0,64fr);gap:var(--space)}
+#project-chat-preview :is(.stack,.thread,.reader) {display:flex;flex-direction:column;min-height:0}
+#project-chat-preview .stack {gap:var(--space)}
+#project-chat-preview .thread {flex:1}
+#project-chat-preview .head {padding:0 13px;min-height:46px;border-bottom:1px solid var(--edge);flex:none}
+#project-chat-preview .head>svg {color:var(--muted)}
+#project-chat-preview .head strong {font-weight:600}
+#project-chat-preview .context {background:var(--wash);border-bottom:1px solid color-mix(in srgb,var(--blue) 34%,transparent);padding:10px 14px;font-size:13px}
+#project-chat-preview .context summary {font-size:12px;font-weight:600;list-style:none}
+#project-chat-preview .context[open] summary {margin-bottom:8px}
+#project-chat-preview .context[open] summary>svg:last-child {transform:rotate(180deg)}
+#project-chat-preview .scroll {overflow:auto;flex:1;overscroll-behavior:contain}
+#project-chat-preview .feed {padding:16px 15px;font-size:13.5px;overflow-wrap:anywhere}
+#project-chat-preview .msg {display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px}
+#project-chat-preview .msg+.msg {margin-top:21px}
+#project-chat-preview .avatar {height:24px;display:grid;place-items:center;border-radius:50%;background:var(--hover);font-size:11px}
+#project-chat-preview .agent {color:var(--blue);background:var(--wash);border-radius:6px}
+#project-chat-preview .msg strong {font-size:12.5px;font-weight:600;min-height:24px}
+#project-chat-preview time {font-weight:400}
+#project-chat-preview .msg p {margin-top:4px;white-space:pre-line}
+#project-chat-preview .msg p+p {margin-top:10px}
+#project-chat-preview .composer {padding:10px 11px;border-color:var(--line);flex:none}
+#project-chat-preview .composer:focus-within {border-color:var(--blue)}
+#project-chat-preview textarea {display:block;resize:none;width:100%;height:54px;padding:2px;font-size:14px;outline:0}
+#project-chat-preview textarea::placeholder {color:var(--muted)}
+#project-chat-preview .send {width:32px;padding:0}
+#project-chat-preview .send:disabled {opacity:.48}
+#project-chat-preview .reader {container:reader / inline-size}
+#project-chat-preview .tabs {gap:18px}
+#project-chat-preview .tabs button {min-height:46px;border-radius:0;font-size:13px;border-bottom:2px solid transparent;padding:2px 0 0;color:var(--muted)}
+#project-chat-preview .tabs button[aria-pressed=true] {border-color:var(--blue);color:var(--blue);font-weight:600}
+#project-chat-preview .page {padding:19px 16px 32px}
+#project-chat-preview code {font:12px/1.5 Consolas,monospace;color:var(--muted);overflow-wrap:anywhere}
+#project-chat-preview h2 {font-size:clamp(20px,4.1cqw,25px);line-height:1.21;letter-spacing:-.6px;margin:9px 0 14px;font-weight:650}
+#project-chat-preview .progress {font-size:12px;color:var(--muted)}
+#project-chat-preview progress {height:5px;width:76px;border:0;border-radius:4px;overflow:hidden;appearance:none;background:var(--edge);accent-color:var(--ok)}
+#project-chat-preview progress::-webkit-progress-bar {background:var(--edge)}
+#project-chat-preview progress::-webkit-progress-value {background:var(--ok)}
+#project-chat-preview .phase {margin-top:23px;letter-spacing:.6px;font-size:11px;font-weight:650;color:var(--blue);text-transform:uppercase}
+#project-chat-preview .phase:after {content:"";height:1px;flex:1;background:var(--edge)}
+#project-chat-preview h3 {font-size:17px;margin:5px 0 10px;letter-spacing:-.35px;font-weight:600}
+#project-chat-preview .task {padding:8px 9px;margin:1px -9px;align-items:baseline;gap:9px;border-left:3px solid transparent;border-radius:5px;font-size:13.5px}
+#project-chat-preview .task input {accent-color:var(--ok);width:15px;height:15px;flex:none;margin:0;align-self:flex-start;margin-top:2px}
+#project-chat-preview .task code {font-size:11px;flex:none}
+#project-chat-preview .pin {background:var(--wash);border-color:var(--blue)}
+#project-chat-preview .pin code {color:var(--blue);font-weight:600}
+#project-chat-preview .footer {padding:8px 12px;border-top:1px solid var(--edge);gap:14px}
+#project-chat-preview .history {border-top:1px solid var(--edge);padding-top:12px;margin-top:18px;font-size:12px}
+#project-chat-preview .dock {width:min(var(--dock),34cqw);padding:var(--space) var(--space) var(--space) 0;flex:none;background:var(--base)}
+#project-chat-preview .dock .head {min-height:57px;gap:9px}
+#project-chat-preview .dock .head strong {font-size:14px}
+#project-chat-preview .project-icon {display:grid;place-items:center;width:30px;height:30px;border-radius:7px;color:var(--blue);background:var(--wash)}
+#project-chat-preview .project-icon svg {width:18px;height:18px}
+#project-chat-preview .dock .thread {border-color:color-mix(in srgb,var(--blue) 21%,var(--edge))}
+#project-chat-preview .threads {padding:5px 10px 5px 15px;border-bottom:1px solid var(--edge)}
+#project-chat-preview .threads select {font-size:12.5px;font-weight:600;max-width:80%;color:var(--text);background:var(--sheet);cursor:pointer}
+#project-chat-preview .backdrop {display:none}
+#project-chat-preview .dock .composer .hint {color:var(--blue);font-weight:500}
+#project-chat-preview .dock .feed {padding-top:19px}
+#project-chat-preview .empty {padding:28px 10px;text-align:center;color:var(--muted)}
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes project-slide {from {opacity:.25;transform:translateX(30px)}}
+  #project-chat-preview .dock {animation:project-slide .19s ease-out}
+}
+@container work (max-width:880px) {
+  #project-chat-preview .stages {gap:4px;font-size:11px}
+  #project-chat-preview .stages .row {gap:4px}
+  #project-chat-preview .workflow {padding-inline:11px;gap:10px}
+}
+@container work (max-width:758px) {
+  #project-chat-preview .stages {display:none}
+  #project-chat-preview .compact {display:flex;flex:1;color:var(--blue);font-weight:600}
+  #project-chat-preview .panes {grid-template-columns:minmax(245px,41fr) minmax(0,59fr)}
+}
+@container reader (max-width:475px) {
+  #project-chat-preview .reader .head>svg,#project-chat-preview .reader .file-tools {display:none}
+  #project-chat-preview .tabs {width:100%;justify-content:space-between;gap:4px}
+  #project-chat-preview .tabs button {font-size:12px}
+}
+@container reader (max-width:330px) {
+  #project-chat-preview .footer .hint {font-size:11px}
+  #project-chat-preview .footer {gap:8px;padding-inline:9px}
+  #project-chat-preview .page {padding-inline:13px}
+  #project-chat-preview .tabs button {font-size:11.5px}
+}
+@container preview (max-width:1179px) {
+  #project-chat-preview .sidebar {display:none;position:absolute;inset:0 auto 0 0;width:min(280px,88%);z-index:4;box-shadow:4px 0 22px #0003}
+  #project-chat-preview .menu {display:inline-flex}
+  #project-chat-preview .shell[data-menu] .sidebar {display:flex}
+  #project-chat-preview .shell[data-menu] .menu-shade {display:block;position:absolute;inset:0;background:#0004;z-index:3}
+  #project-chat-preview .titlebar {padding-inline:9px}
+}
+@container preview (max-width:959px) {
+  #project-chat-preview .dock {position:absolute;z-index:2;inset:0 0 0 auto;width:min(100%,var(--dock));padding:var(--space);border-left:1px solid var(--edge);box-shadow:-6px 0 22px #0002}
+  #project-chat-preview .shell[data-open] .backdrop {display:block;position:absolute;inset:0;background:light-dark(#17233226,#0005);z-index:1}
+}
+@container preview (max-width:880px) {
+  #project-chat-preview .mobile {display:flex;flex:none}
+  #project-chat-preview .panes {grid-template-columns:minmax(0,1fr)}
+  #project-chat-preview .panes[data-pane=feature] .reader,#project-chat-preview .panes[data-pane=docs] .feature {display:none}
+}
+@container preview (max-width:680px) {
+  #project-chat-preview .project,#project-chat-preview .framework {display:none}
+  #project-chat-preview .workspace {--space:9px}
+  #project-chat-preview .titlebar {gap:6px}
+}
+@container preview (max-width:480px) {
+  #project-chat-preview .dock {width:100%;border:0;--space:9px}
+  #project-chat-preview .status,#project-chat-preview .layers {display:none}
+  #project-chat-preview .titlebar {gap:3px;padding-inline:5px}
+  #project-chat-preview h1 {font-size:13px}
+  #project-chat-preview .workflow {padding:9px;gap:6px}
+  #project-chat-preview .workflow .primary {padding-inline:8px}
+  #project-chat-preview .compact {font-size:12px;gap:5px}
+}
+@media (pointer:coarse) {
+  #project-chat-preview :is(.titlebar,.dock,.composer) button {min-height:44px;min-width:44px}
+  #project-chat-preview textarea {font-size:16px}
+}
+</style>
+<div class="shell">
+  <div class="menu-shade" hidden></div>
+  <aside class="sidebar" aria-label="Project navigation">
+    <div class="brand row">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#a5b6fa"/><path fill="#17213c" d="M6 11 11 6h15l-4 5h-9l13 6v4l-5 5H6l4-5h9L6 15Z"/><path fill="#354e95" d="M6 11h7l13 6v4h-7L6 15Z"/></svg>
+      <div><strong>Spec Manager</strong><div class="hint">GitHub Spec Kit</div></div>
+      <span class="end" data-icon="chevrons"></span>
+      <button class="menu icon" aria-label="Close menu" data-icon="x"></button>
+    </div>
+    <div class="nav">
+      <section>
+        <div class="row entry"><strong>Features</strong><span class="end" data-icon="sliders"></span><span data-icon="plus"></span></div>
+        <details open><summary class="row entry"><span data-icon="down"></span><span data-icon="folder"></span><strong>Workspace</strong></summary>
+          <div class="tree">
+            <div class="row entry current"><span class="id">002</span>Workspace layout</div>
+            <div class="row entry"><span class="id">006</span>Feature management</div>
+            <div class="row entry"><span class="id">008</span>Conversations</div>
+            <div class="row entry"><span class="id">011</span>Document workspace</div>
+          </div>
+        </details>
+      </section>
+      <section>
+        <div class="switch" data-switch="list"><button aria-pressed="true"><span data-icon="chat"></span>Chats</button><button aria-pressed="false"><span data-icon="file"></span>Reviews</button></div>
+        <div class="row hint scope">002 · Workspace layout<span class="end" data-icon="plus"></span></div>
+        <div id="pc-chats">
+          <div class="row entry"><span data-icon="chat"></span>General</div>
+          <div class="row entry active-chat"><span data-icon="chat"></span>T003 · Task discussion</div>
+          <div class="row entry"><span data-icon="chat"></span>Reader on mobile</div>
+        </div>
+        <div id="pc-reviews" hidden><div class="entry hint">No pending reviews</div></div>
+      </section>
+    </div>
+    <div class="tools">
+      <div class="hint">Codex · Ready</div>
+      <div class="row entry"><span data-icon="flow"></span>Workflows</div>
+      <div class="row entry"><span data-icon="layers"></span>Skills</div>
+      <div class="row entry"><span data-icon="git"></span>Git</div>
+      <div class="row entry"><span data-icon="box"></span>Framework &amp; dependencies</div>
+      <div class="row entry"><span data-icon="sliders"></span>Settings</div>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="titlebar row">
+      <button class="menu icon" data-icon="menu" aria-label="Open menu"></button>
+      <span class="layers" data-icon="layers"></span>
+      <span class="project row">Spec Manager<span data-icon="next"></span></span>
+      <h1>002-workspace-layout</h1><span class="status">● &nbsp;Draft</span>
+      <div class="right end row">
+        <span class="framework">GitHub Spec Kit</span>
+        <button class="theme icon" aria-label="Switch theme"></button>
+        <button class="toggle icon" aria-label="Open project chat" aria-controls="pc-project" aria-expanded="false" data-icon="project"></button>
+      </div>
+    </header>
+    <div class="body">
+      <div class="workspace">
+        <div class="row workflow panel">
+          <div class="row stages">
+            <span class="row done"><b data-icon="check"></b>Constitution</span><i class="done"></i>
+            <span class="row done"><b data-icon="check"></b>Specify</span><i class="done"></i>
+            <strong class="row"><b>3</b>Review</strong><i></i>
+            <span class="row"><b>4</b>Refine</span><i></i>
+            <span class="row"><b>5</b>Plan</span><i></i>
+            <span class="row"><b>6</b>Tasks</span><i></i>
+            <span class="row"><b>7</b>Implement</span>
+          </div>
+          <span class="compact row">3 · Review <span data-icon="down"></span></span>
+          <button class="primary" data-review>Review specification<span data-icon="arrow"></span></button>
+        </div>
+        <div class="mobile switch" data-switch="pane"><button aria-pressed="true">Chat</button><button aria-pressed="false">Documents</button></div>
+        <div class="panes" data-pane="feature">
+          <section class="stack feature" aria-label="Feature discussion">
+            <div class="panel thread">
+              <div class="head row"><span data-icon="chat"></span><strong>Discussion · T003</strong><span data-icon="down"></span><span class="end" data-icon="sliders"></span></div>
+              <details class="context" open>
+                <summary class="row"><span class="blue" data-icon="link"></span>tasks.md · T003<span class="end" data-icon="down"></span></summary>
+                Implement pane resizing and narrow navigation with responsive rules in <code>src/style.css</code>
+              </details>
+              <div class="scroll feed" role="log" aria-label="Feature messages">
+                <div class="msg"><span class="avatar">Y</span><div><strong class="row">You <time>10:20 AM</time></strong>
+                  <p>What happens to my draft when I switch to Documents on a phone?</p></div></div>
+                <div class="msg"><span class="avatar agent" data-icon="spark"></span><div><strong class="row">Codex <time>10:21 AM</time></strong>
+                  <p>Your draft stays in the task discussion. Open Documents to read the file, then switch back to Chat to finish your reply.</p>
+                  <p>Each conversation keeps its own draft.</p></div></div>
+              </div>
+            </div>
+            <form class="panel composer">
+              <textarea aria-label="Feature reply" placeholder="Reply to Codex…"></textarea>
+              <div class="row hint"><span data-icon="spark"></span>Native model · Native effort<button class="end primary send" data-icon="up" aria-label="Send feature reply" disabled></button></div>
+            </form>
+          </section>
+          <section class="panel reader" aria-label="Feature documents">
+            <div class="head row">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h5"/></svg>
+              <div class="tabs row" data-switch="file"><button aria-pressed="false">Specification</button><button aria-pressed="false">Plan</button><button aria-pressed="true">Tasks</button><button aria-pressed="false">Changes</button></div>
+              <div class="row end file-tools"><span data-icon="search"></span></div>
+            </div>
+            <div class="scroll page">
+              <code data-path>specs/002-workspace-layout/tasks.md</code>
+              <h2>Workspace navigation and preferences</h2>
+              <div data-doc hidden><div class="phase row">User story 1</div><h3>Navigate across panes</h3><p>Keep my place in the conversation and the document while I check project tools.</p><div class="phase row">User story 2</div><h3>Personalize future sessions</h3><p>Use the saved theme and default agent when opening a new workspace.</p></div>
+              <div data-doc hidden><div class="phase row">Step 1</div><h3>Navigate across panes</h3><p>Keep the header and workflow above the scrolling conversation and document.</p><div class="phase row">Step 2</div><h3>Personalize future sessions</h3><p>Load preferences at startup and apply the selected palette to the entire workspace.</p></div>
+              <div data-doc>
+                <div class="row progress"><span data-count></span><progress max="6" value="2" aria-label="Task progress"></progress></div>
+                <div class="phase row">Phase 1</div><h3>Foundation</h3>
+                <label class="row task"><input type="checkbox" checked><code>T001</code>Provide shared navigation and panel controls</label>
+                <div class="phase row">Phase 2 &nbsp; · &nbsp; User story 1</div><h3>Navigate across panes</h3>
+                <label class="row task"><input type="checkbox" checked><code>T002</code>Synchronize the sidebar and header with project selection</label>
+                <label class="row task pin"><input type="checkbox"><code>T003</code>Implement pane resizing and narrow navigation with responsive rules in src/style.css</label>
+                <div class="phase row">Phase 3 &nbsp; · &nbsp; User story 2</div><h3>Personalize future sessions</h3>
+                <label class="row task"><input type="checkbox"><code>T004</code>Keep keyboard focus visible in both themes</label>
+                <label class="row task"><input type="checkbox"><code>T005</code>Apply the saved theme to dialogs and panes</label>
+                <div class="phase row">Phase 4</div><h3>Regression coverage</h3>
+                <label class="row task"><input type="checkbox"><code>T006</code>Verify switching pages and resizing panes</label>
+              </div>
+              <div data-doc hidden><h3>Working tree</h3><p>No changes to this feature.</p></div>
+              <details class="history"><summary>Revision history and changes</summary><p>Initial draft · Today</p></details>
+            </div>
+            <div class="row footer"><span class="hint" data-status>0 unresolved · Draft</span><button class="end" data-comment><span data-icon="chat"></span>Comment</button><button class="primary" data-approve><span data-icon="check"></span><span>Approve</span></button></div>
+          </section>
+        </div>
+      </div>
+      <div class="backdrop"></div>
+      <aside class="stack dock" id="pc-project" aria-label="Project chat" hidden>
+        <div class="panel thread">
+          <div class="head row">
+            <span class="project-icon" data-icon="project"></span>
+            <div><strong>Project chat</strong><div class="hint">Spec Manager</div></div>
+            <button class="end icon" data-close aria-label="Close project chat" data-icon="x"></button>
+          </div>
+          <div class="threads row">
+            <select aria-label="Project conversation"><option>Release planning</option><option>General</option></select>
+            <button class="icon end" data-new aria-label="New project conversation" data-icon="plus"></button>
+          </div>
+          <div class="scroll feed" role="log" aria-label="Project messages">
+            <div class="msg"><span class="avatar">Y</span><div><strong class="row">You <time>9:42 AM</time></strong>
+              <p>Which features should I test together before the next release?</p></div></div>
+            <div class="msg"><span class="avatar agent" data-icon="spark"></span><div><strong class="row">Codex <time>9:43 AM</time></strong>
+              <p>Start with <b>Workspace layout</b>, <b>Conversations</b> and <b>Document workspace</b>. They all affect how you move between a chat and a file.</p>
+              <p>Leave a draft in a task discussion, open the plan, then ask a question in project chat.</p>
+              <p>When you close the panel, check that the draft and your place in the plan are still there.</p>
+            </div></div>
+          </div>
+        </div>
+        <form class="panel composer">
+          <textarea aria-label="Project message" placeholder="Ask about this project…"></textarea>
+          <div class="row hint"><span data-icon="layers"></span>Spec Manager<button class="end primary send" data-icon="up" aria-label="Send project message" disabled></button></div>
+        </form>
+      </aside>
+    </div>
+  </div>
+</div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('project-chat-preview')
+  const one = selector => root.querySelector(selector)
+  const all = selector => [...root.querySelectorAll(selector)]
+  const paths = {
+    project:'M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 2-2ZM7.5 8h9m-9 4h6',
+    chat:'M5 3h14q2 0 2 2v11q0 2-2 2H8l-5 4V5q0-2 2-2Z',
+    layers:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
+    down:'m6 9 6 6 6-6',next:'m9 6 6 6-6 6',chevrons:'m8 9 4-4 4 4m-8 6 4 4 4-4',
+    check:'m5 12 4 4L19 6',x:'m6 6 12 12M18 6 6 18',plus:'M12 5v14M5 12h14',
+    arrow:'M4 12h16m-7-7 7 7-7 7',up:'M12 20V4m-7 7 7-7 7 7',
+    menu:'M4 6h16M4 12h16M4 18h16',folder:'M3 5h7l2 3h9v12H3Z',
+    file:'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h5',
+    link:'M9 12h6m-5-5H7a5 5 0 1 0 0 10h3m4 0h3a5 5 0 0 0 0-10h-3',
+    sliders:'M3 7h8m4 0h6M3 17h3m4 0h11M15 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M10 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+    flow:'M3 3h7v7H3zM14 14h7v7h-7zM6 10v4q0 3 3 3h5',
+    git:'M6 3v12m0 0a3 3 0 1 1 0 6 3 3 0 1 1 0-6Zm3 3q9-1 9-9m0 0a3 3 0 1 1 0-6 3 3 0 1 1 0 6Z',
+    box:'m2 14 4-9h12l4 9v5H2zM2 14h20M6 16.5h1',
+    search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
+    spark:'m10 5 2.2 6L18 13l-5.8 2.2L10 21l-2.2-5.8L2 13l5.8-2ZM18 2v6m-3-3h6',
+    sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+    moon:'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z'
+  }
+  function icon(el, name) {
+    el.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>'
+  }
+  all('[data-icon]').forEach(el => icon(el, el.dataset.icon))
+  all('button,summary,select,input').forEach(el => el.classList.add('cursor-interaction'))
+  const shell = one('.shell'), toggle = one('.toggle'), dock = one('.dock')
+  const theme = one('.theme'), menu = one('.titlebar .menu')
+  const media = matchMedia('(prefers-color-scheme: dark)')
+  const design = { width:360, showLabel:false }
+  let appearance = '', file = 2, pane = 0, list = 0
+  const approved = [false,false,false,false], positions = [0,0,0,0]
+  const standalone = window === window.top
+  if (standalone) shell.style.height = '100dvh'
+  function save() {
+    window.openai?.setWidgetState?.({
+      modelContent:{theme:appearance || 'auto',document:['Specification','Plan','Tasks','Changes'][file]},
+      privateContent:{appearance,file,pane,list,checked:all('.task input').map(box=>box.checked),approved}
+    })?.catch(()=>{})
+  }
+  function label(el,text) {
+    el.setAttribute('aria-label',text)
+    if (standalone) el.title = text
+    else el.dataset.tooltip = text
+  }
+  function dark() { return appearance ? appearance === 'dark' : media.matches }
+  function paintTheme() {
+    root.style.colorScheme = dark() ? 'dark' : 'light'
+    label(theme, dark() ? 'Switch to light theme' : 'Switch to dark theme')
+    icon(theme, dark() ? 'sun' : 'moon')
+  }
+  theme.onclick = () => {appearance = dark() ? 'light' : 'dark'; paintTheme(); save()}
+  media.addEventListener('change',paintTheme)
+  function updateAccess() {
+    const overlay = !dock.hidden && getComputedStyle(dock).position === 'absolute'
+    one('.workspace').inert = overlay
+    one('.sidebar').inert = overlay
+    menu.disabled = overlay
+    if (shell.hasAttribute('data-menu') && !menu.getClientRects().length) showMenu(false)
+  }
+  new ResizeObserver(updateAccess).observe(root)
+  function showDock(open) {
+    dock.hidden = !open
+    shell.toggleAttribute('data-open',open)
+    toggle.setAttribute('aria-expanded',String(open))
+    label(toggle,open ? 'Hide project chat' : 'Open project chat')
+    updateAccess()
+    const target = open ? one('[data-close]') : toggle
+    target.focus({preventScroll:true})
+  }
+  label(toggle,'Open project chat')
+  toggle.onclick = () => showDock(dock.hidden)
+  one('[data-close]').onclick = one('.backdrop').onclick = () => showDock(false)
+  function showMenu(open) {
+    one('.menu-shade').hidden = !open
+    shell.toggleAttribute('data-menu',open)
+    one('.main').inert = open
+    ;(open ? one('.sidebar .menu') : menu).focus({preventScroll:true})
+  }
+  menu.onclick = () => showMenu(true)
+  one('.menu-shade').onclick = one('.sidebar .menu').onclick = () => showMenu(false)
+  document.addEventListener('keydown',e => {
+    if (e.defaultPrevented || e.key !== 'Escape') return
+    if (shell.hasAttribute('data-menu')) showMenu(false)
+    else if (!dock.hidden) showDock(false)
+    else return
+    e.preventDefault()
+  })
+  const page = one('.page')
+  function choose(group,index) {
+    all('[data-switch="'+group+'"] button').forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)))
+    if (group === 'list') {
+      list = index
+      one('#pc-chats').hidden = list === 1
+      one('#pc-reviews').hidden = list === 0
+    } else if (group === 'pane') {
+      pane = index
+      one('.panes').dataset.pane = pane ? 'docs' : 'feature'
+    } else {
+      positions[file] = page.scrollTop
+      file = index
+      all('[data-doc]').forEach((el,i)=>el.hidden = i !== file)
+      one('[data-path]').textContent = 'specs/002-workspace-layout/' + ['spec.md','plan.md','tasks.md',''][file]
+      one('.footer').hidden = file === 3
+      page.scrollTop = positions[file]
+      showStatus()
+    }
+  }
+  all('[data-switch]').forEach(group => [...group.children].forEach((button,index) => {
+    button.onclick = () => {choose(group.dataset.switch,index);save()}
+  }))
+  function showStatus() {
+    one('[data-status]').textContent = '0 unresolved · ' + (approved[file] ? 'Approved' : 'Draft')
+    one('[data-approve] span:last-child').textContent = approved[file] ? 'Reopen' : 'Approve'
+  }
+  one('[data-approve]').onclick = () => {approved[file] = !approved[file]; showStatus(); save()}
+  one('[data-review]').onclick = () => {choose('pane',1);choose('file',0);save()}
+  one('[data-comment]').onclick = () => {choose('pane',0);one('.feature textarea').focus();save()}
+  function count() {
+    const value = all('.task input:checked').length
+    one('progress').value = value
+    one('[data-count]').textContent = value+' of 6 tasks complete'
+  }
+  all('.task input').forEach(box => box.onchange = () => {count();save()})
+
+  // Keep example messages and drafts in this preview only.
+  all('.composer').forEach(form => {
+    const input = form.querySelector('textarea'), send = form.querySelector('button')
+    const feed = form.parentElement.querySelector('.feed')
+    input.oninput = () => send.disabled = !input.value.trim()
+    input.onkeydown = e => {
+      if (e.key==='Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault()
+        if (!send.disabled) form.requestSubmit()
+      }
+    }
+    form.onsubmit = e => {
+      e.preventDefault()
+      if (!input.value.trim()) return
+      const entry = one('.feature .msg').cloneNode(true)
+      entry.querySelector('time').textContent = 'Just now'
+      entry.querySelector('p').textContent = input.value.trim()
+      feed.querySelector('.empty')?.remove()
+      feed.append(entry)
+      input.value = ''
+      input.oninput()
+      feed.scrollTop = feed.scrollHeight
+      input.focus()
+    }
+  })
+  const field = one('.dock textarea'), picker = one('.threads select'), feed = one('.dock .feed')
+  const discussions = []
+  let selected = 0
+  function switchThread(next) {
+    discussions[selected] = {messages:[...feed.children],draft:field.value,top:feed.scrollTop}
+    selected = picker.selectedIndex = next
+    const data = discussions[next]
+    const empty = document.createElement('div')
+    empty.className = 'empty'
+    empty.textContent = 'Start a conversation about Spec Manager.'
+    feed.replaceChildren(...(data?.messages || [empty]))
+    field.value = data?.draft || ''
+    field.oninput()
+    feed.scrollTop = data?.top || 0
+  }
+  picker.onchange = () => switchThread(picker.selectedIndex)
+  one('[data-new]').onclick = () => {
+    picker.add(new Option('New chat ' + (picker.length-1)))
+    switchThread(picker.length-1)
+    field.focus()
+  }
+  function restore(snapshot) {
+    const data = snapshot?.privateContent || {}
+    appearance = ['dark','light'].includes(data.appearance) ? data.appearance : ''
+    const valid = (x,n,fallback) => Number.isInteger(x) && x>=0 && x<n ? x : fallback
+    all('.task input').forEach((box,i)=>box.checked = typeof data.checked?.[i]==='boolean' ? data.checked[i] : i<2)
+    approved.forEach((_,i)=>approved[i] = data.approved?.[i] === true)
+    choose('pane',valid(data.pane,2,0))
+    choose('list',valid(data.list,2,0))
+    choose('file',valid(data.file,4,2))
+    count()
+    paintTheme()
+  }
+  restore(window.openai?.widgetState)
+  window.addEventListener('openai:set_globals',e=>{
+    if (e.detail?.globals && 'widgetState' in e.detail.globals) restore(e.detail.globals.widgetState)
+  })
+  function styleDock() {
+    root.style.setProperty('--dock',design.width+'px')
+    icon(toggle,'project')
+    toggle.style.width = design.showLabel ? 'auto' : ''
+    toggle.style.paddingInline = design.showLabel ? '8px' : ''
+    if (design.showLabel) toggle.append('Chat')
+  }
+  if (globalThis.Tweak) {
+    const controls = new Tweak({container:root,onChange:styleDock})
+    controls.addSlider(design,'width',{label:'Project chat width',min:320,max:440,step:8,unit:'px'})
+    controls.addToggle(design,'showLabel',{label:'Label chat button'})
+  }
+})()
+</script>

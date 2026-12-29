@@ -1,9 +1,50 @@
-import { rpc, usage, type Driver, type NativeMessage, type RunHost, type RunInput } from './agent-wire.ts'
+import { rpc, usage, type Driver, type MessageInput, type NativeMessage, type RunHost, type RunInput } from './agent-wire.ts'
+import { commandAction, type Action } from './agent-activity.ts'
+import { activityPath } from './repository.ts'
+
+function devinAction(root: string, call: NativeMessage): Action {
+  if (call.kind === 'execute') return commandAction(root, call.rawInput?.command)
+  const target = activityPath(root, call.locations?.[0]?.path)
+  switch (call.kind) {
+    case 'read': return { action: 'Read file', target }
+    case 'edit': return { action: 'Edit file', target }
+    case 'delete': return { action: 'Delete file', target }
+    case 'move': return { action: 'Move file', target }
+    case 'search': return { action: 'Search files', target }
+    case 'fetch': return { action: 'Fetch web page' }
+    default: return { action: 'Use tool', target }
+  }
+}
 
 export function devinDriver(input: RunInput, host: RunHost): Driver {
   const wire = rpc(host, true)
   let session = ''
   let prompting = false
+  let midTurnPrompts = false
+  let acceptsImages = false
+  let outstanding = 0
+  let outcome: NativeMessage | undefined
+  function finishPrompt() {
+    if (--outstanding || !outcome) return
+    usage(host, outcome.usage?.inputTokens, outcome.usage?.outputTokens)
+    host.finish(outcome.stopReason === 'end_turn' ? undefined : 'Devin stopped: ' + String(outcome.stopReason))
+  }
+  function sendPrompt({ images, prompt }: MessageInput, written?: (ok: boolean) => void) {
+    if (images?.length && !acceptsImages) return written?.(false)
+    const content = [
+      ...(images ?? []).map(image => ({ type: 'image', mimeType: image.mimeType, data: image.bytes.toString('base64') })),
+      ...(prompt ? [{ type: 'text', text: prompt }] : []),
+    ]
+    // Devin replies to every joined prompt at the end of the same run.
+    outstanding++
+    wire.call('session/prompt', { sessionId: session, prompt: content }, result => {
+      outcome = result
+      finishPrompt()
+    }, written && (() => {
+      host.event('Devin rejected a follow-up message.')
+      finishPrompt()
+    }), written)
+  }
   const skill = input.skills?.[0]
   const catalogs = new Map<string,NativeMessage[]>()
   let waiting: (() => void) | undefined
@@ -31,14 +72,16 @@ export function devinDriver(input: RunInput, host: RunHost): Driver {
     const previous = calls.get(update.toolCallId)
     return { title: update.title ?? previous?.title, rawInput: update.rawInput ?? previous?.rawInput,
       locations: update.locations ?? previous?.locations, kind: update.kind ?? previous?.kind,
-      content: update.content ?? previous?.content }
+      content: update.content ?? previous?.content, status: update.status ?? previous?.status }
   }
   return {
     args: ['--permission-mode', 'auto', 'acp', ...(input.model ? ['--model', input.model] : [])],
     start() {
       wire.call('initialize', { protocolVersion: 1, clientCapabilities: {}, clientInfo: { name: 'spec-manager', version: '1' } }, init => {
         if (init.protocolVersion !== 1) return host.finish('Unsupported Devin ACP protocol version.')
-        if (input.images?.length && !init.agentCapabilities?.promptCapabilities?.image)
+        midTurnPrompts = init.agentCapabilities?._meta?.['cognition.ai/midTurnPrompts'] === true
+        acceptsImages = !!init.agentCapabilities?.promptCapabilities?.image
+        if (input.images?.length && !acceptsImages)
           return host.finish('This Devin CLI does not support image prompts. Use an image-capable agent or send a text message.')
         const resume = !!input.session
         if (resume && !init.agentCapabilities?.loadSession && !init.agentCapabilities?.sessionCapabilities?.resume)
@@ -53,14 +96,7 @@ export function devinDriver(input: RunInput, host: RunHost): Driver {
           const prompt = () => withCatalog(() => {
             prompting = true
             host.settings(input.model || model)
-            const content = [
-              ...(input.images ?? []).map(image => ({ type: 'image', mimeType: image.mimeType, data: image.bytes.toString('base64') })),
-              ...(input.prompt ? [{ type: 'text', text: input.prompt }] : []),
-            ]
-            wire.call('session/prompt', { sessionId: session, prompt: content }, result => {
-              usage(host, result.usage?.inputTokens, result.usage?.outputTokens)
-              host.finish(result.stopReason === 'end_turn' ? undefined : 'Devin stopped: ' + String(result.stopReason))
-            })
+            sendPrompt(input)
           })
           const selectModel = () => {
             host.event('Session mode · ' + mode)
@@ -97,10 +133,14 @@ export function devinDriver(input: RunInput, host: RunHost): Driver {
       } else if (msg.id !== undefined && msg.method) wire.unsupported(msg.id)
       else if (prompting && p?.sessionId === session && msg.method === 'session/update') {
         const u = p.update
+        if (u.sessionUpdate === 'plan' && Array.isArray(u.entries))
+          host.currentStep?.(u.entries.find((step: NativeMessage) => step.status === 'in_progress')?.content)
         if (u.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text') host.text(u.content.text)
         if (u.sessionUpdate === 'tool_call' || u.sessionUpdate === 'tool_call_update') {
+          const details = toolDetails(u)
+          const status = ['failed', 'completed', 'pending'].includes(details.status) ? details.status : 'running'
+          host.event({ ...devinAction(input.cwd, details), status }, u.toolCallId)
           if (u.toolCallId) {
-            const details = toolDetails(u)
             if (u.status === 'completed' && details.kind === 'edit') {
               for (const item of details.content ?? []) {
                 if (item.type === 'diff' && typeof item.newText === 'string')
@@ -110,11 +150,17 @@ export function devinDriver(input: RunInput, host: RunHost): Driver {
             if (['completed','failed'].includes(u.status)) calls.delete(u.toolCallId)
             else calls.set(u.toolCallId,details)
           }
-          host.event('Tool · ' + (u.kind || 'action') + ' · ' + (u.status || 'started'))
-          for (const loc of u.locations ?? []) if (loc.path) host.event('File · ' + loc.path)
         }
         if (u.sessionUpdate === 'current_model_update') host.settings(u.currentModelId)
       }
+    },
+    get followUpUnavailable() {
+      if (!prompting) return 'Waiting for Devin to start the turn…'
+      if (!midTurnPrompts) return 'This Devin CLI cannot receive messages during a turn. Send your draft after it finishes.'
+    },
+    followUp(message, sent) {
+      if (!prompting || !midTurnPrompts) return sent(false)
+      sendPrompt(message, sent)
     },
     cancel() { clearTimeout(catalogTimer); waiting = undefined; if (session) wire.notify('session/cancel', { sessionId: session }) },
   }

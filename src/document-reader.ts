@@ -2,9 +2,12 @@
 import Token from 'markdown-it/lib/token.mjs'
 import { localFileLinks } from './repository-links'
 import { lineOffsets } from '../shared/specification'
+import { taskLinks, type TaskLink } from '../shared/task-threads'
+import { readerPanels } from './reader-panels'
+import type { ReviewComment } from '../shared/review'
 
 export type Passage = { start: number; end: number }
-type Block = Passage & { title: string; level: number; html: string }
+type Block = Passage & { title: string; level: number; html: string; titleHtml?: string; notes?: string; summary?: string }
 export const taskLine = /^(\s*(?:[-+*]|\d+[.)])\s+\[)([ xX])(\]\s+)/
 const md = new MarkdownIt({ html: false, linkify: false }).use(localFileLinks)
 const escape = md.utils.escapeHtml
@@ -16,6 +19,11 @@ const mapped = (text: string, start: number, length = text.length) =>
 md.core.ruler.disable('text_join')
 md.renderer.rules.text = (tokens, i) => {
   const t = tokens[i]
+  if (t.meta?.taskId) {
+    const id = t.meta.taskId
+    return '<span class="task-id">' + mapped(id, t.meta.start) + '</span>' +
+      mapped(t.content.slice(id.length), t.meta.start + id.length)
+  }
   return t.meta?.start === undefined ? escape(t.content) : mapped(t.content, t.meta.start, t.meta.length)
 }
 md.renderer.rules.text_special = md.renderer.rules.text
@@ -99,11 +107,35 @@ function checkbox(line: number, mark: string, label: string, editable: boolean) 
     (mark === ' ' ? '' : ' checked') + (editable ? '' : ' disabled') + '> '
 }
 
-export function renderDocument(source: string, sdd: boolean, editable: boolean) {
+// Style plain Spec Kit headings only. Keep the original title for section
+// selection, and map each visible run back to its exact Markdown position.
+function formatHeading(inline: Token, prefix?: string) {
+  const text = inline.children?.[0]
+  if (inline.children?.length !== 1 || text?.type !== 'text' || text.meta?.start === undefined) return
+  const title = text.content, start = text.meta.start
+  const phase = /^(Phase \d+): (?:(User Story \d+) - )?(.+?)(?: \(Priority: (P\d+)\))?$/di.exec(title)
+  if (phase?.indices) {
+    const positions = phase.indices
+    const part = (i: number) => mapped(phase[i], start + positions[i][0])
+    text.type = 'html_inline'
+    text.content = '<span class="phase-label">' + part(1) + (phase[2] ? ' · ' + part(2) : '') + '</span>' +
+      part(3) + (phase[4] ? ' <span class="phase-priority">' + part(4) + '</span>' : '')
+  } else if (prefix && title.startsWith(prefix) && title.length > prefix.length) {
+    text.content = title.slice(prefix.length)
+    text.meta = { start: start + prefix.length }
+  }
+}
+
+export function renderDocument(source: string, file: string, editable: boolean, discussions = false) {
   const offsets = lineOffsets(source), lines = source.split(/\r\n|\n|\r/)
-  if (sdd) return nativeBlocks(source, offsets, lines, editable)
+  if (/\.sdd$/i.test(file)) return { ...nativeBlocks(source, offsets, lines, editable), links: [] as TaskLink[] }
+  const name = file.split('/').at(-1)!.toLowerCase()
+  const taskFile = name === 'tasks.md'
   const env = {}
   const tokens = md.parse(source, env)
+  const panels = readerPanels(name, tokens, md, env, mapped)
+  const links = discussions ? taskLinks(source, tokens) : []
+  const byLine = new Map(links.map(task => [task.line, task.id]))
   const blocks: Block[] = []
   let tasks = 0, done = 0, from = 0
   let cells: { text: string; start: number }[] = [], column = 0
@@ -111,7 +143,28 @@ export function renderDocument(source: string, sdd: boolean, editable: boolean) 
     const block = blocks.at(-1)
     if (block) {
       block.end = end
-      block.html = md.renderer.render(tokens.slice(from, to), md.options, env)
+      const render = (start: number, stop: number) => md.renderer.render(tokens.slice(start, stop), md.options, env)
+      // Split only the opening title and the catalog's link preamble. Keep
+      // arbitrary Markdown in the flow and preserve its original source ranges.
+      if (from === 0 && block.level === 1) {
+        block.titleHtml = render(0, 3)
+        from = 3
+        if (taskFile && to >= 9 && tokens[3].type === 'paragraph_open' && tokens[6].type === 'paragraph_open' &&
+            /^\[Specification\]\(spec\.md\).*?\[Tasks\]\(tasks\.md\)/.test(tokens[4].content) &&
+            /\bsource notes\b/i.test(tokens[7].content)) {
+          block.notes = render(3, 9)
+          from = 9
+        } else if (panels) {
+          const start = from
+          while (from < to && tokens[from].type === 'paragraph_open' &&
+              /^(?:\*\*(?:Feature Branch|Branch|Created|Status|Date|Input|Spec)\b|\[Specification\]\(spec\.md\))/i.test(tokens[from+1].content))
+            from += 3
+          block.notes = render(start, from)
+        }
+      }
+      block.html = panels && block.level > 1
+        ? panels.section(block.title, block.level, tokens.slice(from, to), tokens[to + 1]?.content)
+        : render(from, to)
     }
     from = to
   }
@@ -141,6 +194,11 @@ export function renderDocument(source: string, sdd: boolean, editable: boolean) 
         const cell = cells[column++]
         if (cell && cell.text.trim() === token.content) mapInline(token, [cell.text], [cell.start], [0,1])
       } else mapInline(token, lines, offsets)
+      const previous = tokens[i - 1]
+      if (previous?.type === 'heading_open') formatHeading(token, i === 1 && previous.tag === 'h1' ?
+        (taskFile ? 'Tasks: ' : panels?.prefix) : undefined)
+      if (previous?.type === 'paragraph_open' && token.content.startsWith('**Checkpoint**'))
+        previous.attrJoin('class', 'checkpoint')
     }
     if ((token.type === 'fence' || token.type === 'code_block') && token.map) {
       const first = token.map[0] + (token.type === 'fence' ? 1 : 0)
@@ -155,23 +213,74 @@ export function renderDocument(source: string, sdd: boolean, editable: boolean) 
     if (token.type !== 'list_item_open' || !token.map) continue
     const line = token.map[0], match = taskLine.exec(lines[line])
     const inline = tokens[i + 2], first = inline?.children?.[0]
-    if (inline?.type === 'inline' && /^(?:\*\*|__|`)?(?:FR|NFR)-\d+\b/i.test(inline.content))
+    if (inline?.type === 'inline' && /^(?:\*\*|__|`)?(?:FR|NFR|SC)-\d+\b/i.test(inline.content))
       token.attrJoin('class', 'requirement-row')
     if (!match || inline?.type !== 'inline' || first?.type !== 'text' || !/^\[[ xX]\]\s/.test(first.content)) continue
+    token.attrJoin('class', 'task-row')
     tasks++
     if (match[2] !== ' ') done++
     // Map the unmodified inline token before replacing the checklist marker.
     mapInline(inline, lines, offsets)
     const removed = /^\[[ xX]\]\s+/.exec(first.content)![0].length
     first.content = first.content.slice(removed)
-    if (first.meta?.start !== undefined) first.meta = { start: first.meta.start + removed }
+    if (first.meta?.start !== undefined) first.meta = { start: first.meta.start + removed, taskId: /^T\d+\b/.exec(first.content)?.[0] }
     inline.meta = { checklist: true }
     const box = new Token('html_inline', '', 0)
     box.content = checkbox(line, match[2], inline.content.slice(3).trim(), editable)
+    const id = byLine.get(line)
+    if (id) token.attrSet('data-thread', id)
     inline.children!.unshift(box)
   }
   finish(tokens.length, source.length)
-  return { blocks, tasks, done }
+  if (panels && blocks[0]?.titleHtml) blocks[0].summary = panels.summary()
+  return { blocks, tasks, done, links }
+}
+
+// Split only the affected source runs. Each fragment keeps an exact source offset
+// so dragging through a highlight still produces a normal document selection.
+export function markReviewPassages(reader: HTMLElement, comments: ReviewComment[]) {
+  const active = comments.flatMap(c => c.position === null || c.status === 'Resolved' ? [] :
+    [{ id: c.id, start: c.position, end: c.position + c.excerpt.length }])
+  if (!active.length) return
+  const restore: (() => void)[] = []
+  for (const run of reader.querySelectorAll<HTMLElement>('[data-source-start]')) {
+    // Group headings are visually hidden in the structured reader.
+    if (run.closest('.reader-group')) continue
+    const text = run.textContent ?? ''
+    const start = Number(run.dataset.sourceStart)
+    const end = start + Number(run.dataset.sourceLength ?? text.length)
+    const matches = active.filter(c => c.start < end && c.end > start)
+    if (!matches.length || !text) continue
+    const cuts = new Set([start, end])
+    // Escapes and entities map to a single displayed character.
+    if (!run.dataset.sourceLength) for (const c of matches) {
+      cuts.add(Math.max(start, c.start))
+      cuts.add(Math.min(end, c.end))
+    }
+    const edges = [...cuts].sort((a,b) => a - b)
+    const parts = edges.slice(0,-1).map((from,i) => {
+      const to = edges[i+1]
+      const part = run.cloneNode(false) as HTMLElement
+      part.dataset.sourceStart = String(from)
+      part.textContent = text.slice(from - start, to - start)
+      const ids = matches.filter(c => c.start < to && c.end > from).map(c => c.id)
+      if (ids.length) {
+        part.dataset.reviewIds = ids.join(' ')
+        part.tabIndex = 0
+        part.setAttribute('role', 'button')
+        part.setAttribute('aria-haspopup', 'dialog')
+        part.setAttribute('aria-expanded', 'false')
+        part.title = ids.length === 1 ? 'Show comment' : 'Show comments'
+      }
+      return part
+    })
+    run.replaceWith(...parts)
+    restore.push(() => {
+      parts[0].replaceWith(run)
+      for (const part of parts.slice(1)) part.remove()
+    })
+  }
+  return () => restore.forEach(undo => undo())
 }
 
 export function renderedPassage(reader: HTMLElement, range: Range): Passage | undefined {

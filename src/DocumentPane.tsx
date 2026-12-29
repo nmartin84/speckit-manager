@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { BookOpen, Check, Code2, FileText, Pencil, Save } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { FileText, Pencil, Save } from 'lucide-react'
 import { api, ApiError, message, projectApi, type DocumentVersion } from './api'
 
-import { structuredSections } from '../shared/specification'
+import { Dialog } from './Dialog'
 import { DocumentReview } from './DocumentReview'
 
-import { renderDocument, taskLine } from './document-reader'
+import { taskLine } from './document-reader'
+import type { TaskThreads } from './task-threads'
 
 type Draft = { base: DocumentVersion; text: string }
 const drafts = new Map<string, Draft>()
@@ -19,17 +20,15 @@ window.addEventListener('beforeunload', (event) => {
   }
 })
 
-export function DocumentPane({ id, file, scope, reviewTarget, changed, opened }: { id: string; file: string; scope: string; reviewTarget?: { file: string }
-  changed(): void; opened(chat: string, scope: string, turn: string): void }) {
+export function DocumentPane({ id, file, scope, reviewMenu, reviewTarget, changed, opened, threads }: { id: string; file: string; scope: string; reviewTarget?: { file: string }; threads?: TaskThreads
+  reviewMenu: ReactNode; changed(): void; opened(chat: string, scope: string, turn: string): void }) {
   const url = projectApi(id) + '/document?path=' + encodeURIComponent(file)
   const remembered = drafts.get(url)
   const [disk, setDisk] = useState<DocumentVersion | null>(
     remembered?.base ?? null,
   )
   const [draft, setDraft] = useState<Draft | undefined>(remembered)
-  const [editing, setEditing] = useState(!!remembered)
-  const [outline, setOutline] = useState(false)
-  const [reviewing, setReviewing] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [missing, setMissing] = useState(false)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -37,10 +36,6 @@ export function DocumentPane({ id, file, scope, reviewTarget, changed, opened }:
   const generation = useRef(0)
   const conflict =
     !!draft && (missing || disk?.revision !== draft.base.revision)
-
-  useEffect(() => {
-    if (reviewTarget && !draft) { setReviewing(true); setEditing(false); setOutline(false) }
-  }, [reviewTarget])
 
   useEffect(() => {
     let alive = true
@@ -120,42 +115,27 @@ export function DocumentPane({ id, file, scope, reviewTarget, changed, opened }:
     finally { setSaving(false) }
   }
   const text = draft?.text ?? disk?.content ?? ''
-  const groups = useMemo(() => structuredSections(text, /\.sdd$/i.test(file)), [text, file])
-  const liveReader = !!disk && !draft && !editing
-  return (
-    <>
-      <div className="path">
-        <FileText size={14} />
-        <span>{file}</span>
-      </div>
-      <div className="doc-actions">
-        <button
-          className={!editing && !outline && !reviewing ? 'selected-view' : ''}
-          onClick={() => { setOutline(false); setEditing(false); setReviewing(false) }}
-        >
-          <BookOpen />
-          Preview
-        </button>
-        <button
-          className={editing ? 'selected-view' : ''}
-          onClick={() => { setEditing(true); setReviewing(false) }}
-        >
-          <Code2 />
-          Edit source
-        </button>
-        {!!groups.length && !draft && <button className={outline && !editing && !reviewing ? 'selected-view' : ''} onClick={() => { setOutline(true); setEditing(false); setReviewing(false) }}>Structured view</button>}
-        <button className={reviewing ? 'selected-view' : ''} disabled={!disk || !!draft || saving}
-          title={draft ? 'Save or discard your draft to review the disk revision' : undefined}
-          onClick={() => { setReviewing(true); setEditing(false); setOutline(false) }}>Review</button>
-      </div>
-      {error && (
-        <p role="alert" className="warning">
-          {error}
-        </p>
-      )}
-      {missing && (
-        <p className="warning">The file was moved or deleted on disk.</p>
-      )}
+  const editFile = <button className="icon-btn edit-file" title="Edit file" aria-label="Edit file"
+    disabled={saving} onClick={() => setEditing(true)}><Pencil size={14} /></button>
+  return <>
+    <div className="document-bar">
+      <div className="path"><FileText size={14} /><span title={file}>{file}</span></div>
+      {reviewMenu}
+      {disk && editFile}
+    </div>
+    {error && !editing && <p role="alert" className="warning">{error}</p>}
+    {missing && <p className="warning">The file was moved or deleted on disk.</p>}
+    {draft && !editing && <div className="draft-notice" role="status">
+      {conflict ? 'Your draft has been kept.' : 'Unsaved draft'}
+      <button onClick={() => setEditing(true)}>Resume draft</button>
+    </div>}
+    {disk ? <DocumentReview project={id} file={file} disk={disk} scope={scope} changed={changed} opened={opened}
+      reviewTarget={reviewTarget} hasDraft={!!draft} threads={threads}
+      editTasks={!saving && !missing && !draft} toggleTask={toggleTask} /> :
+      !missing && <p className="muted inset">Loading document…</p>}
+    {editing && <Dialog title="Edit file" close={() => setEditing(false)}>
+      <code>{file}</code>
+      {error && <p role="alert" className="warning">{error}</p>}
       {conflict && (
         <div className="notice" role="status">
           <strong>Your draft has been kept.</strong>
@@ -172,7 +152,6 @@ export function DocumentPane({ id, file, scope, reviewTarget, changed, opened }:
                     onClick={() => {
                       change({ base: disk, text })
                       setCompare(false)
-                      setEditing(true)
                     }}
                   >
                     Keep draft against this version
@@ -192,54 +171,32 @@ export function DocumentPane({ id, file, scope, reviewTarget, changed, opened }:
           </button>
         </div>
       )}
-      {liveReader && disk ? <DocumentReview project={id} file={file} disk={disk} scope={scope} changed={changed} opened={opened}
-        reviewing={reviewing} showOutline={outline} editTasks={!saving && !missing} toggleTask={toggleTask} /> : editing ? (
-        <div className="editor">
-          <label htmlFor="source">
-            <Pencil size={13} />
-            Document source
-          </label>
-          <textarea
-            id="source"
-            spellCheck={false}
-            value={text}
-            disabled={saving || (!disk && !draft)}
-            onChange={(event) => {
-              const base = draft?.base ?? disk
-              if (!base) return
-              const value = base.content.includes('\r\n')
-                ? event.target.value.replace(/\r?\n/g, '\r\n')
-                : event.target.value
-              change(value === base.content ? undefined : { text: value, base })
-            }}
-          />
-          <button
-            className="primary"
-            disabled={!draft || saving || (conflict && !missing)}
-            onClick={save}
-          >
+      <div className="editor">
+        <label htmlFor="source">
+          Document source
+        </label>
+        <textarea
+          id="source"
+          spellCheck={false}
+          value={text}
+          disabled={saving || (!disk && !draft)}
+          onChange={(event) => {
+            const base = draft?.base ?? disk
+            if (!base) return
+            const value = base.content.includes('\r\n')
+              ? event.target.value.replace(/\r?\n/g, '\r\n')
+              : event.target.value
+            change(value === base.content ? undefined : { text: value, base })
+          }}
+        />
+        <div className="editor-tools">
+          {draft && !conflict && <button disabled={saving} onClick={() => { change(undefined); setEditing(false) }}>Discard draft</button>}
+          <button className="primary" disabled={!draft || saving || (conflict && !missing)} onClick={save}>
             <Save />
             {missing ? 'Recreate file from draft' : 'Save changes'}
           </button>
         </div>
-      ) : disk || draft ? (
-        <div className="doc-body">
-          {renderDocument(text, /\.sdd$/i.test(file), false).blocks.map(b =>
-            <article className="markdown" key={b.start} dangerouslySetInnerHTML={{ __html: b.html }} />)}
-        </div>
-      ) : (
-        !missing && <p className="muted inset">Loading document…</p>
-      )}
-      {!liveReader && <footer className="doc-footer">
-        <Check size={13} />
-        {draft
-          ? 'Unsaved draft'
-          : missing
-            ? 'File missing'
-            : disk
-              ? 'On disk'
-              : 'Loading'}
-      </footer>}
-    </>
-  )
+      </div>
+    </Dialog>}
+  </>
 }

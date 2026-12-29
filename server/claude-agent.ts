@@ -1,15 +1,35 @@
-import { usage, type Driver, type NativeMessage, type RunHost, type RunInput } from './agent-wire.ts'
+import { usage, type Driver, type MessageInput, type NativeMessage, type RunHost, type RunInput } from './agent-wire.ts'
+import { commandAction, toolAction, type Action } from './agent-activity.ts'
+import { activityPath } from './repository.ts'
+
+function claudeAction(root: string, block: NativeMessage): Action {
+  const input = block.input
+  switch (block.name) {
+    case 'Read':
+    case 'Edit':
+    case 'Write': return { action: block.name + ' file', target: activityPath(root, input?.file_path) }
+    case 'Grep':
+    case 'Glob': return { action: 'Search files', target: activityPath(root, input?.path) }
+    case 'Bash':
+    case 'PowerShell': return commandAction(root, input?.command)
+    case 'WebSearch': return { action: 'Search the web' }
+    case 'WebFetch': return { action: 'Fetch web page' }
+    case 'TodoWrite': return { action: 'Update task list' }
+    default: return toolAction(block.name)
+  }
+}
 
 export function claudeDriver(input: RunInput, host: RunHost): Driver {
   let streamed = false
   let textSeen = false
-  const edits = new Map<string, string>()
-  function submit() {
-    const content = input.images?.length ? [
-      ...input.images.map(image => ({ type:'image',source:{ type:'base64',media_type:image.mimeType,data:image.bytes.toString('base64') } })),
-      ...(input.prompt ? [{ type:'text',text:input.prompt }] : []),
-    ] : input.prompt
-    host.send({type:'user',message:{role:'user',content},parent_tool_use_id:null,session_id:input.session || ''})
+  const calls = new Map<string, { action: Action; edit?: string }>()
+  let session = input.session
+  function submit({ images, prompt }: MessageInput = input, written?: (ok: boolean) => void) {
+    const content = images?.length ? [
+      ...images.map(image => ({ type:'image',source:{ type:'base64',media_type:image.mimeType,data:image.bytes.toString('base64') } })),
+      ...(prompt ? [{ type:'text',text:prompt }] : []),
+    ] : prompt
+    host.send({type:'user',message:{role:'user',content},parent_tool_use_id:null,session_id:session || ''}, written)
   }
   let awaitingCatalog = false
   async function permission(msg: NativeMessage) {
@@ -51,7 +71,7 @@ export function claudeDriver(input: RunInput, host: RunHost): Driver {
       }
       if (msg.type === 'control_cancel_request') { host.withdraw(msg.request_id); return }
       if (msg.type === 'control_request') { void permission(msg).catch(() => {}); return }
-      if (msg.type === 'system' && msg.subtype === 'init') { host.session(msg.session_id); host.settings(msg.model, msg.effort) }
+      if (msg.type === 'system' && msg.subtype === 'init') { session = msg.session_id; host.session(session); host.settings(msg.model, msg.effort) }
       if (msg.type === 'stream_event') {
         const e = msg.event
         if (e.type === 'message_start') streamed = false
@@ -61,19 +81,24 @@ export function claudeDriver(input: RunInput, host: RunHost): Driver {
         for (const block of msg.message.content ?? []) {
           if (block.type === 'text' && !streamed) { textSeen = true; host.text(block.text) }
           if (block.type === 'tool_use') {
-            host.event('Tool · ' + block.name)
-            if (block.name === 'Read' && block.input?.file_path) host.event('File · ' + block.input.file_path)
-            if (block.id && ['Write', 'Edit'].includes(block.name) && typeof block.input?.file_path === 'string')
-              edits.set(block.id, block.input.file_path)
+            const action = claudeAction(input.cwd, block)
+            host.event({ ...action, status: 'running' }, block.id)
+            const edit = ['Write', 'Edit'].includes(block.name) ? block.input?.file_path : undefined
+            if (block.id) calls.set(block.id, { action, edit })
           }
         }
       }
       if (msg.type === 'user' && Array.isArray(msg.message?.content)) {
         for (const result of msg.message.content) {
           if (result.type !== 'tool_result') continue
-          const path = edits.get(result.tool_use_id)
-          if (path && !result.is_error) host.fileChange(path, 'updated')
-          edits.delete(result.tool_use_id)
+          const call = calls.get(result.tool_use_id)
+          if (!call) continue
+          if (call.edit && !result.is_error) {
+            call.action.target = activityPath(input.cwd, call.edit)
+            host.fileChange(call.edit, 'updated')
+          }
+          host.event({ ...call.action, status: result.is_error ? 'failed' : 'completed' }, result.tool_use_id)
+          calls.delete(result.tool_use_id)
         }
       }
       if (msg.type === 'result') {
@@ -84,6 +109,8 @@ export function claudeDriver(input: RunInput, host: RunHost): Driver {
         host.finish()
       }
     },
+    get followUpUnavailable() { return awaitingCatalog ? 'Waiting for Claude Code to start the turn…' : undefined },
+    followUp: submit,
     cancel() { host.send({ type: 'control_request', request_id: 'interrupt', request: { subtype: 'interrupt' } }) },
   }
 }

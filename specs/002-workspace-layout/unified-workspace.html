@@ -1,0 +1,807 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<div id="sm-unified" class="viz-carousel" aria-label="Chat and document layouts">
+  <section data-variant="Linked panes" aria-label="Linked panes"><div class="studio paired" aria-label="Workspace"></div></section>
+  <section data-variant="Margin threads" aria-label="Margin threads" hidden><div class="studio margin" aria-label="Workspace"></div></section>
+  <section data-variant="Inline discussion" aria-label="Inline discussion" hidden><div class="studio inline" aria-label="Workspace"></div></section>
+</div>
+<style>
+#sm-unified .studio {
+  --canvas:light-dark(#fff,#1f1f1f); --chrome:light-dark(#f8f8f8,#181818);
+  --soft:light-dark(#f3f5f7,#2a2b2c); --line:light-dark(#e2e5e9,#36383b);
+  --rim:light-dark(#cdd3da,#484b50); --body:light-dark(#3b3b3b,#ccc);
+  --heading:light-dark(#1c2530,#f2f4f7); --muted:light-dark(#606a76,#a6afb9);
+  --blue:light-dark(#005fb8,#65b7ff); --solid:light-dark(#005fb8,#0078d4);
+  --tint:light-dark(#edf6ff,#11324b); --tintline:light-dark(#c5def7,#25567d);
+  --green:light-dark(#147052,#65d6ad); --mint:light-dark(#e6f6ef,#173e32);
+  --shadow:light-dark(#1227410b,#0003); --onblue:#fff;
+  --mono:"Cascadia Mono",Consolas,monospace;
+  container-type:inline-size; width:100%; text-align:left;
+  font:13px/1.5 Inter,"Segoe UI",system-ui,sans-serif; color:var(--body);
+  & * { box-sizing:border-box }
+  & [hidden] { display:none!important }
+  & :is(h1,h2,h3,p,article,header,footer,aside,section,nav,form) { margin:0; padding:0; font:inherit; color:inherit; letter-spacing:normal }
+  & button, & textarea, & input { margin:0; color:inherit; font:inherit; box-shadow:none; min-width:0 }
+  & button { display:inline-flex; flex:none; justify-content:center; align-items:center; gap:6px; border:0; border-radius:6px; background:transparent; min-height:30px; padding:5px 9px; text-align:left; font-weight:500; line-height:1.35; font-size:12.5px }
+  & button:enabled:hover { background:color-mix(in srgb,var(--muted) 11%,transparent); color:var(--heading) }
+  & button:disabled { opacity:.5 }
+  & :focus-visible { outline:2px solid var(--blue); outline-offset:-2px }
+  & svg { width:16px; height:16px; display:block; flex:none; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round }
+  & strong, & b { font-weight:620; color:var(--heading) }
+  & code { color:var(--body); background:var(--soft); padding:1px 4px; font: .9em/1.4 var(--mono); border-radius:4px; overflow-wrap:anywhere }
+  & .flex { display:flex; align-items:center; gap:8px; min-width:0 }
+  & .spacer { flex:1 }
+  & .tool { color:var(--muted); width:30px; padding:0 }
+  & .primary { background:var(--solid); color:var(--onblue); padding:6px 12px; font-weight:600 }
+  & .primary:enabled:hover { background:color-mix(in srgb,var(--solid) 90%,#000); color:var(--onblue) }
+  & .small { font-size:12px; color:var(--muted) }
+  & .window { position:relative; isolation:isolate; background:var(--canvas); border:1px solid var(--line); border-radius:11px; overflow:hidden; height:766px; display:flex; flex-direction:column }
+  & .feature { height:49px; padding:0 14px 0 18px; flex:none; border-bottom:1px solid var(--line); background:var(--chrome); gap:11px }
+  & .mark { display:grid; place-items:center; width:25px; height:25px; border-radius:7px; color:var(--onblue); background:var(--solid); flex:none }
+  & .mark svg { width:18px; height:18px }
+  & .feature b { font-size:14px; letter-spacing:-.015em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  & .feature .crumb { gap:10px; font-size:12.5px; color:var(--muted); white-space:nowrap; flex:none }
+  & .feature .crumb svg { width:13px }
+  & .feature .theme { margin-left:4px }
+  & .draft { gap:6px; font-size:11.5px; border:1px solid var(--line); border-radius:5px; padding:1px 7px; color:var(--muted); background:var(--canvas) }
+  & .draft::before { content:""; width:6px; height:6px; background:var(--muted); border-radius:50% }
+  & .rail { background:var(--canvas); padding:0 21px; flex:none; min-height:54px; gap:13px; border-bottom:1px solid var(--line) }
+  & .stage { gap:7px; color:var(--muted); font-size:12px; font-weight:500 }
+  & .stage i { font:500 11px/1 "Segoe UI",sans-serif; display:grid; place-items:center; width:20px; height:20px; border:1px solid var(--rim); border-radius:50% }
+  & .stage svg { width:13px; height:13px; stroke-width:2.4 }
+  & .done i { background:var(--mint); color:var(--green); border:0 }
+  & .current { color:var(--blue); font-weight:650 }
+  & .current i { background:var(--solid); border:0; color:var(--onblue); box-shadow:0 0 0 3px var(--tint) }
+  & .track { height:1px; flex:1; background:var(--line) }
+  & .done+.track { background:color-mix(in srgb,var(--green) 40%,var(--line)) }
+  & .compact-step { color:var(--blue); display:none; margin-left:-6px }
+  & .layout { flex:1; min-height:0; display:grid; grid-template-columns:var(--left,43%) minmax(0,1fr) }
+  & :is(.chat,.reader) { display:flex; flex-direction:column; min-height:0; min-width:0; background:var(--canvas); position:relative }
+  & .chat { border-right:1px solid var(--line) }
+  & .bar { min-height:47px; flex:none; padding:0 12px 0 16px; gap:4px; border-bottom:1px solid var(--line) }
+  & .bar>svg { margin-right:5px; color:var(--muted); width:17px; height:17px }
+  & .bar b { font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  & .tabs { align-self:stretch; gap:clamp(6px,1.6cqw,23px); margin-left:3px }
+  & .tabs button, & .switch button { color:var(--muted); align-self:stretch; border-radius:0; padding:0 3px; position:relative }
+  & .tabs button[aria-pressed=true], & .switch button[aria-pressed=true] { color:var(--blue); font-weight:620; box-shadow:0 2px var(--blue) }
+  & .switch { display:none }
+  & .guidance { margin:0 16px 10px; flex:none; border:1px solid var(--tintline); border-top:2px solid var(--solid); border-radius:0 0 9px 9px; background:var(--tint); position:relative; padding:10px 10px 12px 13px; gap:5px; color:var(--blue) }
+  & .guidance .caption { flex-direction:column; align-items:start; gap:2px; display:flex; font-size:11.5px; font-weight:550 }
+  & .caption span { gap:5px }
+  & .caption svg { width:13px; height:13px }
+  & .caption b { font-size:14px; letter-spacing:-.02em }
+  & .guidance .fold { position:absolute; bottom:-13px; left:50%; transform:translateX(-50%); width:46px; min-height:17px; padding:0; background:var(--tint); border:1px solid var(--tintline); border-top:0; border-radius:0 0 8px 8px; color:var(--blue) }
+  & .guidance .fold svg { width:14px }
+  & .unfold { color:var(--blue); background:var(--tint); border-radius:0 0 8px 8px; align-self:center; font-size:12px }
+  & .scroll { flex:1; min-height:0; overflow:auto; scrollbar-width:thin; scrollbar-color:var(--rim) transparent; overscroll-behavior:contain; overflow-wrap:anywhere }
+  & .conversation { padding:22px 18px 12px; font-size:var(--copy,14px); line-height:1.55 }
+  & .message { position:relative; padding-left:37px; margin-bottom:21px }
+  & .message:last-child { margin-bottom:4px }
+  & .avatar { position:absolute; top:0; left:0; display:grid; place-items:center; background:var(--soft); width:27px; height:27px; border-radius:50%; font-size:12px; font-weight:650; color:var(--muted) }
+  & .agent .avatar { background:var(--tint); color:var(--blue); border-radius:8px }
+  & .agent .avatar svg { width:18px; height:18px }
+  & .byline { min-height:26px; font-size:13px; gap:9px; margin-bottom:4px }
+  & .byline time { font-size:11.5px; color:var(--muted) }
+  & .message p+p { margin-top:10px }
+  & .citation { display:flex; width:100%; margin:13px 0 0; background:var(--tint); padding:10px 12px; border-left:3px solid var(--solid); gap:10px; color:var(--blue); border-radius:3px 7px 7px 3px; font-size:13px }
+  & .citation span { display:block; flex:1; line-height:1.55 }
+  & .citation small { display:block; font:12px/1.6 var(--mono); margin-bottom:2px }
+  & .citation:hover, & .task.selected .talk:hover { background:var(--tintline); color:var(--blue) }
+  & .citation svg:last-child { width:15px }
+  & .shortcuts { margin-top:12px; gap:3px; color:var(--muted); flex-wrap:wrap }
+  & .shortcuts button { min-height:27px; padding:3px 6px; font-size:12px }
+  & .shortcuts svg { width:14px; height:14px }
+  & .compose { margin:10px 16px 15px; flex:none; border:1px solid var(--rim); border-radius:11px; background:var(--canvas); box-shadow:0 2px 6px var(--shadow); padding:10px }
+  & .compose:focus-within { border-color:var(--blue) }
+  & .scope { gap:4px; width:fit-content; background:var(--tint); border-radius:5px; color:var(--blue) }
+  & .scope button { padding:2px 6px; min-height:24px; font:11.5px/1.3 var(--mono) }
+  & .scope svg { width:13px; height:13px }
+  & .scope .remove { width:22px; padding:0 }
+  & textarea, & input:not([type=checkbox]) { display:block; width:100%; border:1px solid var(--rim); border-radius:6px; background:var(--canvas); padding:9px; font-size:14px; resize:none }
+  & .compose textarea { padding:9px 3px 5px; border:0; border-radius:0; line-height:1.45; height:58px; outline:0 }
+  & textarea::placeholder { color:var(--muted); opacity:1 }
+  & .sendbar { gap:2px; margin-left:-3px }
+  & .sendbar .model { padding:4px 6px; color:var(--body); font-size:12px }
+  & .sendbar .model svg { width:13px }
+  & .sendbar .send { background:var(--solid); color:var(--onblue); border-radius:8px; width:32px; height:32px; padding:0 }
+  & .sendbar .send svg { width:18px; height:18px; stroke-width:2.2 }
+  & .page { padding:18px 16px 38px; font-size:var(--copy,14px); line-height:1.53 }
+  & .path { font:12px/1.5 var(--mono); color:var(--muted); gap:5px; flex-wrap:wrap; margin:0 0 8px }
+  & .path svg { width:14px; height:14px }
+  & h1 { font-size:clamp(21px,2.45cqw,27px); font-weight:660; letter-spacing:-.038em; color:var(--heading); line-height:1.23; text-wrap:balance }
+  & .summary { margin-top:10px; gap:10px; color:var(--green); font-size:12px; font-weight:600; flex-wrap:wrap; row-gap:3px }
+  & .summary .meter { width:74px; height:5px; background:var(--line); border-radius:5px; overflow:hidden }
+  & .meter i { height:100%; display:block; background:var(--green) }
+  & .summary button { color:var(--muted); font-size:12px; padding:3px 6px; min-height:25px }
+  & .summary button svg { width:14px; height:14px }
+  & .phase { margin-top:var(--gap,23px) }
+  & .eyebrow { color:var(--blue); font-size:11px; text-transform:uppercase; font-weight:650; letter-spacing:.085em; gap:12px }
+  & .eyebrow::after { content:""; flex:1; height:1px; background:var(--line) }
+  & h2 { font-weight:640; font-size:18px; letter-spacing:-.025em; line-height:1.35; color:var(--heading); margin:6px 0 10px }
+  & .priority { font-size:11px; font-weight:600; background:var(--soft); color:var(--muted); padding:2px 6px; border-radius:4px; letter-spacing:0 }
+  & .phase p { margin:9px 0 }
+  & .phase p.check { font-size:.93em; color:var(--muted) }
+  & .phase details { display:none; margin:6px 0; color:var(--muted); font-size:13px }
+  & .phase summary { color:var(--blue); font-weight:500 }
+  & .task { display:flex; align-items:flex-start; padding:9px 8px; border-left:3px solid transparent; margin:2px -8px 2px -10px; border-radius:4px 8px 8px 4px; gap:9px; position:relative }
+  & .task:hover { background:var(--soft) }
+  & .task.selected { background:var(--tint); border-left-color:var(--solid) }
+  & .task input { width:15px; height:15px; flex:none; margin-top:4px; accent-color:var(--solid) }
+  & .task .id { font:12px/1.5 var(--mono); color:var(--muted); margin-right:7px }
+  & .selected .id { color:var(--blue); font-weight:620 }
+  & .task .talk { min-height:26px; color:var(--muted); padding:4px 6px; margin:-2px 0 0 auto; font-size:12px }
+  & .task .talk svg { width:15px; height:15px }
+  & .task.selected .talk { background:var(--canvas); color:var(--blue); box-shadow:0 0 0 1px var(--tintline) }
+  & .review { border-top:1px solid var(--line); background:var(--chrome); padding:9px 14px; flex:none; gap:6px }
+  & .review .small { gap:6px; font-size:12px }
+  & .review .small svg { width:14px }
+  & .review .small.ok { color:var(--green) }
+  & .empty { min-height:100%; display:flex; align-items:flex-start; flex-direction:column; justify-content:center; gap:9px; padding:10px 5% }
+  & .empty h2 { margin:0; font-size:20px }
+  & .empty button { color:var(--blue); border:1px solid var(--line); width:100%; justify-content:space-between; padding:10px 12px; font-size:13px }
+  & .empty span { margin-bottom:8px }
+  & .shade { position:absolute; inset:0; z-index:9; background:#10172238; display:grid; place-items:center; padding:12px }
+  & .dialog { background:var(--canvas); color:var(--body); border-radius:12px; border:1px solid var(--line); width:min(100%,380px); max-height:95%; padding:16px; box-shadow:0 10px 42px #0002; overflow:auto }
+  & .dialog h2 { font-size:17px; margin:0 0 10px }
+  & .dialog p { margin:8px 0 14px; overflow-wrap:anywhere }
+  & .dialog .choice { display:flex; justify-content:space-between; width:100%; padding:9px 7px; font-size:13px }
+  & .dialog .actions { justify-content:flex-end; margin-top:12px }
+  & .dialog input { margin-bottom:10px }
+  & .selection { margin:15px 16px 0; padding:12px 14px; border:1px solid var(--tintline); background:var(--tint); border-radius:8px; color:var(--blue); font-size:12px }
+  & .selection p { margin-top:6px; font-size:13px; color:var(--body) }
+  & :is(.margin-only,.inline-only) { display:none }
+  &.margin .window { background:var(--chrome) }
+  &.margin .layout { grid-template-columns:minmax(0,1fr) var(--rail,36%); padding:13px; gap:12px }
+  &.margin .reader { grid-area:1/1; border-radius:9px; border:1px solid var(--line); box-shadow:0 2px 5px var(--shadow); overflow:hidden }
+  &.margin .chat { grid-area:1/2; border:0; background:transparent }
+  &.margin .bar.chatbar { padding:0 4px 0 6px; border:0 }
+  &.margin .selection { margin:0; border-radius:9px 9px 0 0; border:1px solid var(--tintline); border-top:2px solid var(--solid) }
+  &.margin .conversation { padding:15px; background:var(--canvas); border:1px solid var(--line); border-top:0; border-radius:0 0 9px 9px; font-size:calc(var(--copy,14px) - .5px) }
+  &.margin .compose { margin:12px 0 0 }
+  &.margin .message { padding-left:34px; margin-bottom:16px }
+  &.margin .rail { min-height:49px; gap:10px }
+  &.margin .rail .primary { margin-left:10px }
+  &.margin .page { padding-top:15px }
+  &.margin .phase { margin-top:calc(var(--gap,23px) - 5px) }
+  &.inline .layout { display:flex; flex-direction:column }
+  &.inline .reader { flex:1 }
+  &.inline .bar { padding:0 20px }
+  &.inline .page { padding:18px max(16px,(100% - 880px)/2) 42px }
+  &.inline .review { padding-inline:max(14px,(100% - 880px)/2) }
+  &.inline .inline-only { display:flex }
+  &.inline .chat { margin:0 0 14px 18px; border:1px solid var(--tintline); border-radius:0 0 10px 10px; border-top:0; padding:0 14px 12px; box-shadow:0 3px 8px var(--shadow) }
+  &.inline .chatbar { padding:0; min-height:37px; border:0; color:var(--blue) }
+  &.inline .chatbar b, &.inline .chatbar>svg { color:var(--blue); font-size:12px }
+  &.inline .conversation { padding:5px 0 0; flex:auto; max-height:246px; font-size:var(--copy,14px) }
+  &.inline .message { margin:0 0 10px; padding-left:34px }
+  &.inline .byline { margin:0 6px 0 0; display:inline-flex }
+  &.inline .byline time, &.inline .shortcuts, &.inline .scope, &.inline .sendbar .model { display:none }
+  &.inline .message p { display:inline; margin-right:5px }
+  &.inline .compose { margin:3px 0 0; display:flex; flex-direction:row; align-items:center; padding:4px 5px 4px 8px; border-radius:8px; box-shadow:none }
+  &.inline .compose textarea { height:36px; padding:7px 3px; flex:1 }
+  &.inline .page .phase { margin-top:16px }
+  &.inline .task.selected { margin-bottom:0; border-bottom-right-radius:0 }
+  &.inline .empty { padding:4px 0 10px }
+  &.inline .summary { margin-top:6px }
+  &.inline .foldphase { display:flex; width:100%; padding:3px 0; gap:9px; justify-content:start; color:var(--muted); font-size:13px }
+  & .notice { display:flex; justify-content:space-between; gap:8px; align-items:center; color:var(--blue); background:var(--tint); padding:6px 12px; font-size:12px; flex:none }
+  & .notice button { color:inherit; min-height:24px; padding:2px }
+  & .only-small { display:none }
+  @container (max-width: 940px) {
+    & .feature { padding:0 12px; gap:8px }
+    & .rail { gap:7px; padding:0 13px }
+    & .stage { gap:4px; font-size:11.5px }
+    & .bar { padding-inline:10px }
+    & .tabs { gap:9px }
+    & .conversation { padding:18px 12px 10px }
+    & .compose { margin:8px 10px 12px }
+    & .guidance { margin-inline:10px }
+    &.margin .layout { grid-template-columns:minmax(0,1fr) 39%; padding:8px; gap:8px }
+    &.margin .rail .stage:not(.current), &.margin .rail .track { display:none }
+    &.margin .rail .current { flex:1 }
+    &.margin .conversation { padding:12px 10px }
+    &.margin .bar>svg, & .optional { display:none }
+  }
+  @container (min-width:761px) and (max-width:990px) {
+    &:not(.inline) .phase .brief { display:none }
+    &:not(.inline) .phase details { display:block }
+    & .tabs { gap:5px }
+    & .reader .bar>svg { display:none }
+    & .chat .guidance { padding-inline:8px; gap:2px }
+    & .guidance .primary { padding:5px 8px }
+    & .guidance .caption b { font-size:13px }
+  }
+  @container (max-width:760px) {
+    & .feature .crumb, & .kit, & .rail .stage, & .rail .track, &.margin .rail .current { display:none }
+    & .compact-step { display:flex; margin-right:auto }
+    &.paired .rail { display:none }
+    &.paired .feature .compact-step { margin-right:0 }
+    & .rail, &.margin .rail { min-height:41px; padding:0 10px }
+    & .switch { display:flex; gap:21px; align-items:stretch; min-height:40px; justify-content:center; border-bottom:1px solid var(--line); background:var(--canvas) }
+    & .layout, &.margin .layout { display:flex; flex-direction:column; padding:0; gap:0 }
+    & .chat, & .reader, &.margin .reader { flex:1; border:0; border-radius:0 }
+    &:not(.inline)[data-view="chat"] .reader, &:not(.inline)[data-view="doc"] .chat { display:none }
+    &.margin .chat { padding:0 10px 10px }
+    &.inline .bar { padding:0 10px }
+    & .bar { min-height:44px }
+    & .bar>svg:not(.chatbar>svg) { display:none }
+    & .window { height:786px }
+    & .only-small { display:inline-flex }
+    & .page { padding-top:14px }
+    & .review { padding:8px 10px }
+    & .review .small { font-size:11.5px }
+    & .tabs { gap:13px }
+    & .summary .meter { width:55px }
+    & .feature b { font-size:13px }
+    &.inline .chat { margin-left:0; padding-inline:9px }
+    &.inline .phase .brief { display:none }
+    &.inline .phase details { display:block }
+    &.inline .task.selected { margin-inline:0 }
+    &.inline .conversation { max-height:222px }
+    &.inline .bar .optional { display:none }
+  }
+  @container (max-width:450px) {
+    & .draft, & .bar .extra, & .review .small svg, & .review .status-text, & .summary .meter { display:none }
+    & .tabs { gap:7px; margin:0 }
+    & .bar { gap:1px; padding:0 7px }
+    & .bar.chatbar { padding:0 11px; gap:4px }
+    & .bar button { font-size:12px }
+    & .review button { padding:6px 8px }
+    & .feature { padding:0 9px }
+    & .guidance .primary { padding:6px 9px }
+    & .guidance { padding-left:9px; padding-right:5px; gap:2px }
+    & .message { padding-left:33px }
+    & .scope { max-width:100% }
+    & .sendbar .model { font-size:11.5px }
+    & .task { gap:7px }
+    & .rail .primary { font-size:11.5px; padding:5px 7px }
+    &.inline .bar { padding-inline:6px }
+    & .compose textarea { font-size:16px }
+    & .feature .compact-step { font-size:12px; padding:3px }
+    &.inline .page .phase { margin-top:10px }
+    &.inline .page .phase h2 { margin-bottom:4px }
+    &.inline .page .phase .task { padding-block:6px }
+    &.inline .byline { min-height:22px }
+    &.inline .chatbar { min-height:32px }
+    &.inline .path { display:none }
+    &.inline .message { margin-bottom:7px }
+    &.inline .conversation { font-size:13px }
+    &.inline .bar [data-act=thread] { width:30px; padding:0 }
+    & .phase .brief { display:none }
+    & .phase details { display:block }
+  }
+  @container (max-width:360px) {
+    & .bar:not(.chatbar) .tool:last-child, & .sendbar .model svg, & .compact-step svg:first-child { display:none }
+    & .tabs { gap:4px }
+    & .caption b { font-size:13px }
+    & .rail .primary svg { display:none }
+    & .review button { font-size:12px }
+    & .bar:not(.chatbar) .tabs button { font-size:11.5px; padding:0 2px }
+    &.inline .bar:not(.chatbar) [data-act=search] { display:none }
+    & .feature .mark { display:none }
+    & .feature .small { padding:0 3px }
+  }
+  @media (pointer:coarse) {
+    & button.tool { min-height:38px; width:36px }
+    & .task .talk { min-height:36px; min-width:36px }
+    & .sendbar .send { width:40px; height:40px }
+  }
+}
+</style>
+<script>
+(() => {
+  const root = document.getElementById('sm-unified')
+  // Local snapshots of the feature tasks and the app's Lucide icons.
+  const phases = [
+  [
+    "Foundation",
+    "",
+    "",
+    [
+      [
+        "T001",
+        "Provide shared navigation and panel controls for populated and empty workspaces — `src/Layout.tsx`"
+      ]
+    ]
+  ],
+  [
+    "Navigate across panes",
+    "As a developer, I want to keep my place while checking Git, workflows, skills or settings.",
+    "At 390, 800, 1024 and 1600 pixels wide the user can reach project selection, send and document controls without page-wide horizontal scrolling.",
+    [
+      [
+        "T002",
+        "Synchronize the sidebar, header and page content with project selection — `src/main.tsx`"
+      ],
+      [
+        "T003",
+        "Implement pane resizing, collapse controls and narrow navigation with responsive rules in `src/style.css` — `src/Layout.tsx`"
+      ]
+    ]
+  ],
+  [
+    "Personalize future sessions",
+    "As a frequent user, I want familiar colors and defaults each time I return.",
+    "Dark Modern and Light Modern match the workspace palette after save and reload. Changing the default agent leaves every registered project's agent unchanged.",
+    [
+      [
+        "T004",
+        "Bind the preferences form to persisted settings and display save errors — `src/main.tsx`"
+      ],
+      [
+        "T005",
+        "Map the existing Dark and Light preferences to VS Code Dark Modern and Light Modern. Apply shared colors to surfaces, controls, links, selections, focus, dialogs, workflow states, warnings and Git diffs — `src/style.css`"
+      ]
+    ]
+  ],
+  [
+    "Regression coverage",
+    "",
+    "",
+    [
+      [
+        "T006",
+        "Verify switching pages and resizing panes with a long document and conversation. Check both palettes after save and reload, keyboard focus, hover and chat contrast. Compare layout and typography with the desktop demo — `tests/foundation.test.mjs`, `tests/visual-workspace.test.mjs`"
+      ]
+    ]
+  ],
+  [
+    "Guided folders and sidebar tabs",
+    "",
+    "A project can be selected from the dropdown at desktop and phone widths. Grouping and tab changes preserve the current feature, conversation and draft.",
+    [
+      [
+        "T007",
+        "Show the active project and framework in a dropdown with project selection and registration. Preserve direct registration for empty workspaces — `src/Sidebar.tsx`, `src/main.tsx`"
+      ],
+      [
+        "T008",
+        "Apply Guided folders to the existing component groups, filters, counts, selection, feature actions and status indicators — `src/main.tsx`, `src/style.css`"
+      ],
+      [
+        "T009",
+        "Combine Chats and Reviews in a keyboard-accessible tab list. Keep the chat portal mounted and show the scope and new conversation action — `src/Sidebar.tsx`, `src/main.tsx`, `src/AgentChat.tsx`, `src/style.css`"
+      ],
+      [
+        "T010",
+        "Verify switching projects, grouping, keyboard navigation, draft retention, review opening and responsive layout in both themes — `tests/foundation.test.mjs`, `tests/visual-workspace.test.mjs`"
+      ],
+      [
+        "T011",
+        "Limit Features to two-thirds of the available sidebar height, give spare space to Chats and Reviews, and scroll the two lists independently (FR-008) — `src/main.tsx`, `src/style.css`"
+      ],
+      [
+        "T012",
+        "Check long feature, chat and review lists on desktop and phone, including space recovered after collapsing folders (SC-005) — `tests/foundation.test.mjs`"
+      ]
+    ]
+  ],
+  [
+    "Suggested next step above the conversation",
+    "",
+    "",
+    [
+      [
+        "T013",
+        "Move workflow and review guidance below the chat header, outside the transcript. Keep stage actions accessible and limit panel height so messages and the composer remain visible (FR-009) — `src/AgentChat.tsx`, `src/style.css`"
+      ],
+      [
+        "T014",
+        "Verify panel placement, scroll position, last-line visibility and composer access on desktop and phone, including expanded stage choices (SC-006) — `tests/foundation.test.mjs`"
+      ]
+    ]
+  ],
+  [
+    "Inset drawer",
+    "",
+    "",
+    [
+      [
+        "T015",
+        "Attach an inset blue drawer beneath the neutral chat title bar with an accent edge, rounded lower corners and a centered collapse handle (FR-010) — `src/AgentChat.tsx`, `src/style.css`"
+      ],
+      [
+        "T016",
+        "Show named stage actions and direct disclosures for other and past stages. Retain review, retry, resume and skip behavior (FR-009, FR-010) — `src/AgentChat.tsx`"
+      ],
+      [
+        "T017",
+        "Verify drawer placement, keyboard operation, draft retention, scroll position and workflow controls at desktop and phone sizes in both themes (SC-006, SC-007) — `tests/foundation.test.mjs`"
+      ]
+    ]
+  ],
+  [
+    "Change status from the feature header",
+    "",
+    "Mark a shared feature Complete from its header, reload and change it back. Verify the sidebar checkmarks, saved status and draft retention.",
+    [
+      [
+        "T018",
+        "Share the five feature statuses with Feature details and validate a status-only update that preserves other metadata, document reviews and workflow progress — `shared/workspace.ts`, `server/main.ts`, `server/feature-workspace.ts`, `server/store.ts`, `src/FrameworkControls.tsx`"
+      ],
+      [
+        "T019",
+        "Make the status beneath the title keyboard and pointer accessible. Show save errors, update all matching sidebar rows and use a green checkmark for Complete — `src/main.tsx`, `src/style.css`"
+      ],
+      [
+        "T020",
+        "Test desktop and phone changes, reload, cancellation, failed saves, independent document reviews and preservation of the selected workspace — `tests/foundation.test.mjs`"
+      ]
+    ]
+  ],
+  [
+    "Name a new chat in the sidebar",
+    "",
+    "Choose New conversation, type immediately in the blank Chats row and press Enter to open the named conversation.",
+    [
+      [
+        "T021",
+        "Route both new chat actions to a single focused row under the current scope. Keep phone navigation visible while naming — `src/AgentChat.tsx`, `src/main.tsx`, `src/style.css`"
+      ],
+      [
+        "T022",
+        "Confirm a nonblank name once, support cancellation without changing the current draft and keep failed names available for retry — `src/AgentChat.tsx`"
+      ],
+      [
+        "T023",
+        "Verify immediate typing, cancellation, validation, retry, scoped creation and selection after reload on desktop and phone — `tests/foundation.test.mjs`, `tests/visual-workspace.test.mjs`"
+      ]
+    ]
+  ],
+  [
+    "Quiet reader",
+    "",
+    "Read a task list beside chat and on a phone. Check a task, select a phase title, open a comment and return to the same position. Reopen a saved draft after switching files.",
+    [
+      [
+        "T024",
+        "Keep documents in preview and combine file tabs with the wide header — `src/main.tsx`, `src/style.css`"
+      ],
+      [
+        "T025",
+        "Style task progress, phase headings and task IDs while preserving links, source offsets and checklist updates — `src/document-reader.ts`, `src/DocumentReview.tsx`"
+      ],
+      [
+        "T026",
+        "Move comments and file editing into dialogs and preserve feedback, approval, revision checks and drafts — `src/DocumentPane.tsx`, `src/DocumentReview.tsx`"
+      ],
+      [
+        "T027",
+        "Verify responsive preview, selection mapping, keyboard dismissal, task toggling, saved drafts and review actions — `tests/foundation.test.mjs`, `tests/reliability.test.mjs`, `tests/visual-workspace.test.mjs`"
+      ],
+      [
+        "T028",
+        "Fill the available document pane and verify equal side padding beside chat, with chat collapsed and on a phone (FR-015, SC-010) — `src/style.css`, `tests/foundation.test.mjs`"
+      ]
+    ]
+  ]
+]
+  const icons = {"Layers":"<path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\"></path><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\"></path><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\"></path>","ChevronRight":"<path d=\"m9 18 6-6-6-6\"></path>","Sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"></circle><path d=\"M12 2v2\"></path><path d=\"M12 20v2\"></path><path d=\"m4.93 4.93 1.41 1.41\"></path><path d=\"m17.66 17.66 1.41 1.41\"></path><path d=\"M2 12h2\"></path><path d=\"M20 12h2\"></path><path d=\"m6.34 17.66-1.41 1.41\"></path><path d=\"m19.07 4.93-1.41 1.41\"></path>","Moon":"<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\"></path>","Check":"<path d=\"M20 6 9 17l-5-5\"></path>","FileText":"<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"></path><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"></path><path d=\"M10 9H8\"></path><path d=\"M16 13H8\"></path><path d=\"M16 17H8\"></path>","MessageSquare":"<path d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\"></path>","Search":"<path d=\"m21 21-4.34-4.34\"></path><circle cx=\"11\" cy=\"11\" r=\"8\"></circle>","Plus":"<path d=\"M5 12h14\"></path><path d=\"M12 5v14\"></path>","Ellipsis":"<circle cx=\"12\" cy=\"12\" r=\"1\"></circle><circle cx=\"19\" cy=\"12\" r=\"1\"></circle><circle cx=\"5\" cy=\"12\" r=\"1\"></circle>","ArrowUp":"<path d=\"m5 12 7-7 7 7\"></path><path d=\"M12 19V5\"></path>","ArrowRight":"<path d=\"M5 12h14\"></path><path d=\"m12 5 7 7-7 7\"></path>","ArrowUpRight":"<path d=\"M7 7h10v10\"></path><path d=\"M7 17 17 7\"></path>","ChevronDown":"<path d=\"m6 9 6 6 6-6\"></path>","ChevronUp":"<path d=\"m18 15-6-6-6 6\"></path>","X":"<path d=\"M18 6 6 18\"></path><path d=\"m6 6 12 12\"></path>","Sparkles":"<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\"></path><path d=\"M20 2v4\"></path><path d=\"M22 4h-4\"></path><circle cx=\"4\" cy=\"20\" r=\"2\"></circle>","SquareSlash":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"></rect><line x1=\"9\" x2=\"15\" y1=\"15\" y2=\"9\"></line>","CircleCheck":"<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"m9 12 2 2 4-4\"></path>","Info":"<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"M12 16v-4\"></path><path d=\"M12 8h.01\"></path>","MessagesSquare":"<path d=\"M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z\"></path><path d=\"M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1\"></path>","CornerDownRight":"<path d=\"m15 10 5 5-5 5\"></path><path d=\"M4 4v7a4 4 0 0 0 4 4h12\"></path>","ListChecks":"<path d=\"M13 5h8\"></path><path d=\"M13 12h8\"></path><path d=\"M13 19h8\"></path><path d=\"m3 17 2 2 4-4\"></path><path d=\"m3 7 2 2 4-4\"></path>","RotateCcw":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"></path><path d=\"M3 3v5h5\"></path>","CircleDot":"<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><circle cx=\"12\" cy=\"12\" r=\"1\"></circle>","Workflow":"<rect width=\"8\" height=\"8\" x=\"3\" y=\"3\" rx=\"2\"></rect><path d=\"M7 11v4a2 2 0 0 0 2 2h4\"></path><rect width=\"8\" height=\"8\" x=\"13\" y=\"13\" rx=\"2\"></rect>","Link2":"<path d=\"M9 17H7A5 5 0 0 1 7 7h2\"></path><path d=\"M15 7h2a5 5 0 1 1 0 10h-2\"></path><line x1=\"8\" x2=\"16\" y1=\"12\" y2=\"12\"></line>","FolderOpen":"<path d=\"m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2\"></path>"}
+  const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24">'+icons[name]+'</svg>'
+  const escape = t => String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+  const format = t => escape(t).replace(/\x60([^\x60]+)\x60/g,'<code>$1</code>')
+  const tool = (action, image, label, cls='') => '<button type="button" class="tool '+cls+'" data-act="'+action+'" aria-label="'+label+'" data-tooltip="'+label+'">'+icon(image)+'</button>'
+  const button = (action, label, cls='') => '<button type="button" class="'+cls+'" data-act="'+action+'">'+label+'</button>'
+  const taskText = Object.fromEntries(phases.flatMap(p=>p[3]))
+  const names = ['Specification','Plan','Tasks','Changes']
+  const files = ['spec.md','plan.md','tasks.md','Changes']
+  const stages = ['Constitution','Specify','Review','Refine','Plan','Tasks','Implement']
+  const title = 'Workspace navigation and preferences'
+  const samples = {
+    T001:['What do empty workspaces show?', 'A new workspace opens directly to project registration. It still uses the same navigation and panel controls.'],
+    T002:['What should change when I switch projects?', 'The sidebar, header and page content should all follow the selected project.'],
+    T003:['What happens to my draft when I switch to the document on a phone?', 'Your draft stays in the chat. You can open the document, check a task, then return to the same conversation and finish typing.'],
+    T004:['What if saving my preferences fails?', 'Keep the form open and display the error so you can try again.'],
+    T005:['Which colors should the two panes share?', 'Use the same background, text, focus and link colors for chat and documents in both themes.'],
+    T006:['Which widths should I check?', 'Test at 390, 800, 1024 and 1600 pixels. Check that the page never scrolls sideways and that Send stays reachable.']
+  }
+  const instances=[]
+  function save() {
+    window.openai?.setWidgetState?.({modelContent:null, privateContent:{unified:instances.map(i=>i.snapshot())}})?.catch(()=>{})
+  }
+  for(const studio of root.querySelectorAll('.studio')){
+    const inline=studio.classList.contains('inline'), margin=studio.classList.contains('margin'), paired=!inline&&!margin
+    const $=s=>studio.querySelector(s)
+    const state={doc:2, anchor:'T003', view:'chat', collapsed:false, empty:false, theme:'auto', checked:Object.keys(taskText), firstOpen:!inline, expanded:true}
+    const design={size:14, scale:margin?36:43, workflow:true, gap:23}
+    const comments=files.map(()=>[]), approvals=files.map(()=>false), drafts={}, messages={}, positions=[0,0,0,0]
+    let model='Native model', returnTo, hint=''
+    function scope(){ return state.empty?'new':paired ? 'feature' : state.anchor || files[state.doc] }
+    function threadTitle(){
+      return state.empty?'New conversation':paired?'Workspace review':state.anchor?'Discussion · '+state.anchor:'Document discussion'
+    }
+    function context(){return state.anchor?'tasks.md · '+state.anchor:files[state.doc]}
+    function theme(){
+      studio.style.colorScheme=state.theme==='auto'?'inherit':state.theme
+      const dark=state.theme==='dark'||(state.theme==='auto' && (getComputedStyle(studio).colorScheme==='dark'||(getComputedStyle(studio).colorScheme!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)))
+      $('.theme').innerHTML=icon(dark?'Sun':'Moon')
+      $('.theme').dataset.next=dark?'light':'dark'
+    }
+    const stepMenu=button('stages',icon('Workflow')+'Review'+icon('ChevronDown'),'compact-step')
+    function rail(){
+      const steps=stages.map((name,i)=>'<span class="flex stage '+(i<2?'done':i===2?'current':'')+'"><i>'+(i<2?icon('Check'):i+1)+'</i>'+name+'</span>').join('<span class="track"></span>')
+      if(inline) return ''
+      return '<nav class="rail flex" aria-label="Feature workflow">'+(margin?stepMenu:'')+steps+(margin?button('prepare','Review specification '+icon('ArrowRight'),'primary'):'')+'</nav>'
+    }
+    function tabs(){
+      return '<nav class="tabs flex" aria-label="Feature documents">'+names.map((name,i)=>'<button type="button" data-act="doc-'+i+'" aria-pressed="'+(i===state.doc)+'">'+name+'</button>').join('')+'</nav>'
+    }
+    function guidance(){
+      if(!paired)return ''
+      if(state.collapsed)return button('fold',icon('CornerDownRight')+'Suggested next step '+icon('ChevronDown'),'unfold')
+      return '<div class="guidance flex"><div class="caption"><span class="flex">'+icon('CornerDownRight')+'Suggested next step</span><b>Review specification</b></div><span class="spacer"></span>'+button('prepare','Prepare '+icon('ArrowRight'),'primary')+tool('stages','Ellipsis','Other stages, revisit or skip')+tool('fold','ChevronUp','Collapse suggestion','fold')+'</div>'
+    }
+    function turn(who,content,time){
+      return '<article class="message '+(who==='You'?'me':'agent')+'"><span class="avatar">'+(who==='You'?'Y':icon('Sparkles'))+'</span><div class="byline flex"><b>'+who+'</b><time>'+time+'</time></div>'+content+'</article>'
+    }
+    function history(){
+      const key=scope(), local=messages[key]||[], id=paired?'T003':state.anchor
+      const sample=samples[id]
+      if((state.empty || !sample)&&!local.length){
+        return '<div class="empty"><h2>'+(state.anchor?'Ask about '+state.anchor:'Start a conversation')+'</h2><span class="small">Using '+escape(context())+' as context</span>'+button('prompt-0','What should I verify? '+icon('ArrowUpRight'))+button('prompt-1','Summarize the open document '+icon('ArrowUpRight'))+'</div>'
+      }
+      let html=''
+      if(!state.empty && sample){
+        let answer='<p>'+sample[1]+'</p>'
+        if(paired){
+          answer+='<p><b>T003</b> covers pane resizing and navigation on small screens.</p>'
+          answer+=button('jump-T003',icon('FileText')+'<span><small>tasks.md · T003</small><b>Navigate across panes</b></span>'+icon('ArrowUpRight'),'citation')
+        } else if(margin && id==='T003'){
+          answer+='<p>At <b>390 px</b>, check that the document actions and the chat composer are each easy to reach without scrolling sideways.</p>'
+        }
+        html=turn('You','<p>'+sample[0]+'</p>','10:24 AM')+turn('Codex',answer,'10:25 AM')
+        if(!inline)html+='<div class="shortcuts flex">'+button('jump-T006',icon('ListChecks')+'Related check · T006 '+icon('ArrowUpRight'))+'</div>'
+      }
+      return html+local.map(t=>turn('You','<p>'+escape(t)+'</p>','Preview')).join('')
+    }
+    function chat(){
+      const link=state.anchor && margin ? '<div class="selection"><div class="flex">'+icon('Link2')+'<strong>'+context()+'</strong><span class="spacer"></span>'+tool('locate','ArrowUpRight','Show linked task')+'</div><p>'+format(taskText[state.anchor].split(' — ')[0])+'</p></div>':''
+      const reference=paired?'<div class="scope flex">'+button('locate',icon('FileText')+context())+(state.anchor?tool('detach','X','Remove task from context','remove'):'')+'</div>':''
+      return '<aside class="chat" aria-label="Conversation"><header class="bar flex chatbar">'+icon('MessageSquare')+'<b>'+threadTitle()+'</b><span class="spacer"></span>'+
+        (inline?tool('close-chat','ChevronUp','Collapse discussion'):tool(state.empty?'restore':'new',state.empty?'RotateCcw':'Plus',state.empty?'Return to workspace review':'New conversation')+tool('options','Ellipsis','Chat options'))+'</header>'+
+        guidance()+link+'<div class="scroll conversation">'+history()+'</div><form class="compose">'+reference+
+        '<textarea rows="2" aria-label="Message Codex" placeholder="'+(inline?'Reply in this thread…':margin?'Reply to Codex…':'Ask Codex about this feature…')+'">'+escape(drafts[scope()]||'')+'</textarea><div class="sendbar flex">'+
+        tool('commands','SquareSlash','Commands and skills')+button('model',escape(model)+icon('ChevronDown'),'model')+'<span class="spacer"></span>'+tool('send','ArrowUp','Send to Codex in preview','send')+'</div></form></aside>'
+    }
+    function task([id,text]){
+      const active=state.anchor===id && (state.expanded||!inline)
+      return '<div class="task '+(active?'selected':'')+'" data-task="'+id+'"><input type="checkbox" aria-label="Complete '+id+'" '+(state.checked.includes(id)?'checked':'')+'><div><span class="id">'+id+'</span>'+format(text)+'</div>'+
+        '<button type="button" class="talk" data-act="talk-'+id+'" aria-label="Discuss '+id+'" aria-pressed="'+active+'" data-tooltip="Discuss '+id+'">'+icon('MessageSquare')+(id==='T003'&&!state.empty?2+(messages[paired?'feature':id]?.length||0):'')+'</button></div>'+(inline&&active?chat():'')
+    }
+    function phase(p,i){
+      if(inline && i===0 && !state.firstOpen)return '<div class="phase">'+button('foundation',icon('ChevronRight')+'Phase 1 · Foundation <span class="spacer"></span>'+icon('CircleCheck')+(state.checked.includes('T001')?'1 of 1':'0 of 1'),'foldphase')+'</div>'
+      const story=i===1||i===2
+      const info=(p[1]?'<p><b>Goal</b> &nbsp;'+p[1]+'</p>':'')+(p[2]?'<p class="check"><b>Checkpoint</b> &nbsp;'+p[2]+'</p>':'')
+      const summary=info?'<div class="brief">'+info+'</div><details data-phase="'+i+'"><summary>'+(p[1]?'Goal and checkpoint':'Checkpoint')+'</summary>'+info+'</details>':''
+      return '<section class="phase"><div class="eyebrow flex">Phase '+(i+1)+(story?' &nbsp;·&nbsp; User story '+i:'')+'</div><h2 class="flex">'+p[0]+(story?'<span class="priority">P'+i+'</span>':'')+(inline&&i===0?tool('foundation','ChevronUp','Collapse foundation'):'')+'</h2>'+summary+p[3].map(task).join('')+'</section>'
+    }
+    function page(){
+      const n=state.checked.length
+      const path='<div class="path flex">'+icon('FolderOpen')+'specs '+icon('ChevronRight')+'002-workspace-layout '+icon('ChevronRight')+'<b>'+files[state.doc]+'</b></div>'
+      const progress='<div class="summary flex"><span class="flex">'+icon(n===28?'CircleCheck':'ListChecks')+n+' of 28 tasks complete</span><span class="meter"><i style="width:'+n/28*100+'%"></i></span>'+button('notes',icon('Info')+'Source notes')+'</div>'
+      const intro=path+'<h1>'+(state.doc===3?'Document changes':title)+'</h1>'
+      if(state.doc===2)return intro+progress+(inline&&!state.anchor&&state.expanded?chat():'')+phases.map(phase).join('')
+      const sections=[
+        [['Overview','Keep the selected feature, conversation and document in view while moving between workspace tools on desktop or mobile.'],['Navigate across panes','As a developer, I want to keep my place while checking Git, workflows, skills or settings.'],['Acceptance scenarios','When I switch from chat to documents and back on a narrow screen, the composer and document actions remain reachable.'],['Personalize future sessions','As a frequent user, I want familiar colors and defaults each time I return.']],
+        [['Summary','Keep the selected feature, conversation and document in view while moving between workspace tools on desktop or mobile. Provide shared navigation and panel controls for populated and empty workspaces.'],['Technical context','TypeScript on Node.js with a React and Vite web client. Global settings live in SQLite. The browser holds pane and navigation state.'],['Navigate across panes','Keep the feature header and workflow rail above the scrolling chat and document panes. Derive review text, branch, framework and agent from the active selection.'],['Verification','Check the reader in both themes. Open a linked document, expand source notes, toggle a task, comment on a formatted heading and dismiss the dialog.']],
+        [],[['Working copy','No pending file changes in this preview.']]
+      ]
+      return intro+sections[state.doc].map(([heading,text],i)=>'<section class="phase"><h2>'+heading+'</h2><p>'+text+'</p></section>'+(inline&&i===0&&state.expanded?chat():'')).join('')
+    }
+    function footer(){
+      if(state.doc===3)return '<footer class="review flex">'+button('doc-2','Back to tasks')+'</footer>'
+      const n=comments[state.doc].length, ok=approvals[state.doc]
+      return '<footer class="review flex"><span class="small flex '+(ok?'ok':'')+'">'+icon(ok?'CircleCheck':'CircleDot')+(ok?'Approved':n+' unresolved<span class="status-text"> · '+(n?'In review':'Draft')+'</span>')+'</span><span class="spacer"></span>'+button('comment',icon('MessageSquare')+'Comment')+button(n?'feedback':'approve',n?'Feedback':icon('Check')+(ok?'Reopen':'Approve'),n||!ok?'primary':'')+'</footer>'
+    }
+    function remember(){
+      if($('.page') && $('.page').clientHeight)positions[state.doc]=$('.page').scrollTop
+      if($('.compose textarea'))drafts[scope()]=$('.compose textarea').value
+    }
+    function show(key){
+      const item=$('[data-task="'+key+'"]')
+      if(!item)return
+      const viewport=$('.page'), top=item.getBoundingClientRect().top-viewport.getBoundingClientRect().top
+      if(inline || top<0 || top+item.offsetHeight>viewport.clientHeight)viewport.scrollTop+=top-(inline?14:viewport.clientHeight*.37)
+    }
+    function render(){
+      const openPhases=[...studio.querySelectorAll('details[open]')].map(el=>el.dataset.phase)
+      studio.dataset.view=state.view
+      studio.innerHTML='<div class="window"><header class="flex feature"><span class="mark">'+icon('Layers')+'</span><span class="flex crumb">Spec Manager '+icon('ChevronRight')+'</span><b>002-workspace-layout</b><span class="flex draft">Draft</span><span class="spacer"></span>'+
+        (inline?button('stages',icon('Workflow')+'Review '+icon('ChevronDown'),'small'):(paired?stepMenu:'')+'<span class="kit small">GitHub Spec Kit</span>')+
+        tool('theme','Moon','Switch light or dark appearance','theme')+'</header>'+rail()+
+        (inline?'':'<nav class="switch" aria-label="Workspace pane"><button data-act="view-chat" aria-pressed="'+(state.view==='chat')+'">'+icon('MessageSquare')+'Chat</button><button data-act="view-doc" aria-pressed="'+(state.view==='doc')+'">'+icon('FileText')+'Documents</button></nav>')+
+        (hint?'<div class="notice">'+escape(hint)+tool('dismiss','X','Dismiss')+'</div>':'')+
+        '<div class="layout">'+(inline?'':chat())+'<section class="reader"><header class="bar flex">'+icon('FileText')+tabs()+'<span class="spacer"></span>'+
+        (inline?button('thread',icon('MessagesSquare')+'<span class="optional">'+(state.expanded?'Hide discussion':'Show discussion')+'</span>','small'):'')+tool('search','Search','Find document or task')+tool('files','Ellipsis','Document actions','extra')+'</header><article class="page scroll">'+page()+'</article>'+footer()+'</section></div>'+
+        '<div class="shade" hidden><section role="dialog" aria-modal="true" aria-label="Workspace options" class="dialog"></section></div></div>'
+      theme()
+      openPhases.forEach(i=>{const details=$('details[data-phase="'+i+'"]');if(details)details.open=true})
+      $('.page').scrollTop=positions[state.doc]
+      style()
+    }
+    function style(){
+      studio.style.setProperty('--copy',design.size+'px')
+      studio.style.setProperty('--gap',design.gap+'px')
+      studio.style.setProperty(margin?'--rail':'--left',design.scale+'%')
+      if($('.rail'))$('.rail').hidden=!design.workflow
+    }
+    function update(change,focus){
+      remember()
+      const chatY=$('.conversation')?.scrollTop||0, old=scope()
+      Object.assign(state,change)
+      render()
+      if(old===scope() && $('.conversation'))$('.conversation').scrollTop=chatY
+      if(focus)$(focus)?.focus({preventScroll:true})
+      save()
+    }
+    function discuss(id,locate=false){
+      const collapse=inline&&!locate&&state.anchor===id&&state.expanded
+      update({anchor:id,doc:2,expanded:!collapse,view:locate?'doc':'chat',firstOpen:id==='T001'||state.firstOpen,empty:paired&&state.empty})
+      if(!collapse)show(id)
+      if(!locate&&!collapse)$('.compose textarea')?.focus({preventScroll:true})
+    }
+    function modal(title,body){
+      returnTo=document.activeElement
+      $('.dialog').innerHTML='<h2 class="flex">'+title+'<span class="spacer"></span>'+tool('close','X','Close')+'</h2>'+body
+      $('.shade').hidden=false
+      ;($('.dialog textarea, .dialog input, .dialog .choice')||$('.dialog button')).focus({preventScroll:true})
+    }
+    function close(){
+      $('.shade').hidden=true
+      returnTo?.focus({preventScroll:true})
+    }
+    function options(title,items){
+      modal(title,items.map(([act,label])=>button(act,label+icon('ChevronRight'),'choice')).join(''))
+    }
+    function fill(text){
+      if(inline&&!state.expanded || state.view!=='chat')update({expanded:true,view:'chat'})
+      const input=$('.compose textarea')
+      if(!input)return
+      input.value=(input.value?input.value+' ':'')+text
+      drafts[scope()]=input.value
+      if(inline) {
+        const rect=$('.chat').getBoundingClientRect()
+        $('.page').scrollTop+=rect.top-$('.page').getBoundingClientRect().top-60
+      }
+      input.focus({preventScroll:true})
+      input.setSelectionRange(input.value.length,input.value.length)
+    }
+    function results(q=''){
+      const entries=[...names.map((name,i)=>['doc-'+i,name]),...Object.entries(taskText).map(([id,t])=>['jump-'+id,id+' · '+t.split(' — ')[0]])]
+      $('.results').innerHTML=entries.filter(x=>x[1].toLowerCase().includes(q.toLowerCase())).map(([act,text])=>button(act,format(text),'choice')).join('')||'<p>No matching documents or tasks.</p>'
+    }
+    function send(){
+      const input=$('.compose textarea')
+      if(!input.value.trim()){input.focus();return}
+      ;(messages[scope()]??=[]).push(input.value.trim())
+      input.value=''
+      hint='Preview only. Your message stays here.'
+      update({},'.compose textarea')
+      $('.conversation').scrollTop=$('.conversation').scrollHeight
+    }
+    studio.addEventListener('submit',e=>{e.preventDefault();send()})
+    studio.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&!$('.shade').hidden){e.preventDefault();close()}
+      if(e.key==='Enter'&&!e.shiftKey&&e.target.matches('.compose textarea')&&!e.isComposing){e.preventDefault();send()}
+      if(e.key==='Tab'&&!$('.shade').hidden){
+        const list=[...studio.querySelectorAll('.dialog :is(button:not(:disabled),input,textarea)')]
+        if(e.target===list.at(-1)&&!e.shiftKey){e.preventDefault();list[0].focus()}
+        else if(e.target===list[0]&&e.shiftKey){e.preventDefault();list.at(-1).focus()}
+      }
+    })
+    studio.addEventListener('input',e=>{
+      if(e.target.matches('input[type=search]'))results(e.target.value)
+      if(e.target.matches('.dialog textarea'))$('[data-act=post]').disabled=!e.target.value.trim()
+      if(e.target.matches('.compose textarea'))drafts[scope()]=e.target.value
+    })
+    studio.addEventListener('change',e=>{
+      if(!e.target.matches('.task input'))return
+      const id=e.target.closest('.task').dataset.task
+      const checked=state.checked.filter(t=>t!==id)
+      if(e.target.checked)checked.push(id)
+      approvals[2]=false
+      update({checked},'[data-task="'+id+'"] input')
+    })
+    studio.addEventListener('click',e=>{
+      if(e.target===$('.shade')){close();return}
+      const target=e.target.closest('button')
+      if(!target)return
+      const action=target.dataset.act
+      if(action==='post'){
+        const note=$('.dialog textarea').value.trim()
+        if(!note)return
+        comments[state.doc].push(note)
+        approvals[state.doc]=false
+      }
+      if(target.closest('.dialog'))close()
+      if(action.startsWith('jump-')||action.startsWith('talk-'))return discuss(action.slice(5),action.startsWith('jump-'))
+      if(action.startsWith('doc-')){
+        const doc=Number(action.slice(4))
+        update({doc,view:'doc',anchor:doc===2?(state.anchor||'T003'):null,expanded:doc===2},'[data-act="'+action+'"]')
+        return
+      }
+      if(action.startsWith('view-')){
+        update({view:action.slice(5)},'[data-act="'+action+'"]')
+        if(state.view==='doc'&&state.anchor&&!positions[state.doc])show(state.anchor)
+        return
+      }
+      if(action.startsWith('stage-'))return fill('Prepare the '+stages[Number(action.slice(6))].toLowerCase()+' stage for 002-workspace-layout.')
+      switch(action){
+        case 'theme': state.theme=target.dataset.next;theme();save();break
+        case 'fold':update({collapsed:!state.collapsed},'[data-act=fold]');break
+        case 'thread': case 'close-chat':
+          update({expanded:!state.expanded},'[data-act=thread]')
+          if(state.expanded&&state.anchor)show(state.anchor)
+          break
+        case 'foundation':update({firstOpen:!state.firstOpen},'[data-act=foundation]');break
+        case 'new':case 'restore':{
+          const next=action==='new'
+          remember()
+          state.empty=next
+          render()
+          $('.compose textarea')?.focus({preventScroll:true})
+          save()
+          break
+        }
+        case 'dismiss':hint='';update({});break
+        case 'send':send();break
+        case 'prompt-0':fill('What should I verify in '+context()+'?');break
+        case 'prompt-1':fill('Summarize '+files[state.doc]+' and flag any gaps.');break
+        case 'detach':update({anchor:null});break
+        case 'locate':update({view:'doc'});if(state.anchor)show(state.anchor);break
+        case 'prepare':fill('Review spec.md for missing acceptance criteria and inconsistencies with the plan and tasks.');break
+        case 'stages':options('Feature workflow',[['prepare','Review specification'],['skip','Skip suggestion'],...stages.map((s,i)=>['stage-'+i,(i<2?'Revisit · ':'')+s]).filter((_,i)=>i!==2)]);break
+        case 'skip':hint='Suggestion hidden for this preview.';update({collapsed:true});break
+        case 'commands':options('Commands and skills',[['prepare','Review specification'],['prompt-0','Check coverage'],['prompt-1','Summarize document']]);break
+        case 'options':options('Conversation',[['model','Model and effort'],['stages','Workflow stages'],['new','New conversation'],['restore','Workspace review']]);break
+        case 'model':options('Model and effort',[['native','Native model · Native effort'],['high','Native model · High effort']]);break
+        case 'native':case 'high':model=action==='native'?'Native model':'High effort';update({});break
+        case 'search':modal('Find a document or task','<input type="search" aria-label="Search documents and tasks" placeholder="Search titles, task IDs or text"><div class="results"></div>');results();break
+        case 'files':options('Document actions',[['search','Find a document or task'],['notes','Source notes'],['prompt-1','Summarize in chat']]);break
+        case 'notes':modal('Source notes','<p>Checked items describe existing implementation or regression coverage.</p><p>Milestone 1 · Application foundation</p><p>Milestone 9 · Chat-first workspace</p><p>Milestone 13 · Project setup and settings</p><p>Milestone 15 · Visual and journey verification</p>');break
+        case 'comment':modal('Comment on '+files[state.doc],'<textarea rows="4" aria-label="Comment" placeholder="Leave a review comment…"></textarea><div class="flex actions">'+button('close','Cancel')+'<button class="primary" data-act="post" disabled>Add comment</button></div>');break
+        case 'post':update({});break
+        case 'feedback':modal('Review comments',comments[state.doc].map(t=>'<p>'+escape(t)+'</p>').join('')+button('resolve','Resolve all in preview','primary'));break
+        case 'resolve':comments[state.doc]=[];update({});break
+        case 'approve':approvals[state.doc]=!approvals[state.doc];update({},'[data-act=approve]');break
+      }
+    })
+    render()
+    instances.push({
+      snapshot:()=>({...state}),
+      restore(s){
+        if(!s||!names[s.doc]||!Array.isArray(s.checked)||!['light','dark','auto'].includes(s.theme))return
+        Object.assign(state,{doc:s.doc,view:s.view==='doc'?'doc':'chat',anchor:Object.hasOwn(taskText,s.anchor)?s.anchor:null,
+          theme:s.theme,firstOpen:!!s.firstOpen,expanded:!!s.expanded,empty:!!s.empty,collapsed:!!s.collapsed,checked:Object.keys(taskText).filter(id=>s.checked.includes(id))})
+        render()
+      }
+    })
+    if(globalThis.Tweak){
+      const tweak=new Tweak({container:studio,onChange:style})
+      tweak.addSlider(design,'size',{label:'Chat and document text',min:13,max:16,unit:'px'})
+      if(!inline)tweak.addSlider(design,'scale',{label:'Chat width',min:35,max:48,unit:'%'})
+      if(!inline)tweak.addToggle(design,'workflow',{label:'Show workflow'})
+      if(!inline)tweak.addSlider(design,'gap',{label:'Phase spacing',min:14,max:32,unit:'px'})
+    }
+  }
+  function restore(data){
+    const saved=data?.privateContent?.unified
+    if(Array.isArray(saved))instances.forEach((item,i)=>item.restore(saved[i]))
+  }
+  restore(window.openai?.widgetState)
+  window.addEventListener('openai:set_globals',e=>restore(e.detail?.globals?.widgetState))
+  // When opened directly, provide a labelled contact sheet without a host runtime.
+  if(window.top===window&&!window.openai&&!globalThis.Tweak){
+    document.documentElement.style.colorScheme='light dark'
+    document.title='Chat and documents · Workspace concepts'
+    document.body.style.cssText='margin:0;background:light-dark(#f1f3f6,#121212);padding:0 clamp(0px,1.5vw,24px) 32px'
+    root.querySelectorAll('[data-variant]').forEach(section=>{
+      section.hidden=false
+      const heading=document.createElement('h2')
+      heading.style.cssText='margin:22px 0 12px;font:600 18px/1.45 system-ui;letter-spacing:-.02em'
+      heading.textContent=section.dataset.variant
+      section.prepend(heading)
+    })
+  }
+})()
+</script>

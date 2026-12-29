@@ -1,13 +1,15 @@
-import type { FileChange, Selection } from '../shared/workspace.ts'
+import type { AgentActivity, FileChange, Selection } from '../shared/workspace.ts'
 import type { ChatImage } from './chat-images.ts'
 
-export type RunInput = Selection & { cwd: string; session: string; prompt: string; writable: boolean; images?: ChatImage[]; skills?: { name: string; path: string; description?: string }[] }
+export type MessageInput = { prompt: string; images?: ChatImage[] }
+export type RunInput = Selection & MessageInput & { cwd: string; session: string; writable: boolean; skills?: { name: string; path: string; description?: string }[] }
 export interface RunHost {
-  send(value: unknown): void
+  send(value: unknown, written?: (ok: boolean) => void): void
   session(id: string): void
   settings(model?: string, effort?: string): void
   text(text: string): void
-  event(text: string): void
+  currentStep?(step: unknown): void
+  event(value: string | AgentActivity, nativeId?: string): void
   fileChange(path: unknown, operation: FileChange['operation']): void
   ask(nativeId: string, label: string, description: string, options: string[], freeText?: boolean): Promise<string>
   withdraw(nativeId: string): void
@@ -18,6 +20,8 @@ export interface Driver {
   args: string[]
   start(): void
   receive(msg: NativeMessage): void
+  readonly followUpUnavailable?: string
+  followUp(message: MessageInput, sent: (ok: boolean) => void): void
   cancel?(): void
 }
 export function usage(host: RunHost, input: unknown, output: unknown) {
@@ -28,21 +32,22 @@ export function usage(host: RunHost, input: unknown, output: unknown) {
 // Both local RPC protocols use newline-delimited requests. Never answer an unknown method with approval.
 export function rpc(host: RunHost, jsonrpc: boolean) {
   let id = 0
-  const callbacks = new Map<number, (value: NativeMessage) => void>()
-  function send(obj: NativeMessage) { host.send(jsonrpc ? { jsonrpc: '2.0', ...obj } : obj) }
+  const callbacks = new Map<number, { done(value: NativeMessage): void; failed?(): void }>()
+  function send(obj: NativeMessage, written?: (ok: boolean) => void) { host.send(jsonrpc ? { jsonrpc: '2.0', ...obj } : obj, written) }
   return {
-    call(method: string, params: NativeMessage, done: (value: NativeMessage) => void) {
-      callbacks.set(++id, done)
-      send({ id, method, params })
+    call(method: string, params: NativeMessage, done: (value: NativeMessage) => void, failed?: () => void, written?: (ok: boolean) => void) {
+      callbacks.set(++id, { done, failed })
+      send({ id, method, params }, written)
     },
     notify(method: string, params: NativeMessage) { send({ method, params }) },
     respond(id: unknown, result: NativeMessage) { send({ id, result }) },
     unsupported(id: unknown) { send({ id, error: { code: -32601, message: 'Unsupported client request' } }) },
     consume(msg: NativeMessage) {
       if (msg.method || !callbacks.has(msg.id)) return false
-      const done = callbacks.get(msg.id)!
+      const { done, failed } = callbacks.get(msg.id)!
       callbacks.delete(msg.id)
-      if (msg.error) host.finish('The agent rejected the request. Check native sign-in, workspace trust and model settings.')
+      if (msg.error && failed) failed()
+      else if (msg.error) host.finish('The agent rejected the request. Check native sign-in, workspace trust and model settings.')
       else done(msg.result ?? {})
       return true
     },

@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Component picker options · Spec Manager</title>
+<style>
+  :root { color-scheme:light dark; background:light-dark(#f2f3f7,#101216); color:light-dark(#222838,#e7eaf0); font:14px/1.5 system-ui,sans-serif }
+  body { margin:0 auto; max-width:1280px; padding:clamp(10px,3vw,40px) }
+  .study-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px }
+  .study-heading h1 { margin:0; font-size:21px; letter-spacing:-.03em }
+  .study-heading nav { display:flex; flex-wrap:wrap; gap:6px }
+  .study-heading a { padding:8px 13px; border:1px solid light-dark(#c9cfdc,#363c49); border-radius:7px; color:inherit; text-decoration:none; font-weight:500 }
+  .study-heading a:hover { background:light-dark(#e5e9f3,#20242c) }
+  .study-heading a[aria-current] { background:light-dark(#385caf,#a5b6fa); color:light-dark(#fff,#17213c); border-color:transparent; font-weight:650 }
+  .cursor-interaction { cursor:pointer }
+</style>
+</head>
+<body>
+<header class="study-heading">
+  <h1>Component picker options</h1>
+  <nav aria-label="Choose a design">
+    <a href="#compact-picker" aria-current="page">Compact picker</a>
+    <a href="#title-line">Title line</a>
+    <a href="#removable-chips">Removable chips</a>
+    <a href="#inline-editor">Inline editor</a>
+  </nav>
+</header>
+<div id="sm-component-studies" aria-label="Assign components in the feature header">
+  <section data-variant="Compact picker" aria-label="Compact picker"><div class="sm-demo" data-picker="compact"></div></section>
+  <section data-variant="Title line" aria-label="Title line" hidden><div class="sm-demo" data-picker="compact" data-placement="title"></div></section>
+  <section data-variant="Removable chips" aria-label="Removable chips" hidden><div class="sm-demo" data-picker="chips"></div></section>
+  <section data-variant="Inline editor" aria-label="Inline editor" hidden><div class="sm-demo" data-picker="inline"></div></section>
+</div>
+<style>
+#sm-component-studies .sm-demo {
+  --base:light-dark(#fafbfe,#101216); --side:light-dark(#f2f3f7,#15171c);
+  --panel:light-dark(#fff,#181b21); --raised:light-dark(#eceef5,#20242c);
+  --line:light-dark(#d9dce6,#2c303a); --ink:light-dark(#222838,#e7eaf0);
+  --sub:light-dark(#48516a,#b6b7c3); --muted:light-dark(#5c647b,#999ba9);
+  --selected:light-dark(#e3e9f8,#252b3a); --blue:light-dark(#385caf,#a5b6fa);
+  --green:light-dark(#227252,#8fd1af); --amber:light-dark(#895004,#e7b975);
+  --purple:light-dark(#7240a5,#cdb3fd); --teal:light-dark(#006d79,#7cd4dc);
+  font:12px/1.45 Inter,system-ui,"Segoe UI",sans-serif; color:var(--ink);
+  container-type:inline-size; background:var(--base); border:1px solid var(--line); border-radius:11px;
+}
+.sm-demo * { box-sizing:border-box }
+.sm-demo :is(button,input,select) { font:inherit; color:inherit; margin:0; min-width:0 }
+.sm-demo button { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:5px 8px; background:transparent; border:1px solid transparent; border-radius:6px; text-align:left; overflow-wrap:anywhere }
+.sm-demo button:hover,.sm-demo summary:hover { background:var(--raised) }
+.sm-demo svg { flex:none; height:14px; width:14px; stroke:currentColor; stroke-width:1.75; fill:none; stroke-linecap:round; stroke-linejoin:round }
+.sm-demo .line { display:flex; align-items:center; gap:7px; min-width:0 }
+.sm-demo .top { display:flex; align-items:center; gap:17px; padding:0 16px; height:42px; background:var(--side); border-radius:11px 11px 0 0; border-bottom:1px solid var(--line); color:var(--sub); font-weight:500 }
+.sm-demo .brand { font-weight:650; color:var(--ink); margin-right:10px; font-size:13px }
+.sm-demo .brand svg { color:var(--blue); width:18px; height:18px }
+.sm-demo .current { height:100%; display:flex; align-items:center; border-bottom:2px solid var(--blue); color:var(--ink) }
+.sm-demo .frame { display:grid; grid-template-columns:210px minmax(0,1fr); min-height:437px }
+.sm-demo aside { padding:14px 10px; border-right:1px solid var(--line); background:var(--side); border-bottom-left-radius:11px }
+.sm-demo .label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:1.1px; color:var(--muted) }
+.sm-demo aside .label { margin:0 7px 8px }
+.sm-demo .project { margin:0 7px 11px; color:var(--sub) }
+.sm-demo select { color:var(--sub); background:var(--base); padding:5px 7px; border-radius:6px; border:1px solid var(--line); width:100%; margin-bottom:5px }
+.sm-demo details { margin-block:4px }
+.sm-demo summary { display:flex; align-items:center; gap:6px; color:var(--sub); padding:5px 6px; font-weight:600; border-radius:5px; overflow-wrap:anywhere }
+.sm-demo summary::-webkit-details-marker { display:none }
+.sm-demo details[open] summary svg { transform:rotate(90deg) }
+.sm-demo summary small { color:var(--muted); margin-left:auto; font-weight:500; font-size:11px }
+.sm-demo .feature { width:100%; padding:6px 8px 6px 24px; justify-content:flex-start; color:var(--sub) }
+.sm-demo .feature code { flex:none; white-space:nowrap; font-size:10px; color:var(--muted); font-family:ui-monospace,Consolas,monospace; background:none; padding:0 }
+.sm-demo .feature[aria-current=true] { background:var(--selected); color:var(--ink); box-shadow:inset 2px 0 var(--blue) }
+.sm-demo .dot { display:inline-block; width:6px; height:6px; flex:none; border-radius:50%; background:var(--tone,var(--blue)) }
+.sm-demo .feature .dot { margin-left:auto }
+.sm-demo main { min-width:0; background:var(--base); border-bottom-right-radius:11px }
+.sm-demo .head { padding:12px 18px 14px; background:var(--panel); border-bottom:1px solid var(--line) }
+.sm-demo .crumb { color:var(--muted); font-size:11px }
+.sm-demo h2 { font:700 23px/1.2 Inter,system-ui,sans-serif; margin:6px 0 10px; letter-spacing:-.035em; flex:1 }
+.sm-demo .title-line { gap:12px; margin:6px 0 10px; position:relative }
+.sm-demo .title-line h2 { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin:0 }
+.sm-demo .title-line .settings { margin-left:auto; flex:none }
+.sm-demo .title-line .edit { flex:none; max-width:min(240px,48%) }
+.sm-demo .title-line .trigger { max-width:100% }
+.sm-demo .title-line .trigger span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.sm-demo .title-line .flyout { left:0; right:auto }
+.sm-demo .settings { padding:5px 9px; border:1px solid var(--line); border-radius:6px; background:var(--raised) }
+.sm-demo .meta { display:flex; flex-wrap:wrap; align-items:center; gap:7px 11px; color:var(--sub); min-height:29px }
+.sm-demo .tinted { display:inline-flex; align-items:center; gap:6px; border-radius:6px; font-weight:600; font-size:11px; padding:4px 8px; color:var(--tone); background:color-mix(in srgb,var(--tone) 10%,var(--panel)); border:1px solid color-mix(in srgb,var(--tone) 28%,var(--panel)) }
+.sm-demo .slash { color:var(--muted); opacity:.65 }
+.sm-demo .edit { display:flex; flex-wrap:wrap; align-items:center; gap:5px; position:relative; max-width:100%; min-width:0 }
+.sm-demo .trigger { border-color:var(--line); font-weight:500; color:var(--ink); background:var(--raised); padding:5px 8px }
+.sm-demo .trigger[aria-expanded=true],.sm-demo .trigger:hover { border-color:var(--blue); color:var(--blue) }
+.sm-demo .rem svg { width:12px; height:12px }
+.sm-demo .add { color:var(--sub); border:1px dashed var(--muted); padding:5px }
+.sm-demo .pencil { padding:4px; color:var(--blue); border-radius:4px; border-bottom:1px dashed var(--blue) }
+.sm-demo .flyout { position:absolute; top:calc(100% + 6px); right:0; z-index:5; width:244px; border-radius:9px; background:var(--panel); padding:10px; border:1px solid var(--line); box-shadow:0 8px 26px color-mix(in srgb,light-dark(#202942,#000) 19%,transparent) }
+.sm-demo .flyout .line { justify-content:space-between; color:var(--ink); margin-bottom:6px }
+.sm-demo .flyout button.close { padding:3px }
+.sm-demo input[type=text] { width:100%; padding:7px 9px; border-radius:5px; border:1px solid var(--line); background:var(--base); color:var(--ink) }
+.sm-demo .result { margin-top:6px }
+.sm-demo .choice { display:flex; align-items:center; width:100%; gap:8px; padding:7px 5px; border-radius:5px; color:var(--ink); overflow-wrap:anywhere; justify-content:flex-start }
+.sm-demo .choice:hover { background:var(--raised) }
+.sm-demo .choice input { accent-color:var(--blue); width:14px; height:14px; flex:none }
+.sm-demo .choice small { margin-left:auto; color:var(--muted) }
+.sm-demo .done { background:var(--blue); color:var(--panel); font-weight:600; padding:5px 12px }
+.sm-demo .done:hover { background:var(--blue); filter:brightness(1.08) }
+.sm-demo .inline { display:flex; align-items:center; gap:5px; flex-wrap:wrap; width:100%; padding-top:3px }
+.sm-demo .inline input { width:auto; flex:1 1 130px; padding:5px 8px; border-color:var(--blue) }
+.sm-demo .inline b { font-weight:500; color:var(--sub) }
+.sm-demo .rail { color:var(--sub); padding:12px 18px 10px; background:var(--side); border-bottom:1px solid var(--line) }
+.sm-demo .rail .label { color:var(--ink) }
+.sm-demo .guided { margin-left:auto; font-size:11px }
+.sm-demo .steps { display:flex; margin-top:12px; font-size:11px }
+.sm-demo .step { flex:1; position:relative; display:grid; justify-items:center; gap:4px; color:var(--muted) }
+.sm-demo .step:not(:last-child):before { content:""; position:absolute; top:11px; left:50%; width:100%; height:1px; background:var(--line) }
+.sm-demo .step i { display:grid; place-items:center; position:relative; border:1px solid color-mix(in srgb,currentColor 48%,var(--side)); border-radius:50%; width:23px; height:23px; font-style:normal; background:var(--side) }
+.sm-demo .step.past { color:var(--green) }
+.sm-demo .step.now { color:var(--purple); font-weight:600 }
+.sm-demo .step.now i { box-shadow:0 0 0 3px color-mix(in srgb,var(--purple) 13%,var(--side)) }
+.sm-demo .panes { display:grid; grid-template-columns:1fr 1fr; min-height:190px }
+.sm-demo .pane + .pane { border-left:1px solid var(--line) }
+.sm-demo .pane .bar { border-bottom:1px solid var(--line); background:var(--panel); padding:11px 15px; font-weight:600 }
+.sm-demo .copy { padding:16px; font-size:13px; color:var(--sub); line-height:1.6; overflow-wrap:anywhere }
+.sm-demo .copy h3 { font:650 17px/1.35 Inter,system-ui,sans-serif; margin:7px 0; color:var(--ink) }
+.sm-demo .copy .file { color:var(--muted); font:11px/1.45 ui-monospace,Consolas,monospace; margin-bottom:12px }
+.sm-demo .copy b { color:var(--ink) }
+.sm-demo .copy .ask { margin:0 0 16px 10%; padding:9px 11px; border-radius:8px; color:var(--ink); background:var(--selected) }
+.sm-demo .copy .line { margin-bottom:5px; font-size:12px }
+.sm-demo .copy .line svg { color:var(--blue) }
+@container (max-width:880px) {
+  .sm-demo .frame { grid-template-columns:186px minmax(0,1fr); min-height:490px }
+  .sm-demo .head { padding:12px }
+  .sm-demo .meta { gap:7px 9px }
+  .sm-demo .guided,.sm-demo .settings { display:none }
+  .sm-demo .top { gap:12px }
+  .sm-demo .pane .copy { padding:11px }
+}
+@container (max-width:670px) {
+  .sm-demo .frame { display:flex; flex-direction:column; min-height:635px }
+  .sm-demo main { order:-1; min-height:216px; position:relative }
+  .sm-demo aside { border:0; border-top:1px solid var(--line); border-radius:0 0 10px 10px; flex:1 }
+  .sm-demo .groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px }
+  .sm-demo .top span:not(.brand,.current),.sm-demo .panes,.sm-demo .project,.sm-demo .rail .line:not(.label) { display:none }
+  .sm-demo .meta { position:relative }
+  .sm-demo .edit { position:static }
+  .sm-demo .flyout { left:0; right:auto; width:min(260px,100%) }
+  .sm-demo .title-line .edit { margin-left:auto }
+  .sm-demo .title-line .flyout { left:auto; right:0 }
+  .sm-demo .rail { padding:9px }
+  .sm-demo .steps { margin-top:0 }
+  .sm-demo .feature { padding-left:7px }
+  .sm-demo .step { font-size:10px }
+  .sm-demo .step:last-child { display:none }
+  .sm-demo .step:nth-last-child(2):before { display:none }
+}
+@media (pointer:coarse) {
+  .sm-demo :is(button,summary,.choice,select) { min-height:44px }
+  .sm-demo input[type=text] { font-size:16px }
+  .sm-demo .add { min-width:44px }
+}
+</style>
+<script>
+(() => {
+  const root=document.getElementById('sm-component-studies')
+  const paths={
+    logo:'M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5',
+    folder:'M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
+    branch:'M6 3v12m0 6a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm12-12a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM9 18q9 0 9-9',
+    right:'m9 6 6 6-6 6',down:'m6 9 6 6 6-6',tag:'M3 3h9l9 9-9 9-9-9ZM8 8h.01',
+    settings:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 0-4 0 2 2 0 0 0 4 0Zm6 10a2 2 0 1 0-4 0 2 2 0 0 0 4 0Z',
+    plus:'M12 5v14M5 12h14',x:'M6 6l12 12M6 18 18 6',check:'m5 12 4 4L19 6',
+    edit:'m4 16 13-13 4 4L8 20l-5 1 1-5Zm10-10 4 4',
+    chat:'M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 2-2Z',
+    file:'M5 3h9l5 5v13H5ZM14 3v6h5M9 13h6M9 17h5',
+    spark:'m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z'
+  }
+  const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
+  const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+  const colors=['teal','purple','blue','green','amber']
+  const initial=[
+    ['005','Framework setup',['Framework'],'Detect the active framework and reuse its project settings.','Start with a project that already has Spec Kit installed. Check that setup preserves its files.'],
+    ['018','Skills library',['Skills'],'Browse installed skills and inspect each package before use.','Let people open a skill and check which projects use it before they install an update.'],
+    ['020','Skill picker',['Skills','UI'],'Select a skill in chat and review its instructions before sending a request.','Start with keyboard selection. A user should be able to pick a skill, preview it, and remove it without losing their draft.'],
+    ['002','Workspace layout',['UI'],'Resize the conversation and document panels independently.','Check that dragging the divider keeps both the editor and the chat composer usable.'],
+    ['004','System health',[],'Check installed tools and flag missing dependencies.','Show the missing tool by name and give the user a way to run the check again.']
+  ]
+  function demo(el){
+    const kind=el.dataset.picker, onTitle=el.dataset.placement==='title'
+    const rows=structuredClone(initial), names=['Framework','Skills','UI']
+    let active=2, open=kind==='compact'&&!onTitle, editing=false, filter='', closed=new Set()
+    const options={counts:true,showBranch:true}
+    const tone=name=>'var(--'+colors[names.indexOf(name)%colors.length]+')'
+    const dot=key=>'<i class="dot" style="--tone:'+key+'"></i>'
+    const selected=()=>rows[active][2]
+    const btn=(action,label,content,cls='',extra='')=>'<button type="button" class="cursor-interaction '+cls+'" data-act="'+action+'" aria-label="'+safe(label)+'" '+extra+'>'+content+'</button>'
+    const canonical=value=>names.find(n=>n.toLowerCase()===value.toLowerCase()) || value
+    const assign=values=>{
+      const list=[]
+      for(const raw of values){
+        const name=canonical(raw.trim())
+        if(!name||list.includes(name)) continue
+        if(!names.includes(name)) names.push(name)
+        list.push(name)
+      }
+      rows[active][2]=list
+      filter=''
+      closed.clear()
+    }
+    const groups=()=>[...names].sort((a,b)=>a.localeCompare(b)).concat(['']).map(name=>({
+      name, label:name.toLowerCase()==='others'?name+' (component)':name||'Others',
+      members:rows.map((r,i)=>i).filter(i=>name?rows[i][2].includes(name):!rows[i][2].length)
+    })).filter(g=>g.members.length)
+    function navigation(){
+      const all=groups()
+      el.querySelector('aside').innerHTML='<div class="label">Features</div><div class="line project">'+icon('folder')+'Project chat</div>'+
+        '<select aria-label="Filter features by component"><option value="">All components ('+rows.length+')</option>'+
+        all.map((g,i)=>'<option value="'+(i+1)+'" '+(filter===String(i+1)?'selected':'')+'>'+safe(g.label)+' ('+g.members.length+')</option>').join('')+'</select><div class="groups">'+
+        all.map((g,i)=>filter&&filter!==String(i+1)?'':'<details data-group="'+i+'" '+(closed.has(i)?'':'open')+'><summary class="cursor-interaction">'+icon('right')+safe(g.label)+(options.counts?'<small>'+g.members.length+'</small>':'')+'</summary>'+
+          g.members.map(j=>btn('row:'+j,rows[j][1],'<code>'+rows[j][0]+'</code>'+rows[j][1]+dot('var(--'+(['green','green','amber','blue','blue'][j])+')'),'feature','aria-current="'+(j===active)+'"')).join('')+'</details>').join('')+'</div>'
+      el.querySelectorAll('details').forEach(d=>d.ontoggle=()=>{if(d.isConnected){const id=Number(d.dataset.group);if(d.open) closed.delete(id);else closed.add(id)}})
+    }
+    function choices(q=''){
+      const target=el.querySelector('.result')
+      if(!target) return
+      const value=q.trim(), lower=value.toLowerCase()
+      target.innerHTML=names.map((n,i)=>{
+        const checked=selected().includes(n)
+        if(!n.toLowerCase().includes(lower)||(kind==='chips'&&checked)) return ''
+        return '<label class="choice cursor-interaction"><input type="checkbox" data-choice="'+i+'" '+(checked?'checked':'')+'>'+dot(tone(n))+safe(n)+'<small>'+rows.filter(r=>r[2].includes(n)).length+'</small></label>'
+      }).join('')
+      if(value&&!names.some(n=>n.toLowerCase()===lower)&&!value.includes(',')) target.innerHTML+=btn('create','Create '+value,icon('plus')+'Create “'+safe(value)+'”','choice')
+      if(!target.children.length) target.textContent='No more matching components'
+    }
+    function editor(){
+      const namesHere=selected(), text=namesHere.join(', '), target=el.querySelector('.edit')
+      let html=''
+      if(kind==='compact'){
+        html=btn('toggle','Choose components',icon('logo')+'<span>'+safe(text||'Add component')+'</span>'+icon('down'),'trigger','aria-expanded="'+open+'"')
+      }else if(kind==='chips'){
+        html=namesHere.map(n=>btn('remove:'+names.indexOf(n),'Remove '+n,safe(n)+icon('x'),'tinted rem','style="--tone:'+tone(n)+'"')).join('')+
+          btn('toggle','Add component',icon('plus')+(text?'':'Add component'),'add','aria-expanded="'+open+'"')
+      }else if(editing){
+        html='<form class="inline"><b>Components</b><input type="text" aria-label="Component names, separated by commas" placeholder="UI, Skills" value="'+safe(text)+'"><button class="done cursor-interaction" type="submit">Save</button>'+btn('cancel','Cancel editing','Cancel')+'</form>'
+      }else{
+        html=btn('edit','Edit components',icon('tag')+'Components · '+safe(text||'Add')+icon('edit'),'pencil')
+      }
+      if(open) html+='<div class="flyout" role="group" aria-label="Component choices"><div class="line"><b>'+(kind==='compact'?'Components':'Add component')+'</b>'+btn('close','Close picker',icon('x'),'close')+'</div><input type="text" maxlength="48" placeholder="Find or create a component" aria-label="Find or create a component"><div class="result"></div></div>'
+      target.innerHTML=html
+      choices()
+    }
+    function render(){
+      const [num,title,items,description]=rows[active], branch=num+'-'+title.toLowerCase().replaceAll(' ','-')
+      const status=active<2?'Approved':active===2?'Under review':'Draft'
+      const picker='<div class="edit" aria-live="polite"></div>'
+      el.innerHTML='<div class="top"><span class="brand line">'+icon('logo')+'Spec Manager</span><span class="current">Workspace</span><span>Workflows</span><span>Skills</span><span>Git</span><span>Settings</span></div>'+
+        '<div class="frame"><aside></aside><main><div class="head"><div class="line crumb">Spec Manager '+icon('right')+' Features</div><div class="line'+(onTitle?' title-line':'')+'"><h2>'+title+'</h2>'+(onTitle?picker:'')+'<span class="line settings">'+icon('settings')+'Feature settings</span></div>'+
+        '<div class="meta"><span class="tinted" style="--tone:var(--'+(active<2?'green':active===2?'amber':'sub')+')">'+dot('currentColor')+status+'</span><div class="line">Codex<span class="slash">/</span>Spec Kit Lean</div>'+
+        (options.showBranch?'<div class="line">'+icon('branch')+branch+'</div>':'')+(onTitle?'':picker)+'</div></div>'+
+        '<div class="rail"><div class="line"><span class="label">Feature workflow</span><span class="guided line">'+dot('var(--green)')+'Guided progression</span></div><div class="steps">'+
+        ['Specify','Clarify','Plan','Tasks','Implement','Review'].map((n,i)=>'<div class="step '+(i<2?'past':i===2?'now':'')+'"><i>'+(i<2?icon('check'):i+1)+'</i>'+n+'</div>').join('')+'</div></div>'+
+        '<div class="panes"><div class="pane"><div class="bar line">'+icon('chat')+'Feature chat</div><div class="copy"><div class="ask">What should we cover in the first pass?</div><div class="line">'+icon('spark')+'<b>Codex</b></div>'+rows[active][4]+'</div></div>'+
+        '<div class="pane"><div class="bar line">'+icon('file')+'Feature documents</div><div class="copy"><div class="file">specs/'+branch+'/spec.md</div><h3>'+title+'</h3><b>Overview</b><div>'+description+'</div></div></div></div></main></div>'
+      navigation();editor()
+    }
+    function toggle(n){
+      assign(selected().includes(n)?selected().filter(x=>x!==n):[...selected(),n])
+      if(kind==='chips') open=false
+      navigation();editor()
+      const focus=el.querySelector('[data-choice="'+names.indexOf(n)+'"]')||el.querySelector('[data-act="toggle"]')
+      focus?.focus({preventScroll:true})
+    }
+    el.addEventListener('input',e=>{if(e.target.matches('.flyout input[type=text]')) choices(e.target.value)})
+    el.addEventListener('change',e=>{
+      if(e.target.matches('select')){filter=e.target.value;closed.clear();navigation();el.querySelector('select').focus({preventScroll:true})}
+      if(e.target.matches('[data-choice]')) toggle(names[Number(e.target.dataset.choice)])
+    })
+    el.addEventListener('submit',e=>{
+      e.preventDefault()
+      const input=e.target.querySelector('input'), values=input.value.split(',').map(v=>v.trim()).filter(Boolean)
+      if(values.length>24||values.some(v=>v.length>48)){input.setCustomValidity('Use up to 24 names of 48 characters each.');input.reportValidity();input.oninput=()=>input.setCustomValidity('');return}
+      assign(values);editing=false;navigation();editor();el.querySelector('[data-act="edit"]').focus({preventScroll:true})
+    })
+    el.addEventListener('click',e=>{
+      const button=e.target.closest('[data-act]')
+      if(!button) {
+        if(open&&!e.target.closest('.edit')){open=false;editor()}
+        return
+      }
+      const [action,id]=button.dataset.act.split(':')
+      if(action==='row'){active=Number(id);open=false;editing=false;render();return}
+      if(action==='remove'){toggle(names[Number(id)]);return}
+      if(action==='create'){toggle(el.querySelector('.flyout input[type=text]').value.trim());return}
+      open=action==='toggle'&&!open
+      editing=action==='edit'
+      editor()
+      const field=el.querySelector('.edit input[type=text]')
+      if(field){field.focus({preventScroll:true});if(editing)field.select()}
+      else el.querySelector('.edit button')?.focus({preventScroll:true})
+    })
+    el.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&(open||editing)){open=false;editing=false;editor();el.querySelector('.edit button')?.focus({preventScroll:true})}
+      if(e.key==='Enter'&&e.target.matches('.flyout input[type=text]')){
+        e.preventDefault()
+        const exact=names.find(n=>n.toLowerCase()===e.target.value.trim().toLowerCase())
+        if(exact&&!(kind==='chips'&&selected().includes(exact)))toggle(exact)
+        else el.querySelector('.result button, .result input')?.click()
+      }
+    })
+    render()
+    if(globalThis.Tweak){
+      const tweak=new Tweak({container:el,onChange:render})
+      tweak.addToggle(options,'showBranch',{label:'Show Git branch'})
+      tweak.addToggle(options,'counts',{label:'Show group counts'})
+    }
+  }
+  root.querySelectorAll('.sm-demo').forEach(demo)
+  const designs = [...document.querySelectorAll('.study-heading nav a')]
+  const panels = root.querySelectorAll('[data-variant]')
+  function showDesign() {
+    const selected = designs.find(link => link.hash === location.hash) || designs[0]
+    designs.forEach((link, index) => {
+      panels[index].hidden = link !== selected
+      if (link === selected) link.setAttribute('aria-current', 'page')
+      else link.removeAttribute('aria-current')
+    })
+  }
+  window.addEventListener('hashchange', showDesign)
+  showDesign()
+})()
+</script>
+</body>
+</html>

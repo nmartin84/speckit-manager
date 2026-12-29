@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spec Manager · Icon studies</title>
+<style>
+  :root { color-scheme: light dark }
+  body { margin: auto; max-width: 720px; padding: 16px; font: 14px system-ui; background: light-dark(#fafbfe,#101216); color: light-dark(#222838,#e7eaf0) }
+  h1 { font-size: 22px; letter-spacing: -.035em }
+  [data-variant]::before { content: attr(data-variant); font-weight: 600 }
+  [data-variant] { margin: 24px 0 }
+</style>
+<h1>Spec Manager · Icon studies</h1>
+<!-- Preview start -->
+<div id="spec-marks" class="viz-carousel viz-dotted-background" aria-label="Spec Manager icon designs">
+  <section data-variant="Folded S" aria-label="Folded S">
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="#a5b6fa"/>
+      <path fill="#17213c" d="M6 11 11 6h15l-4 5h-9l13 6v4l-5 5H6l4-5h9L6 15Z"/>
+      <path fill="#354e95" d="M6 11h7l13 6v4h-7L6 15Z"/>
+    </svg>
+  </section>
+  <section data-variant="Signed off" aria-label="Signed off" hidden>
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <path fill="#85dbbc" d="M7 1h12l9 9v17a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V5a4 4 0 0 1 4-4Z"/>
+      <path fill="#277568" d="M19 1v7a2 2 0 0 0 2 2h7Z"/>
+      <path fill="none" stroke="#103c39" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" d="m9 18 4.5 4.5L22 14"/>
+    </svg>
+  </section>
+  <section data-variant="Spec stack" aria-label="Spec stack" hidden>
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="#384fa2"/>
+      <path fill="#869efa" d="m4 20 12 6 12-6v3L16 29 4 23Z"/>
+      <path fill="#bacaff" d="m4 14 12 6 12-6v3L16 23 4 17Z"/>
+      <path fill="#f2f5ff" d="m3 10 13-7 13 7-13 7Z"/>
+    </svg>
+  </section>
+</div>
+<style>
+  #spec-marks { container-type: inline-size }
+  #spec-marks section > svg { display: none }
+  #spec-marks .study {
+    display: grid; grid-template-columns: auto 1fr 1fr; gap: 14px; align-items: center;
+    padding: 24px 12px; max-width: 680px; margin: auto;
+    font: 13px/1.5 Inter, system-ui, "Segoe UI", sans-serif;
+  }
+  #spec-marks .study > svg { width: 88px; height: 88px; margin: 0 10px }
+  #spec-marks .window {
+    background: light-dark(#dce1ea,#282c34); color: light-dark(#222838,#e7eaf0);
+    border: 1px solid light-dark(#d9dce6,#363b46); border-radius: 12px;
+    overflow: hidden; padding-top: 8px;
+  }
+  #spec-marks .tab, #spec-marks .bar { display: flex; align-items: center; gap: 9px }
+  #spec-marks .tab {
+    margin: 0 10px; background: light-dark(#fff,#393d46); border-radius: 9px 9px 0 0;
+    padding: 0 12px; height: 34px; font: 12px "Segoe UI", system-ui, sans-serif;
+  }
+  #spec-marks .tab::after { content: '×'; margin-left: auto; font-size: 16px }
+  #spec-marks .tab svg { width: 16px; height: 16px }
+  #spec-marks .bar {
+    height: 56px; padding: 0 18px; background: light-dark(#f2f3f7,#15171c);
+    letter-spacing: -.035em; font-size: 15px; font-weight: 700;
+  }
+  #spec-marks .bar svg { width: var(--mark-size); height: var(--mark-size) }
+  @container (max-width: 560px) {
+    #spec-marks .study { grid-template-columns: 1fr 1fr; padding-inline: 4px }
+    #spec-marks .study > svg { grid-column: 1/-1; justify-self: center; width: 64px; height: 64px }
+  }
+  @container (max-width: 400px) {
+    #spec-marks .study { grid-template-columns: 1fr; max-width: 290px }
+  }
+</style>
+<script>
+  const marks = document.getElementById('spec-marks')
+  for (const section of marks.querySelectorAll('section')) {
+    const icon = section.querySelector('svg')
+    const study = document.createElement('div')
+    study.className = 'study'
+    study.append(icon.cloneNode(true))
+    for (const theme of ['dark', 'light']) {
+      const preview = document.createElement('div')
+      preview.className = 'window'
+      preview.style.colorScheme = theme
+      for (const surface of ['tab', 'bar']) {
+        const row = document.createElement('div')
+        row.className = surface
+        row.append(icon.cloneNode(true), 'Spec Manager')
+        preview.append(row)
+      }
+      study.append(preview)
+    }
+    section.append(study)
+    const state = { size: 29, color: icon.firstElementChild.getAttribute('fill') }
+    function render() {
+      study.style.setProperty('--mark-size', state.size + 'px')
+      for (const shape of study.querySelectorAll('svg > :first-child')) shape.setAttribute('fill', state.color)
+    }
+    render()
+    if (globalThis.Tweak) {
+      const tweak = new Tweak({ container: section, onChange: render })
+      tweak.addColorPicker(state, 'color', { label: 'Icon background' })
+      tweak.addSlider(state, 'size', { label: 'Header icon', min: 22, max: 36, unit: 'px' })
+    }
+  }
+</script>
+<!-- Preview end -->
+<script>
+  for (const section of marks.querySelectorAll('section')) section.hidden = false
+</script>
+</html>

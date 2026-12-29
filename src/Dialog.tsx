@@ -5,10 +5,12 @@ export function Dialog({
   title,
   close,
   children,
+  wide,
 }: {
   title: string
   close: () => void
   children: ReactNode
+  wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
@@ -17,7 +19,7 @@ export function Dialog({
     return () => dialog.close()
   }, [])
   return (
-    <dialog ref={ref} aria-label={title} onCancel={close}>
+    <dialog ref={ref} className={wide ? 'tool-dialog' : undefined} aria-label={title} onCancel={close}>
       <header>
         <h2>{title}</h2>
         <button aria-label="Close dialog" className="icon-btn" onClick={close}>

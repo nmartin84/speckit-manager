@@ -1,0 +1,333 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<div id="sm-chat-concepts" class="viz-carousel viz-dotted-background" aria-label="Suggested next step designs">
+  <section data-variant="Inset drawer" aria-label="Inset drawer"><div class="sm-study inset" aria-label="Inset drawer"></div></section>
+  <section data-variant="Header tab" aria-label="Header tab" hidden><div class="sm-study tabbed" aria-label="Header tab"></div></section>
+  <section data-variant="Unified header" aria-label="Unified header" hidden><div class="sm-study unified" aria-label="Unified header"></div></section>
+</div>
+<style>
+  #sm-chat-concepts .sm-study {
+    --paper:light-dark(#fff,#1f1f1f); --side:light-dark(#f8f8f8,#181818);
+    --bubble:light-dark(#f1f1f1,#2b2b2b); --edge:light-dark(#ddd,#353535);
+    --ink:light-dark(#3b3b3b,#ccc); --strong:light-dark(#1f1f1f,#ebebeb);
+    --sub:light-dark(#636363,#aaa); --link:light-dark(#005fb8,#58b4ff);
+    --blue:light-dark(#e4f1fc,#04395e); --line:light-dark(#b3d3ee,#18577f);
+    --hint:light-dark(#275679,#b1d5ef); --label:light-dark(#075eac,#82cbff);
+    --cta:light-dark(#005fb8,#0078d4); --white:light-dark(#fff,#fff);
+    --shadow:light-dark(#133a5b17,#0004);
+    container-type:inline-size; width:min(100%,680px); margin:0 auto; padding:14px 0;
+    font:13px/1.5 Inter,system-ui,"Segoe UI",sans-serif; color:var(--ink);
+  }
+  #sm-chat-concepts .sm-study * { box-sizing:border-box }
+  #sm-chat-concepts .sm-study [hidden] { display:none !important }
+  #sm-chat-concepts .sm-study :is(p,h2,h3) { margin:0; letter-spacing:normal; color:inherit; font-family:inherit }
+  #sm-chat-concepts .sm-study svg { width:16px; height:16px; flex:none; display:block; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+  #sm-chat-concepts .sm-study button {
+    font:inherit; font-size:12px; line-height:1.4; display:inline-flex; align-items:center;
+    justify-content:center; gap:6px; color:inherit; background:none; border:1px solid transparent;
+    border-radius:5px; padding:5px 9px; cursor:var(--cursor-interaction,pointer);
+  }
+  #sm-chat-concepts .sm-study button:hover { background:color-mix(in srgb,var(--ink) 10%,transparent) }
+  #sm-chat-concepts .sm-study .chat {
+    display:flex; flex-direction:column; height:586px; border:1px solid var(--edge); border-radius:9px;
+    background:var(--paper); overflow:hidden; position:relative; isolation:isolate;
+  }
+  #sm-chat-concepts .sm-study :is(.bar,.row,.options,.speaker,.tools,.caption,.model,.title,.buttons,.status,.file,.activity,.step-label) { display:flex; align-items:center; gap:8px }
+  #sm-chat-concepts .sm-study .mast { position:relative; z-index:1; flex:none }
+  #sm-chat-concepts .sm-study .bar { height:52px; padding:0 16px; border-bottom:1px solid var(--edge); color:var(--sub); gap:12px }
+  #sm-chat-concepts .sm-study .title { font-weight:650; color:var(--strong); font-size:13px }
+  #sm-chat-concepts .sm-study .title svg { color:var(--sub) }
+  #sm-chat-concepts .sm-study .model { margin-left:auto; font-size:11px; gap:4px }
+  #sm-chat-concepts .sm-study .model svg { width:13px }
+  #sm-chat-concepts .sm-study .panel { background:var(--blue); color:var(--strong); position:relative; border-radius:0 0 var(--round) var(--round) }
+  #sm-chat-concepts .sm-study .panel-body { padding:13px 16px 11px }
+  #sm-chat-concepts .sm-study .step-label { font-weight:550; color:var(--label); font-size:11.5px; gap:6px; margin-bottom:5px }
+  #sm-chat-concepts .sm-study .step-label svg { width:14px; height:14px }
+  #sm-chat-concepts .sm-study h3 { font-size:15px; font-weight:650; line-height:1.35 }
+  #sm-chat-concepts .sm-study .status { margin-top:3px; color:var(--hint); font-size:12px; gap:5px }
+  #sm-chat-concepts .sm-study .row { justify-content:space-between; gap:10px; flex-wrap:wrap }
+  #sm-chat-concepts .sm-study .buttons { gap:6px }
+  #sm-chat-concepts .sm-study .action { background:var(--cta); color:var(--white); font-weight:550; padding:6px 11px }
+  #sm-chat-concepts .sm-study .action:hover { background:light-dark(#0258a8,#026ec1) }
+  #sm-chat-concepts .sm-study .skip { border-color:color-mix(in srgb,var(--hint) 36%,transparent); color:var(--strong); padding:6px 11px }
+  #sm-chat-concepts .sm-study .options { flex-wrap:wrap; gap:2px 13px }
+  #sm-chat-concepts .sm-study .options button { font-size:11.5px; color:var(--hint); padding:3px 0; gap:4px }
+  #sm-chat-concepts .sm-study .options svg { width:13px; height:13px }
+  #sm-chat-concepts .sm-study .options [aria-expanded=true] svg { transform:rotate(90deg) }
+  #sm-chat-concepts .sm-study .choices { display:flex; flex-wrap:wrap; gap:6px; margin-top:5px }
+  #sm-chat-concepts .sm-study .choices button { border-color:var(--line); background:var(--paper); color:var(--ink) }
+  #sm-chat-concepts .sm-study .choices button:hover { color:var(--link) }
+  #sm-chat-concepts .sm-study .toggle svg:last-child { width:14px; height:14px; transition:transform .18s }
+  #sm-chat-concepts .sm-study .toggle[aria-expanded=true] svg:last-child { transform:rotate(180deg) }
+  #sm-chat-concepts .sm-study .fold { display:grid; grid-template-rows:1fr; transition:grid-template-rows .2s ease }
+  #sm-chat-concepts .sm-study .fold > div { min-height:0; overflow:hidden }
+  #sm-chat-concepts .sm-study .closed .fold { grid-template-rows:0fr }
+  #sm-chat-concepts .sm-study.inset .panel {
+    margin:0 var(--inset); box-shadow:0 5px 10px -5px var(--shadow),inset 0 0 0 1px var(--line);
+  }
+  #sm-chat-concepts .sm-study.inset .panel-body { border-top:2px solid var(--link); padding-bottom:12px }
+  #sm-chat-concepts .sm-study.inset .options { margin-top:8px; padding-top:5px; border-top:1px solid var(--line) }
+  #sm-chat-concepts .sm-study.inset .toggle {
+    position:absolute; height:19px; bottom:-16px; left:50%; transform:translateX(-50%); width:54px;
+    color:var(--label); background:var(--blue); border:1px solid var(--line); border-top:0;
+    border-radius:0 0 10px 10px; padding:0 0 2px;
+  }
+  #sm-chat-concepts .sm-study.inset .toggle:hover { color:var(--strong) }
+  #sm-chat-concepts .sm-study.inset .closed .toggle { width:max-content; max-width:100%; height:32px; bottom:-31px; padding:0 14px; white-space:nowrap }
+  #sm-chat-concepts .sm-study.inset .closed .feed { padding-top:46px }
+  #sm-chat-concepts .sm-study.inset .feed { padding-top:34px }
+  #sm-chat-concepts .sm-study.tabbed .bar { padding-inline:var(--inset); gap:16px }
+  #sm-chat-concepts .sm-study.tabbed .toggle {
+    align-self:flex-end; padding:9px 12px; position:relative; z-index:2; margin-bottom:-1px;
+    color:var(--label); background:var(--blue); font-weight:550; border:1px solid var(--line);
+    border-bottom-color:var(--blue); border-radius:var(--round) var(--round) 0 0;
+  }
+  #sm-chat-concepts .sm-study.tabbed .closed .toggle { color:var(--link); background:transparent; border-color:transparent; align-self:center }
+  #sm-chat-concepts .sm-study.tabbed .panel { margin:0 var(--inset); box-shadow:0 6px 12px -6px var(--shadow) }
+  #sm-chat-concepts .sm-study.tabbed .panel-body { border:1px solid var(--line); border-top:0; border-radius:0 0 var(--round) var(--round); padding:16px }
+  #sm-chat-concepts .sm-study.tabbed .row { align-items:stretch; display:grid; grid-template-columns:1fr auto; gap:18px }
+  #sm-chat-concepts .sm-study.tabbed .options { flex-direction:column; align-items:flex-start; justify-content:center; padding-left:18px; border-left:1px solid var(--line) }
+  #sm-chat-concepts .sm-study.tabbed .buttons { margin-top:12px }
+  #sm-chat-concepts .sm-study.unified .mast { background:var(--blue); border-radius:0 0 var(--round) var(--round); box-shadow:0 3px 7px -4px var(--shadow) }
+  #sm-chat-concepts .sm-study.unified .bar { margin-inline:var(--inset); padding:0; border-color:var(--line); color:var(--hint) }
+  #sm-chat-concepts .sm-study.unified .bar svg { color:var(--hint) }
+  #sm-chat-concepts .sm-study.unified .panel-body { padding:12px var(--inset) 10px }
+  #sm-chat-concepts .sm-study.unified .caption { color:var(--label); font-size:11.5px; font-weight:550; gap:6px }
+  #sm-chat-concepts .sm-study.unified .toggle { margin-left:auto; color:var(--hint); padding:4px }
+  #sm-chat-concepts .sm-study.unified .summary { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+  #sm-chat-concepts .sm-study.unified .summary h3 { font-size:14px }
+  #sm-chat-concepts .sm-study.unified .summary .status { margin:0; font-size:11.5px }
+  #sm-chat-concepts .sm-study.unified .row { margin-top:5px }
+  #sm-chat-concepts .sm-study.unified .more { color:var(--hint); padding-inline:3px }
+  #sm-chat-concepts .sm-study.unified .more svg { width:13px }
+  #sm-chat-concepts .sm-study.unified .options { margin-top:10px; border-top:1px solid var(--line); padding-top:5px }
+  #sm-chat-concepts .sm-study.unified .closed .caption { color:var(--strong) }
+  #sm-chat-concepts .sm-study .feed { flex:1; min-height:0; overflow:auto; padding:22px 18px 16px; scrollbar-width:thin; scrollbar-color:var(--edge) transparent }
+  #sm-chat-concepts .sm-study .speaker { font-size:12px; color:var(--strong) }
+  #sm-chat-concepts .sm-study .speaker strong { font-weight:650 }
+  #sm-chat-concepts .sm-study .avatar { width:24px; height:24px; display:grid; place-items:center; color:var(--link); background:var(--bubble); border-radius:6px; font-weight:600; font-size:11px }
+  #sm-chat-concepts .sm-study :is(.speaker,.activity) small { color:var(--sub); margin-left:auto; font-size:11px }
+  #sm-chat-concepts .sm-study .question { margin:7px 0 17px 32px; padding:9px 12px; border-radius:7px; background:var(--bubble) }
+  #sm-chat-concepts .sm-study .reply { margin-left:32px }
+  #sm-chat-concepts .sm-study .meta { color:var(--sub); font-size:11px; margin-bottom:9px }
+  #sm-chat-concepts .sm-study .file { margin-block:12px; padding:10px; border-radius:6px; background:var(--bubble); font-size:12px; flex-wrap:wrap; color:var(--strong) }
+  #sm-chat-concepts .sm-study .file svg { color:light-dark(#167044,#4ec9b0) }
+  #sm-chat-concepts .sm-study .file span { color:var(--link); margin-left:auto; font-size:11.5px }
+  #sm-chat-concepts .sm-study .activity { font-size:12px; color:var(--sub) }
+  #sm-chat-concepts .sm-study .composer { border-top:1px solid var(--edge); background:var(--side); padding:10px 14px; flex:none }
+  #sm-chat-concepts .sm-study .draft { color:var(--sub); border:1px solid var(--edge); border-radius:6px; padding:9px 10px; min-height:48px; background:light-dark(#fff,#313131); font-size:12px }
+  #sm-chat-concepts .sm-study .draft.prepared { color:var(--strong); border-color:var(--link) }
+  #sm-chat-concepts .sm-study .tools { margin-top:7px; font-size:11.5px; gap:6px }
+  #sm-chat-concepts .sm-study .tools span { display:flex; gap:5px; align-items:center; padding:4px 8px; border:1px solid var(--edge); border-radius:5px }
+  #sm-chat-concepts .sm-study .tools span:last-child { margin-left:auto; color:var(--white); background:var(--cta); opacity:.67 }
+  #sm-chat-concepts .sm-study .tools small { font-size:10px; color:var(--sub) }
+  #sm-chat-concepts .sm-study .tools svg { width:12px }
+  @container (max-width:535px) {
+    #sm-chat-concepts .sm-study .model span { display:none }
+    #sm-chat-concepts .sm-study .bar { gap:8px }
+    #sm-chat-concepts .sm-study .chat { height:680px }
+    #sm-chat-concepts .sm-study .row { gap:8px }
+    #sm-chat-concepts .sm-study .options { gap:3px 10px }
+    #sm-chat-concepts .sm-study .tools small { display:none }
+    #sm-chat-concepts .sm-study.tabbed .bar { gap:8px }
+    #sm-chat-concepts .sm-study.tabbed .model { font-size:0; gap:0 }
+    #sm-chat-concepts .sm-study.tabbed .model svg { display:none }
+    #sm-chat-concepts .sm-study.tabbed .row { display:flex; flex-direction:column; gap:10px }
+    #sm-chat-concepts .sm-study.tabbed .options { border:0; padding:0; flex-direction:row; justify-content:flex-start }
+    #sm-chat-concepts .sm-study .panel-body { padding-inline:12px }
+    #sm-chat-concepts .sm-study .feed { padding-inline:12px }
+  }
+  @container (max-width:370px) {
+    #sm-chat-concepts .sm-study .model { font-size:0; gap:0 }
+    #sm-chat-concepts .sm-study.tabbed .toggle { padding-inline:6px; font-size:11px }
+    #sm-chat-concepts .sm-study.tabbed .toggle svg:first-child { display:none }
+    #sm-chat-concepts .sm-study .tools span { padding-inline:5px }
+    #sm-chat-concepts .sm-study .buttons { flex-wrap:wrap }
+    #sm-chat-concepts .sm-study .options { column-gap:7px }
+    #sm-chat-concepts .sm-study .options button { font-size:11px }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    #sm-chat-concepts .sm-study .fold,#sm-chat-concepts .sm-study .toggle svg:last-child { transition:none }
+  }
+</style>
+<template id="sm-conversation-preview">
+  <div class="chat">
+    <div class="mast">
+      <div class="bar">
+        <div class="title"><i data-icon="chat"></i>General</div>
+        <div class="model">Native model<span> · Native effort</span><i data-icon="down"></i></div>
+        <i data-icon="settings"></i>
+      </div>
+      <div class="panel">
+        <div class="fold"><div><div class="panel-body">
+          <div class="step-label"><i data-icon="next"></i>Suggested next step</div>
+          <div class="row">
+            <div class="summary"><h3>Review specification</h3><p class="status">Ready to run.</p></div>
+            <div class="buttons"><button class="action">Review specification</button><button class="skip">Skip</button></div>
+          </div>
+          <div class="options">
+            <button data-list="other" aria-expanded="false"><i data-icon="right"></i>Other stages</button>
+            <button data-list="past" aria-expanded="false"><i data-icon="right"></i>Revisit a stage</button>
+          </div>
+          <div class="choices" hidden></div>
+        </div></div></div>
+        <button class="toggle" aria-expanded="true" aria-label="Collapse suggested next step"><i data-icon="down"></i></button>
+      </div>
+    </div>
+    <div class="feed">
+      <div class="speaker"><span class="avatar">Y</span><strong>You</strong><small>1:14 PM</small></div>
+      <p class="question">Can we keep Chats and Reviews visible with a long feature list?</p>
+      <div class="speaker"><span class="avatar"><i data-icon="spark"></i></span><strong>Codex</strong><small>completed</small></div>
+      <div class="reply">
+        <div class="meta">gpt-6.3-astra · high · Workspace edits enabled</div>
+        <p>The feature list now takes up at most two-thirds of the sidebar. Chats and Reviews scroll independently below it.</p>
+        <div class="file"><i data-icon="file"></i>spec.md<span>Open document →</span></div>
+        <div class="activity"><i data-icon="activity"></i>Agent activity<small>Show all (19)</small></div>
+      </div>
+    </div>
+    <div class="composer">
+      <div class="draft" aria-live="polite">Ask a question, paste an image, or enter a workflow command</div>
+      <div class="tools"><span>Commands <i data-icon="down"></i></span><span>Skills</span><small>Feature context</small><span>Send to Codex</span></div>
+    </div>
+  </div>
+</template>
+<script>
+(() => {
+  const root = document.getElementById('sm-chat-concepts')
+  const template = document.getElementById('sm-conversation-preview')
+  const paths = {
+    chat:'M5 4h14q2 0 2 2v10q0 2-2 2H8l-5 3V6q0-2 2-2Z',
+    settings:'M3 6h3m6 0h9M3 18h9m6 0h3M12 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM18 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+    down:'m6 9 6 6 6-6',right:'m9 6 6 6-6 6',next:'M4 5v7q0 3 3 3h13m-5-5 5 5-5 5',
+    spark:'M10 3l2 6 6 2-6 2-2 7-2-7-6-2 6-2zM19 2v5m-2.5-2.5h5M5 17v4m-2-2h4',
+    file:'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h6',
+    activity:'M2 12h4l4-9 4 18 3-9h5'
+  }
+  const icon = key => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[key]+'"/></svg>'
+  const examples = ['Review specification','Refine specification','Clarify requirements','Generate plan']
+  const past = ['Constitution','Specification']
+  const drafts = {
+    'Review specification':'Review the specification for ambiguity, missing requirements and acceptance criteria.',
+    'Refine specification':'Refine the workspace layout specification using the latest feedback.',
+    'Clarify requirements':'Identify open questions about the workspace layout.',
+    'Generate plan':'Prepare an implementation plan for the workspace layout.',
+    'Constitution':'Review the project principles.', 'Specification':'Revisit the workspace layout specification.'
+  }
+  const panes = [...root.querySelectorAll('.sm-study')]
+  const states = []
+  const save = () => {
+    if (window.openai?.setWidgetState) window.openai.setWidgetState({
+      modelContent:null, privateContent:{panels:states.map(x=>x.state)}
+    }).catch(()=>{})
+  }
+  panes.forEach((pane,index) => {
+    pane.append(template.content.cloneNode(true))
+    const el = selector => pane.querySelector(selector)
+    pane.querySelectorAll('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon))
+    const toggle = el('.toggle'), label = el('.step-label'), row = el('.row'), options = el('.options')
+    const fold = el('.fold'), panel = el('.panel'), choices = el('.choices'), draft = el('.draft')
+    const placeholder = draft.textContent
+    const inline = index===2
+    const settings = { inset: index===1 ? 22 : 16, round:index===2 ? 13 : 10 }
+    const state = { open:true, stage:0, group:'', menu:false, draft:'' }
+    const more = document.createElement('button')
+    if (index===1) {
+      toggle.prepend(...label.childNodes)
+      label.remove()
+      el('.title').after(toggle)
+      el('.summary').append(el('.buttons'))
+      row.append(options)
+    } else if (inline) {
+      label.className='caption'
+      label.replaceChildren()
+      label.insertAdjacentHTML('afterbegin',icon('next')+'<span>Suggested next step</span>')
+      label.append(toggle)
+      panel.prepend(label)
+      label.style.padding='8px var(--inset) 0'
+      more.className='more'
+      more.innerHTML='Stages'+icon('down')
+      el('.buttons').append(more)
+    }
+    function render(){
+      const name=examples[state.stage]
+      pane.style.setProperty('--round',settings.round+'px')
+      pane.style.setProperty('--inset','min('+settings.inset+'px,5cqi)')
+      el('.mast').classList.toggle('closed',!state.open)
+      fold.inert=!state.open
+      toggle.setAttribute('aria-expanded',String(state.open))
+      toggle.setAttribute('aria-label',(state.open?'Collapse':'Expand')+' suggested next step')
+      if (!index) toggle.innerHTML=(state.open?'':'Suggested next step')+icon('down')
+      if (inline) {
+        label.querySelector('span').textContent=state.open?'Suggested next step':'Next step · '+name
+        label.style.paddingBottom=state.open?'0':'8px'
+        options.hidden=!state.menu
+        more.setAttribute('aria-expanded',String(state.menu))
+      }
+      el('h3').textContent=name
+      el('.action').textContent=inline?'Prepare':name
+      el('.skip').hidden=state.stage===examples.length-1
+      el('.status').textContent=state.draft===name?'Prepared in chat.':'Ready to run.'
+      draft.classList.toggle('prepared',!!state.draft)
+      draft.textContent=drafts[state.draft] || placeholder
+      options.querySelectorAll('button').forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.list===state.group)))
+      choices.hidden=!state.group
+      choices.replaceChildren()
+      if (state.group) for (const v of state.group==='past'?past:examples.filter(s=>s!==name)) {
+        const b=document.createElement('button')
+        b.textContent=v
+        b.dataset.prepare=v
+        choices.append(b)
+      }
+    }
+    pane.addEventListener('click',event=>{
+      const b=event.target.closest('button')
+      if(!b) return
+      if(b===toggle) state.open=!state.open
+      else if(b===more) { state.menu=!state.menu; state.group='' }
+      else if(b.dataset.list) state.group=state.group===b.dataset.list?'':b.dataset.list
+      else if(b.matches('.skip')) {state.stage=Math.min(examples.length-1,state.stage+1);state.draft='';state.group=''}
+      else if(b.matches('.action') || b.dataset.prepare) {
+        state.draft=b.dataset.prepare || examples[state.stage]
+        if(b.dataset.prepare) options.querySelector('[aria-expanded=true]')?.focus()
+        state.group=''
+      }
+      render()
+      save()
+    })
+    states.push({state,render})
+    render()
+    if(globalThis.Tweak) {
+      const tweak=new Tweak({container:pane,onChange:render})
+      tweak.addSlider(settings,'inset',{label:inline?'Header padding':'Panel inset',min:8,max:32,unit:'px'})
+      tweak.addSlider(settings,'round',{label:'Corner radius',min:0,max:20,unit:'px'})
+    }
+  })
+  function restore(snapshot){
+    const values=snapshot?.privateContent?.panels
+    if(!Array.isArray(values)) return
+    states.forEach(({state,render},i)=>{
+      const item=values[i]
+      if(!item || !Number.isInteger(item.stage) || !examples[item.stage]) return
+      state.open=item.open!==false
+      state.menu=!!item.menu
+      state.stage=item.stage
+      state.group=['past','other'].includes(item.group)?item.group:''
+      state.draft=Object.hasOwn(drafts,item.draft)?item.draft:''
+      render()
+    })
+  }
+  restore(window.openai?.widgetState)
+  window.addEventListener('openai:set_globals',event=>restore(event.detail?.globals?.widgetState))
+  if (window.top===window && !window.openai && !globalThis.Tweak) {
+    document.documentElement.style.colorScheme='light dark'
+    document.body.style.background='light-dark(#f4f4f4,#141414)'
+    panes.forEach(pane=>{
+      pane.parentElement.hidden=false
+      const name=document.createElement('h2')
+      name.style.cssText='font:600 14px system-ui;margin-bottom:10px'
+      name.textContent=pane.getAttribute('aria-label')
+      pane.prepend(name)
+    })
+  }
+})()
+</script>

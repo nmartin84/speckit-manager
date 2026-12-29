@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronUp } from 'lucide-react'
-import type { NativeFramework, WorkflowOption, WorkflowStage, WorkflowTemplate } from '../shared/workspace'
+import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react'
+import type { NativeFramework, WorkflowDeletion, WorkflowOption, WorkflowStage, WorkflowTemplate } from '../shared/workspace'
+import { Dialog } from './Dialog'
 import { api, message, projectApi } from './api'
 import { newClientId } from './client-id'
 import type { SkillCatalog } from '../shared/skills'
@@ -11,9 +12,10 @@ function newStage(): WorkflowStage {
     validation: 'none', completion: 'submission' }
 }
 
-export function WorkflowEditor({ project, framework, source, versions, builtins, assignment, assigning, published }: {
+export function WorkflowEditor({ project, framework, source, versions, builtins, assignment, assigning, published, deleted }: {
   project: string; framework: NativeFramework; source?: WorkflowOption; versions: ReactNode; builtins: WorkflowOption[]; assignment: ReactNode; assigning: boolean
   published(option: WorkflowOption): void
+  deleted(option: WorkflowOption): void
 }) {
   const [editing, setDraft] = useState<WorkflowTemplate>()
   const [view, setView] = useState<{ id: string; definition: WorkflowTemplate }>()
@@ -22,6 +24,7 @@ export function WorkflowEditor({ project, framework, source, versions, builtins,
   const [selected, select] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [removal, setRemoval] = useState<WorkflowDeletion & { option: WorkflowOption }>()
   const [skills,setSkills] = useState<SkillCatalog>()
   useEffect(() => {
     if (!editing) return
@@ -72,7 +75,32 @@ export function WorkflowEditor({ project, framework, source, versions, builtins,
     const clean = (rows: string[]) => rows.map(r => r.trim()).filter(Boolean)
     return { ...draft, stages: draft.stages.map(s => ({ ...s, inputs: clean(s.inputs), outputs: clean(s.outputs) })) }
   }
+  function closeRemoval() {
+    if (!busy) { setRemoval(undefined); setError('') }
+  }
   return <fieldset className="workflow-editor" disabled={busy || assigning} aria-label="Workflow builder">
+    {removal && <Dialog title="Delete workflow" close={closeRemoval}>
+      <div className="workflow-removal">
+        <p>{framework.name} · Workflow {removal.option.template?.slice(0, 8)}</p>
+        {removal.assignments.length ? <>
+          <p>Choose another workflow for each assignment before deleting this workflow.</p>
+          <ul>{removal.assignments.map((assignment, i) => <li key={i}>{assignment}</li>)}</ul>
+          <button onClick={closeRemoval}>Close</button>
+        </> : <>
+          <p>This permanently deletes the following {removal.versions.length === 1 ? 'version' : 'versions'} and saved stage progress from this project.</p>
+          <ul>{removal.versions.map(v => <li key={v.id}>{v.label}</li>)}</ul>
+          <p>Repository files and chat history will stay intact. This action cannot be undone.</p>
+          {error && <p role="alert">{error}</p>}
+          <div className="editor-tools">
+            <button onClick={closeRemoval}>Cancel</button>
+            <button className="delete-workflow" onClick={() => void run(async () => {
+              await request({ operation: 'delete', workflow: removal.option.id, token: removal.token })
+              setRemoval(undefined); select(''); deleted(removal.option)
+            })}>Confirm deletion</button>
+          </div>
+        </>}
+      </div>
+    </Dialog>}
     <div className="workflow-builder"><div className="page-card">
       <h2>Workflow definition</h2><p>{framework.name} · {editing ? (parent ? 'Draft from ' + source?.label : 'Unpublished draft') : 'Published version'}</p>
       <fieldset disabled={!!editing}>{versions}</fieldset>
@@ -81,12 +109,16 @@ export function WorkflowEditor({ project, framework, source, versions, builtins,
           <button disabled={!draft} onClick={() => draft && open({ ...draft, name: draft.name + ' copy' })}>Duplicate selected version</button>
           {source?.template && <button disabled={!draft} onClick={() => draft && open(draft, source.id)}>Edit selected version</button>}</>}
         <button disabled={!draft} onClick={() => download(definitionForExport())}>Export JSON</button>
+        {!editing && source?.template && <button className="delete-workflow" disabled={!draft} onClick={() => void run(async () => {
+          const preview = await request<WorkflowDeletion>({ operation: 'previewDelete', workflow: source.id })
+          setRemoval({ ...preview, option: source })
+        })}><Trash2 aria-hidden="true" />Delete workflow</button>}
       </div>
       <label>Import workflow JSON<input type="file" disabled={!!editing} accept=".json,application/json" onChange={e => {
         const file = e.target.files?.[0]; e.target.value = ''
         if (file) void run(async () => open(await request({ operation: 'import', definition: JSON.parse(await file.text()) })))
       }} /></label>
-      {!editing && error && <p role="alert">{error}</p>}
+      {!editing && !removal && error && <p role="alert">{error}</p>}
       {draft && <>
         <label>Workflow name<input value={draft.name} readOnly={!editing} maxLength={120} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
         <h3>Stages</h3><ol aria-label="Stages in display order">{draft.stages.map((s, index) => <li key={s.id}>

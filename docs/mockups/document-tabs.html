@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en" style="color-scheme:dark">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Document tabs · Spec Manager</title>
+<style>
+  body { margin:0 auto; max-width:810px; padding:clamp(12px,3vw,36px); color:light-dark(#202636,#e7eaf0);
+    background:light-dark(#f3f5fa,#101216); font:14px/1.5 Inter,system-ui,sans-serif }
+  h1 { margin:0; font-size:25px; letter-spacing:-.035em }
+  .intro, .comparison-note { margin:4px 0 14px; color:light-dark(#505b72,#adb4c5) }
+  .preview-controls { display:flex; align-items:center; flex-wrap:wrap; gap:10px 20px; font-size:13px }
+  .preview-controls select { font:inherit; border-radius:6px; padding:5px; margin-left:5px }
+  .preview-controls input { vertical-align:middle }
+  #review-options section { margin-top:28px }
+  .option-title { font-size:17px; margin:0; letter-spacing:-.015em }
+  .comparison-note { font-size:13px; margin-bottom:9px }
+</style>
+<body>
+<header>
+  <h1>Document tabs</h1>
+  <p class="intro">Select a tab to preview its file. Open Supporting to compare two files with different review states.</p>
+  <div class="preview-controls">
+    <label>Theme <select id="appearance"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+    <label>Plan status <select id="plan-state"></select></label>
+    <label><input type="checkbox" id="missing-tasks"> Tasks not generated</label>
+  </div>
+</header>
+<main id="review-options">
+<!-- Preview start -->
+<div class="viz-carousel viz-dotted-background" id="document-tab-ideas" aria-label="Document tab badge designs">
+  <section data-variant="Icon badges" aria-label="Icon badges"><div class="file-demo compact"></div></section>
+  <section data-variant="Stacked badges" aria-label="Stacked badges" hidden><div class="file-demo stacked"></div></section>
+  <section data-variant="Active label" aria-label="Active label" hidden><div class="file-demo expanded"></div></section>
+</div>
+<style>
+  .file-demo {
+    --panel:light-dark(#fff,#181b21); --track:light-dark(#eef0f4,#25282e);
+    --active:light-dark(#fff,#191c21); --edge:light-dark(#dce0e7,#343840);
+    --text:light-dark(#222838,#eef0f4); --sub:light-dark(#4d566d,#b7bbc6);
+    --faint:light-dark(#616b81,#9da5b5); --focus:light-dark(#405ca3,#a5b6fa);
+    --ok:light-dark(#196443,#89d6af); --review:light-dark(#885002,#efbf77);
+    --revise:light-dark(#974137,#f4a49a); --pending:light-dark(#584399,#c4b2f5);
+    --radius:12px;
+    background:var(--panel); color:var(--text); border-radius:12px; border:1px solid var(--edge);
+    font:13px/1.5 Inter,system-ui,"Segoe UI",sans-serif; container-type:inline-size;
+  }
+  .file-demo * { box-sizing:border-box }
+  .file-demo svg { width:16px; height:16px; flex:none; fill:none; stroke:currentColor;
+    stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; vertical-align:middle }
+  .file-demo .pane-name { display:flex; gap:8px; align-items:center; font-weight:650; padding:15px 17px 12px }
+  .file-demo .pane-name svg { color:var(--faint) }
+  .file-demo .strip {
+    margin:0 14px; display:flex; gap:2px; padding:3px; background:var(--track);
+    border:1px solid var(--edge); border-radius:var(--radius);
+  }
+  .file-demo button {
+    color:var(--sub); font:550 13px/1.3 Inter,system-ui,sans-serif; background:transparent;
+    display:flex; align-items:center; justify-content:center; gap:7px; padding:7px 10px;
+    min-width:0; min-height:37px; flex:1 0 auto; border:1px solid transparent;
+    border-radius:calc(var(--radius) - 3px); white-space:nowrap;
+  }
+  .file-demo button:hover { background:color-mix(in srgb,var(--text) 5%,transparent); color:var(--text) }
+  .file-demo button[aria-pressed=true] {
+    background:var(--active); color:var(--text); font-weight:650; border-color:var(--edge);
+    box-shadow:0 1px 3px rgb(0 0 0 / 12%);
+  }
+  .file-demo button:focus-visible { outline:2px solid var(--focus); outline-offset:-1px }
+  .file-demo .file-state {
+    --tone:var(--sub); display:inline-flex; align-items:center; justify-content:center; gap:4px;
+    border:1px solid color-mix(in srgb,var(--tone) 25%,transparent);
+    background:color-mix(in srgb,var(--tone) 10%,transparent); color:var(--tone);
+    border-radius:6px; font-size:11px; font-weight:550; line-height:16px;
+    padding:1px 6px; flex:none; white-space:nowrap;
+  }
+  .file-demo .file-state[data-tone=ok] { --tone:var(--ok) }
+  .file-demo .file-state[data-tone=review] { --tone:var(--review) }
+  .file-demo .file-state[data-tone=revise] { --tone:var(--revise) }
+  .file-demo .file-state[data-tone=pending] { --tone:var(--pending) }
+  .file-demo .file-state svg { width:12px; height:12px; stroke-width:2 }
+  .file-demo .file-state.symbol { width:19px; height:19px; border-radius:50%; padding:0 }
+  .file-demo .file-state.count { padding:0 5px; min-width:19px; height:19px; font-variant-numeric:tabular-nums }
+  .file-demo.stacked .strip button { flex-direction:column; gap:5px; padding:8px 6px }
+  .file-demo .supporting { display:flex; gap:4px; flex-wrap:wrap; margin:10px 14px 0 }
+  .file-demo .supporting[hidden] { display:none }
+  .file-demo .supporting button { font-size:12px; justify-content:space-between; background:var(--track) }
+  .file-demo .supporting button[aria-pressed=true] { border-color:var(--focus); background:var(--active) }
+  .file-demo .location { display:flex; align-items:center; flex-wrap:wrap; gap:7px; padding:12px 17px;
+    border-bottom:1px solid var(--edge); color:var(--faint); min-height:49px }
+  .file-demo .location code { flex:1 1 180px; font:11.5px/1.5 ui-monospace,Consolas,monospace;
+    color:inherit; background:none; padding:0; overflow-wrap:anywhere }
+  .file-demo .location svg { width:14px; height:14px }
+  .file-demo .location .file-state svg { width:12px; height:12px }
+  .file-demo .excerpt { padding:17px 18px 20px; min-height:105px }
+  .file-demo .excerpt h3 { margin:0 0 5px; color:var(--text); font:670 18px/1.3 Inter,system-ui,sans-serif; letter-spacing:-.025em }
+  .file-demo .excerpt p { margin:0; color:var(--sub); font:400 13px/1.55 Inter,system-ui,sans-serif }
+  @container (min-width:641px) {
+    .file-demo .strip { min-height:76px; align-items:stretch }
+    .file-demo:not(.stacked) .strip { min-height:45px }
+    .file-demo:not(.stacked) .pane-name { padding-bottom:18px }
+    .file-demo:not(.stacked) .location { padding-block:20px 21px }
+    .file-demo:not(.stacked) .excerpt { min-height:113px }
+  }
+  @container (min-width:561px) and (max-width:640px) {
+    .file-demo .strip button { padding-inline:5px; gap:4px; font-size:12px }
+    .file-demo .strip .file-state { padding-inline:4px; font-size:10px }
+    .file-demo .strip .file-state.symbol { padding:0 }
+  }
+  @container (max-width:560px) {
+    .file-demo .strip { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); margin-inline:10px }
+    .file-demo .strip button { grid-column:span 2; padding:6px 3px; gap:4px; font-size:12px }
+    .file-demo .strip button:nth-child(n+4) { grid-column:span 3 }
+    .file-demo.expanded .strip button[aria-pressed=true] { flex-direction:column }
+    .file-demo .strip .file-state:not(.symbol) { font-size:10px; padding-inline:4px; white-space:normal }
+    .file-demo .location { padding-inline:13px }
+    .file-demo .excerpt { padding-inline:14px }
+  }
+  @container (max-width:400px) {
+    .file-demo .strip button { flex-direction:column; min-height:52px; font-size:11px }
+    .file-demo .strip .file-state:not(.symbol) svg { display:none }
+    .file-demo .location code { flex-basis:145px }
+    .file-demo .supporting { margin-inline:10px }
+    .file-demo .supporting button { flex-basis:100%; padding:6px; white-space:normal; text-align:left }
+  }
+  @media (pointer:coarse) { .file-demo button { min-height:44px } }
+</style>
+<template id="document-tabs-pane">
+  <div class="pane-name">Feature documents</div>
+  <div class="strip" role="group" aria-label="Feature document navigation"></div>
+  <div class="supporting" role="group" aria-label="Supporting files"></div>
+  <div aria-live="polite" aria-atomic="true">
+    <div class="location"></div>
+    <div class="excerpt"><h3></h3><p></p></div>
+  </div>
+</template>
+<script>
+(() => {
+  const root = document.getElementById('document-tab-ideas')
+  const symbols = {
+    file:'M14 2H5v20h14V7zM14 2v6h5M8 12h8M8 16h6',
+    check:'M4 12l5 5L20 6', pen:'M4 16L16 4l4 4L8 20l-5 1zM13 7l4 4',
+    eye:'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+    clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',
+    alert:'M12 5v9m0 4v1', pending:'M6 3h12M6 21h12M7 3v4l5 5-5 5v4M17 3v4l-5 5 5 5v4',
+    again:'M3 4v6h6M3 10a9 9 0 1 1 1 7', missing:'M5 12h14',
+    git:'M6 3v12M18 9c0 5-3 7-9 8M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0'
+  }
+  const states = {
+    'Approved':['ok','check'], 'Under review':['review','eye'], 'Draft':['neutral','pen'],
+    'Awaiting review':['review','clock'], 'Changes requested':['revise','alert'],
+    'Revision pending':['pending','pending'], 'Needs re-review':['review','again'],
+    'Not generated':['neutral','missing']
+  }
+  const planOptions = Object.keys(states).filter(name => name !== 'Not generated')
+  const files = [
+    ['spec.md','Approved','Progressive Community Detection','Explore how communities form and change as the graph grows.'],
+    ['plan.md','Under review','Implementation plan','Compute communities in batches and update the graph after each batch.'],
+    ['tasks.md','Draft','Implementation tasks','Track community assignments across consecutive graph updates.'],
+    ['research.md','Needs re-review','Community detection methods','Compare how different algorithms handle new edges between existing groups.'],
+    ['data-model.md','Approved','Community membership','Each membership links a node to a community at a specific graph revision.']
+  ]
+  function icon(key) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg','svg')
+    const path = document.createElementNS(el.namespaceURI,'path')
+    el.setAttribute('viewBox','0 0 24 24')
+    el.setAttribute('aria-hidden','true')
+    path.setAttribute('d',symbols[key])
+    el.append(path)
+    return el
+  }
+  function badge(status, short=false) {
+    const el = document.createElement('span')
+    const [tone,symbol] = states[status]
+    el.className = 'file-state' + (short ? ' symbol' : '')
+    el.dataset.tone = tone
+    el.append(icon(symbol))
+    if (!short) el.append(status)
+    return el
+  }
+  function button(parent, name, onSelect) {
+    const el = document.createElement('button')
+    el.type = 'button'
+    el.className = 'cursor-interaction'
+    el.append(name)
+    el.onclick = onSelect
+    parent.append(el)
+    return el
+  }
+  const previews = []
+  for (const pane of root.querySelectorAll('.file-demo')) {
+    pane.setAttribute('aria-label','Document tabs')
+    pane.append(document.getElementById('document-tabs-pane').content.cloneNode(true))
+    pane.querySelector('.pane-name').prepend(icon('file'))
+    const settings = {plan:'Under review', missing:false, radius:12}
+    const group = pane.querySelector('.supporting')
+    const location = pane.querySelector('.location')
+    const strip = pane.querySelector('.strip')
+    const labels = ['Specification','Plan','Tasks','Supporting','Changes']
+    let active = 0, supporting = 3
+    const tabs = labels.map((name,i) => button(strip,name,() => {active = i; render()}))
+    const choices = files.slice(3).map(([path,status],i) => {
+      const item = button(group,path,() => {supporting = i+3; render()})
+      item.append(badge(status))
+      return item
+    })
+    function statusAt(i) {
+      if (i === 1) return settings.plan
+      if (i === 2 && settings.missing) return 'Not generated'
+      return files[i][1]
+    }
+    function render() {
+      pane.style.setProperty('--radius',settings.radius+'px')
+      tabs.forEach((tab,i) => {
+        tab.setAttribute('aria-pressed',String(i===active))
+        tab.replaceChildren(labels[i])
+        if (i < 3) {
+          const state = statusAt(i)
+          const short = pane.classList.contains('compact') || (pane.classList.contains('expanded') && i!==active)
+          tab.append(badge(state,short))
+          tab.setAttribute('aria-label',labels[i]+', '+state)
+        } else if (i===3) {
+          const count = document.createElement('span')
+          count.className = 'file-state count'
+          count.textContent = pane.classList.contains('stacked') ? '2 files' : '2'
+          tab.append(count)
+          tab.setAttribute('aria-label','Supporting, 2 files')
+        }
+      })
+      group.hidden = active !== 3
+      choices.forEach((choice,i)=>choice.setAttribute('aria-pressed',String(i+3===supporting)))
+      const git = active===4
+      const index = active===3 ? supporting : active
+      const [path,,title,summary] = git ? ['', '', 'Changes', 'No uncommitted changes in this feature.'] : files[index]
+      const missing = active===2 && settings.missing
+      const file = document.createElement('code')
+      file.textContent = git ? 'Working tree' : 'specs/001-communities/'+path
+      location.replaceChildren(icon(git ? 'git' : 'file'),file)
+      if (!git && pane.classList.contains('compact')) location.append(badge(statusAt(index)))
+      pane.querySelector('h3').textContent = missing ? 'Tasks' : title
+      pane.querySelector('.excerpt p').textContent = missing ? 'The task list has not been generated yet.' : summary
+    }
+    render()
+    previews.push({settings,render})
+    if (globalThis.Tweak) {
+      const tweak = new Tweak({container:pane,onChange:render})
+      tweak.addSelect(settings,'plan',{label:'Plan status',options:planOptions})
+      tweak.addToggle(settings,'missing',{label:'Tasks not generated'})
+      tweak.addSlider(settings,'radius',{label:'Corner radius',min:7,max:18,unit:'px'})
+    }
+  }
+  const plan = document.getElementById('plan-state')
+  if (plan) {
+    const missing = document.getElementById('missing-tasks')
+    for (const name of planOptions) plan.add(new Option(name,name,false,name==='Under review'))
+    plan.onchange = missing.onchange = () => {
+      for (const {settings,render} of previews) {
+        settings.plan = plan.value
+        settings.missing = missing.checked
+        render()
+      }
+    }
+  }
+})()
+</script>
+<!-- Preview end -->
+</main>
+<script>
+  const notes = [
+    'A small icon shows each file’s state. Read the full status next to the open file’s path.',
+    'Each file has a written status below its label, visible even when another tab is selected.',
+    'The selected tab spells out its status. Other files keep their compact icons.'
+  ]
+  document.querySelectorAll('#review-options section').forEach((section,index)=>{
+    section.hidden = false
+    const name = document.createElement('h2')
+    name.className = 'option-title'
+    name.textContent = section.dataset.variant
+    const note = document.createElement('p')
+    note.className = 'comparison-note'
+    note.textContent = notes[index]
+    section.prepend(name,note)
+  })
+  document.getElementById('appearance').onchange = event => document.documentElement.style.colorScheme = event.target.value
+</script>
+</body>
+</html>

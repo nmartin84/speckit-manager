@@ -1,0 +1,60 @@
+{
+  "name": "GitHub Spec Kit - Ultra Lean",
+  "framework": "GitHub Spec Kit",
+  "stages": [
+    {
+      "id": "constitution",
+      "label": "Constitution",
+      "description": "Reuse the project constitution once it passes the framework checks.",
+      "enabled": true,
+      "optional": false,
+      "kind": "command",
+      "scope": "project",
+      "command": "constitution",
+      "instruction": "",
+      "readOnly": false,
+      "needs": [],
+      "inputs": [],
+      "outputs": [".specify/memory/constitution.md"],
+      "next": ["tasks"],
+      "validation": "framework",
+      "completion": "artifacts"
+    },
+    {
+      "id": "tasks",
+      "label": "Generate tasks",
+      "description": "Generate the task list or reuse an existing list with native task checkboxes.",
+      "enabled": true,
+      "optional": false,
+      "kind": "command",
+      "scope": "feature",
+      "command": "tasks",
+      "instruction": "",
+      "readOnly": false,
+      "needs": [],
+      "inputs": ["spec.md"],
+      "outputs": ["tasks.md"],
+      "next": ["implement"],
+      "validation": "framework",
+      "completion": "artifacts"
+    },
+    {
+      "id": "implement",
+      "label": "Implement feature",
+      "description": "Implement the reviewed feature using its specification, plan and tasks.",
+      "enabled": true,
+      "optional": false,
+      "kind": "command",
+      "scope": "feature",
+      "command": "implement",
+      "instruction": "",
+      "readOnly": false,
+      "needs": ["tasks"],
+      "inputs": ["spec.md", "tasks.md"],
+      "outputs": [],
+      "next": [],
+      "validation": "framework",
+      "completion": "submission"
+    }
+  ]
+}

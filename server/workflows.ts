@@ -3,7 +3,7 @@ import type { WorkspaceStore } from './store.ts'
 import { readDocument, RequestError } from './repository.ts'
 import { inheritedContracts, kitAction, presetAction, requiredDocument } from './stages.ts'
 import { documentLines } from '../shared/specification.ts'
-import type { Feature, GuidedStage, NativeFramework, StageState, WorkflowStage, WorkflowTransition } from '../shared/workspace.ts'
+import type { Feature, GuidedStage, NativeFramework, StageState, WorkflowDeletion, WorkflowStage, WorkflowTransition } from '../shared/workspace.ts'
 import { dependencyOrder, loadTemplate, manageTemplate, validateTemplate, type NativeStage as Stage } from './workflow-templates.ts'
 const labels: Record<string, string> = {
   initialize: 'Project initialization', constitution: 'Constitution', specify: 'Specification', create: 'Specification',
@@ -321,7 +321,41 @@ export function attachGuidance(store: WorkspaceStore, project: string, fw: Nativ
   }
 }
 
+function deleteWorkflow(store: WorkspaceStore, project: string, fw: NativeFramework, data: Record<string, unknown>) {
+  // Only custom versions have a template. Resolve the whole family again inside the write transaction.
+  const template = fw.workflows?.find(w => w.id === data.workflow)?.template
+  if (!template) throw new RequestError(409, 'Choose an existing custom workflow. Built-in workflows cannot be deleted.')
+  const versions = store.db.prepare(`SELECT d.id,d.label FROM workflow_versions v JOIN workflow_definitions d
+    ON d.project=v.project AND d.id=v.workflow WHERE v.project=? AND v.template=? AND d.framework=? ORDER BY v.version`)
+    .all(project, template, fw.name).map(row => ({ id: String(row.id), label: String(row.label) }))
+  if (!versions.some(v => v.id === data.workflow)) throw new RequestError(409, 'This workflow is no longer available.')
+  const assignments = store.db.prepare(`SELECT s.scope,d.label FROM workflow_selections s JOIN workflow_versions v
+    ON v.project=s.project AND v.workflow=s.workflow JOIN workflow_definitions d ON d.project=v.project AND d.id=v.workflow
+    WHERE v.project=? AND v.template=? ORDER BY s.scope`).all(project, template).map(row => {
+      const feature = fw.features.find(f => f.key === row.scope)
+      const owner = row.scope ? feature?.name || String(row.scope) : 'Project default for future features'
+      return owner + ' · ' + row.label
+    })
+  const preview: WorkflowDeletion = { versions, assignments, token: digest([project, fw.name, template, versions, assignments]) }
+  if (data.operation === 'previewDelete') return preview
+  if (assignments.length) throw new RequestError(409, 'Reassign this workflow before deleting it. ' + assignments.join(', '))
+  if (data.token !== preview.token) throw new RequestError(409, 'Workflow changed. Review the deletion again.')
+  store.assertIdle(project)
+  const preserve = store.db.prepare('UPDATE turns SET deleted_workflow_label=? WHERE project=? AND workflow=?')
+  const progress = store.db.prepare('DELETE FROM custom_stage_progress WHERE project=? AND workflow=?')
+  const definition = store.db.prepare('DELETE FROM workflow_definitions WHERE project=? AND id=?')
+  const version = store.db.prepare('DELETE FROM workflow_versions WHERE project=? AND workflow=?')
+  for (const { id, label } of versions) {
+    preserve.run(label, project, id)
+    progress.run(project, id)
+    definition.run(project, id)
+    version.run(project, id)
+  }
+  return {}
+}
+
 export function changeWorkflow(store: WorkspaceStore, project: string, fw: NativeFramework, feature: Feature | undefined, data: Record<string, unknown>) {
+  if (data.operation === 'previewDelete' || data.operation === 'delete') return deleteWorkflow(store, project, fw, data)
   if (['export','import','publish'].includes(String(data.operation))) return manageTemplate(store, project, fw, data)
   store.assertIdle(project)
   const scope = feature?.key ?? ''

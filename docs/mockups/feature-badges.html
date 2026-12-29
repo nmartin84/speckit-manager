@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en" style="color-scheme:dark">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feature header and workflow · Spec Manager</title>
+<style>
+  body { margin:0 auto; padding:clamp(14px,3vw,42px); max-width:2048px; font:14px/1.5 Inter,system-ui,sans-serif;
+    color:light-dark(#222838,#e7eaf0); background:light-dark(#f2f4f8,#101216) }
+  .review { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px }
+  .review h1 { font-size:24px; letter-spacing:-.035em; margin:0 }
+  .review select { font:inherit; padding:6px 10px; border-radius:6px; margin-left:6px }
+  .review p, .caption { color:light-dark(#48516a,#abb1c1); margin:4px 0 0 }
+  .options { display:flex; align-items:center; flex-wrap:wrap; gap:12px 20px }
+  #comparison [data-variant] { margin-top:30px }
+  #comparison.single .steps { display:flex; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; padding:5px; margin:-5px }
+  #comparison.single .step { flex:none; min-height:34px; white-space:nowrap }
+  #comparison [data-variant]::before { content:attr(data-variant); font-weight:650; font-size:17px }
+  .caption { font-size:13px; margin-bottom:10px }
+</style>
+<body>
+<header class="review">
+  <div>
+    <h1>Feature header and workflow</h1>
+    <p>Compare the same feature in three styles. Select a stage to inspect its state.</p>
+  </div>
+  <div class="options">
+    <label><input type="checkbox" id="rail"> Single-row workflow</label>
+    <label>Theme <select id="scheme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+  </div>
+</header>
+<main id="comparison">
+<!-- Preview start -->
+<div id="spec-outlines" class="viz-carousel viz-dotted-background" aria-label="Feature header and workflow designs">
+  <section data-variant="Tinted outlines" aria-label="Tinted outlines"><div class="spec-sample"></div></section>
+  <section data-variant="Split markers" aria-label="Split markers" hidden><div class="spec-sample split"></div></section>
+  <section data-variant="State labels" aria-label="State labels" hidden><div class="spec-sample labeled"></div></section>
+</div>
+<style>
+  .spec-sample {
+    --surface:light-dark(#fff,#15171c);
+    --line:light-dark(#d9dce6,#303541);
+    --ink:light-dark(#222838,#e7eaf0);
+    --sub:light-dark(#505b72,#adb4c5);
+    --green:light-dark(#0f694b,#8cdeba);
+    --blue:light-dark(#275ca3,#9dc5ff);
+    --purple:light-dark(#6840a3,#c9b2ff);
+    --amber:light-dark(#895004,#ffc378);
+    --radius:6px; --tint:11%;
+    font:12px/1.4 Inter,system-ui,"Segoe UI",sans-serif;
+    background:var(--surface); color:var(--ink);
+    border:1px solid var(--line); border-radius:12px; container-type:inline-size;
+  }
+  .spec-sample * { box-sizing:border-box }
+  .spec-sample .feature, .spec-sample .workflow { padding:16px 18px }
+  .spec-sample .workflow { border-top:1px solid var(--line) }
+  .spec-sample .crumb, .spec-sample .meta, .spec-sample .heading, .spec-sample .steps {
+    display:flex; align-items:center; flex-wrap:wrap; gap:7px;
+  }
+  .spec-sample .crumb { color:var(--sub); gap:9px }
+  .spec-sample h2 { margin:5px 0 10px; font:700 23px/1.2 Inter,system-ui,sans-serif;
+    color:var(--ink); letter-spacing:-.035em; overflow-wrap:anywhere }
+  .spec-sample .heading { gap:8px 12px; margin-bottom:12px }
+  .spec-sample .heading strong { color:var(--sub); font-size:10px; letter-spacing:.1em; text-transform:uppercase }
+  .spec-sample svg { display:block; width:14px; height:14px; flex:none; fill:none; stroke:currentColor;
+    stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+  .spec-sample .tag, .spec-sample .step {
+    --tone:var(--sub);
+    --edge:color-mix(in srgb,var(--tone) 44%,var(--surface));
+    display:inline-flex; align-items:center; gap:6px; padding:4px 9px;
+    border-radius:var(--radius); border:1px solid var(--edge);
+    background:color-mix(in srgb,var(--tone) var(--tint),var(--surface)); color:var(--tone);
+    font:600 12px/1.35 Inter,system-ui,sans-serif;
+  }
+  .spec-sample .done { --tone:var(--green) }
+  .spec-sample .agent { --tone:var(--blue) }
+  .spec-sample .framework { --tone:var(--purple) }
+  .spec-sample .attention { --tone:var(--amber) }
+  .spec-sample .blocked { border-style:dashed }
+  .spec-sample .version { color:var(--ink) }
+  .spec-sample .step { min-height:34px; padding:5px 9px; text-align:left; font-weight:500 }
+  .spec-sample .step:hover { border-color:var(--tone) }
+  .spec-sample .step:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
+  .spec-sample .step[aria-expanded=true] { border-color:var(--tone); box-shadow:inset 0 0 0 1px var(--tone) }
+  .spec-sample .mark { display:grid; place-items:center; flex:none; min-width:18px; height:18px;
+    font-size:11px; font-weight:600; font-variant-numeric:tabular-nums;
+    background:color-mix(in srgb,var(--tone) 15%,transparent); border-radius:4px }
+  .spec-sample .detail { margin:12px 0 0; padding-top:10px; border-top:1px solid var(--line);
+    color:var(--sub); font-size:12px }
+  .spec-sample .detail b { color:var(--ink) }
+  .spec-sample.split :is(.tag,.step) { padding-left:0; gap:8px; background:color-mix(in srgb,var(--tone) 4%,var(--surface)); color:var(--ink) }
+  .spec-sample.split .mark { align-self:stretch; height:auto; min-width:28px; margin:-5px 0;
+    border-right:1px solid var(--edge); border-radius:var(--radius) 0 0 var(--radius);
+    background:color-mix(in srgb,var(--tone) calc(var(--tint) + 10%),var(--surface)); color:var(--tone) }
+  .spec-sample.split .tag .mark { margin-block:-4px }
+  .spec-sample.split .step > svg { color:var(--tone) }
+  .spec-sample.labeled .tag { border-left:3px solid var(--tone) }
+  .spec-sample.labeled .tag small { font-size:11px; font-weight:500; color:var(--sub) }
+  .spec-sample.labeled .step { border-left:3px solid var(--tone); gap:8px; padding-block:6px }
+  .spec-sample.labeled .copy { display:grid; gap:2px; color:var(--ink); font-weight:600 }
+  .spec-sample.labeled .copy small { font-size:11px; color:var(--tone); font-weight:500 }
+  .spec-sample.labeled .mark { background:transparent; min-width:14px }
+  @container (max-width:950px) {
+    .spec-sample .steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:stretch }
+    .spec-sample .step { min-width:0; min-height:52px; gap:5px; padding-right:6px }
+    .spec-sample .step .copy { flex:1; overflow-wrap:anywhere }
+  }
+  @container (max-width:624px) {
+    .spec-sample .steps { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    .spec-sample .feature, .spec-sample .workflow { padding:13px }
+    .spec-sample h2 { font-size:20px }
+  }
+  @container (max-width:410px) {
+    .spec-sample .steps { grid-template-columns:1fr }
+    .spec-sample .step { min-height:48px }
+    .spec-sample .meta { gap:5px }
+    .spec-sample .tag { font-size:11px; padding-right:6px }
+  }
+  @media (pointer:coarse) { .spec-sample .steps .step { min-height:44px } }
+</style>
+<template id="spec-example">
+  <div class="feature">
+    <div class="crumb">Graph Atlas <span data-symbol="next"></span> Features</div>
+    <h2>Progressive Community Detection</h2>
+    <div class="meta"></div>
+  </div>
+  <div class="workflow">
+    <div class="heading"><strong>Feature workflow</strong></div>
+    <div class="steps" role="group" aria-label="Workflow stages"></div>
+    <div class="detail" aria-live="polite" hidden></div>
+  </div>
+</template>
+<script>
+(() => {
+  const root = document.getElementById('spec-outlines')
+  const paths = {
+    next:'M9 6l6 6-6 6', down:'M6 9l6 6 6-6', check:'M5 12l4 4L19 6',
+    agent:'M8 7l-5 5 5 5m8-10 5 5-5 5M14 4l-4 16',
+    layers:'M12 3L2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5',
+    workflow:'M3 3h7v7H3zM14 14h7v7h-7zM6.5 10v5a2.5 2.5 0 002.5 2.5h5',
+    lock:'M5 10h14v11H5zM8 10V7a4 4 0 018 0v3M12 15v2',
+    retry:'M3 4v6h6M3 10a9 9 0 119 11 9 9 0 01-8-5'
+  }
+  function icon(name) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg')
+    const path = document.createElementNS(svg.namespaceURI,'path')
+    svg.setAttribute('viewBox','0 0 24 24')
+    svg.setAttribute('aria-hidden','true')
+    path.setAttribute('d', paths[name])
+    svg.append(path)
+    return svg
+  }
+  const stages = [
+    ['Constitution','done','Completed'],
+    ['Specification','done','Completed'],
+    ['Review specification','optional','Optional'],
+    ['Refine specification','optional','Optional'],
+    ['Clarify requirements','optional','Optional'],
+    ['Generate implementation plan','done','Completed'],
+    ['Generate checklist','done','Completed'],
+    ['Generate tasks','attention','Outstanding · Stale','The plan changed after tasks were generated.'],
+    ['Analyze consistency','blocked','Blocked · Stale','Update the task list first.'],
+    ['Implement feature','attention','Outstanding · Retry','The previous run was interrupted.'],
+    ['Converge','blocked','Blocked · Stale','Complete implementation first.']
+  ]
+  function span(content) {
+    const el = document.createElement('span')
+    el.append(content)
+    return el
+  }
+  for (const sample of root.querySelectorAll('.spec-sample')) {
+    const split = sample.classList.contains('split')
+    const labeled = sample.classList.contains('labeled')
+    sample.setAttribute('aria-label','Feature header and workflow')
+    sample.append(document.getElementById('spec-example').content.cloneNode(true))
+    sample.querySelector('[data-symbol]').replaceWith(icon('next'))
+    for (const [kind,symbol,key,value] of [
+      ['done','check','Review','Approved'], ['agent','agent','Agent','Codex'],
+      ['framework','layers','Framework','GitHub Spec Kit'], ['version','workflow','','GitHub Spec Kit · 1.0.2']
+    ]) {
+      const tag = document.createElement('span')
+      tag.className = 'tag ' + kind
+      if (labeled && key) {
+        const label = document.createElement('small')
+        label.textContent = key
+        tag.append(label)
+      } else {
+        const symbolBox = span(icon(symbol))
+        if (split) symbolBox.className = 'mark'
+        tag.append(symbolBox)
+      }
+      tag.append(value)
+      if (!key) tag.append(icon('down'))
+      sample.querySelector(key ? '.meta' : '.heading').append(tag)
+    }
+    const steps = sample.querySelector('.steps')
+    const detail = sample.querySelector('.detail')
+    stages.forEach(([name,kind,state,reason], index) => {
+      const step = document.createElement('button')
+      step.type = 'button'
+      step.className = 'step cursor-interaction ' + kind
+      step.setAttribute('aria-label', name + ', ' + state)
+      step.setAttribute('aria-expanded','false')
+      const marker = span(kind === 'done' ? icon('check') : String(index + 1))
+      marker.className = 'mark'
+      const copy = span(name)
+      copy.className = 'copy'
+      if (labeled) {
+        const description = document.createElement('small')
+        description.textContent = state
+        copy.append(description)
+      }
+      step.append(marker, copy)
+      if (kind === 'blocked') step.append(icon('lock'))
+      if (reason) step.append(icon('retry'))
+      step.onclick = () => {
+        const close = step.getAttribute('aria-expanded') === 'true'
+        steps.querySelector('[aria-expanded=true]')?.setAttribute('aria-expanded','false')
+        detail.hidden = close
+        if (close) return
+        step.setAttribute('aria-expanded','true')
+        const title = document.createElement('b')
+        title.textContent = name + ' · ' + state
+        detail.replaceChildren(title, reason ? ' — ' + reason : '')
+      }
+      steps.append(step)
+    })
+    if (globalThis.Tweak) {
+      const settings = { tint:11, radius:6 }
+      const tweak = new Tweak({container:sample, onChange() {
+        sample.style.setProperty('--tint',settings.tint + '%')
+        sample.style.setProperty('--radius',settings.radius + 'px')
+      }})
+      tweak.addSlider(settings,'tint',{label:'Color fill',min:5,max:22,unit:'%'})
+      tweak.addSlider(settings,'radius',{label:'Corner radius',min:2,max:10,unit:'px'})
+    }
+  }
+})()
+</script>
+<!-- Preview end -->
+</main>
+<script>
+  const captions = [
+    'The outline, fill and text share a color. Checks mark completed stages and dashed outlines mark blocked ones.',
+    'Color sits behind each icon or step number, keeping every label at the same contrast.',
+    'Field names identify the metadata. Each stage spells out its state, including retry and stale warnings.'
+  ]
+  document.querySelectorAll('#comparison [data-variant]').forEach((section,index) => {
+    section.hidden = false
+    const caption = document.createElement('p')
+    caption.className = 'caption'
+    caption.textContent = captions[index]
+    section.prepend(caption)
+  })
+  document.getElementById('scheme').onchange = event => document.documentElement.style.colorScheme = event.target.value
+  document.getElementById('rail').onchange = event => document.getElementById('comparison').classList.toggle('single', event.target.checked)
+</script>
+</body>
+</html>

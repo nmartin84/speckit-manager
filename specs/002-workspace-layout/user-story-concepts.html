@@ -1,0 +1,597 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<div id="sm-story-concepts" class="viz-carousel viz-dotted-background" aria-label="Feature document layouts">
+  <section data-variant="Stacked panels" aria-label="Stacked panels"><div class="us-pane stacked" aria-label="Feature documents"></div></section>
+  <section data-variant="Scenario focus" aria-label="Scenario focus" hidden><div class="us-pane focus" aria-label="Feature documents"></div></section>
+  <section data-variant="Story index" aria-label="Story index" hidden><div class="us-pane index" aria-label="Feature documents"></div></section>
+</div>
+<style>
+#sm-story-concepts .us-pane {
+  --paper:light-dark(#fff,#1f1f1f); --surface:light-dark(#f8f8f8,#181818);
+  --ink:light-dark(#3b3b3b,#ccc); --title:light-dark(#313439,#eee);
+  --quiet:light-dark(#616161,#aaa); --link:light-dark(#005fb8,#4daafc);
+  --rule:light-dark(#e5e5e5,#383838); --outline:light-dark(#d9dfe5,#45484d);
+  --hover:light-dark(#eff2f5,#303234); --blue-bg:light-dark(#e9f3ff,#123957);
+  --blue-edge:light-dark(#cddff3,#304e69); --green:light-dark(#087639,#4ec9a0);
+  --mono:"Cascadia Mono",Consolas,monospace;
+  container-type:inline-size; width:100%; margin:auto;
+  font:14px/1.58 Inter,"Segoe UI",system-ui,sans-serif; color:var(--ink); text-align:left;
+}
+#sm-story-concepts .us-pane {
+  & * { box-sizing:border-box }
+  & [hidden] { display:none!important }
+  & :is(h1,h2,h3,h4,p,dl,dt,dd,ol,li) { font:inherit; color:inherit; letter-spacing:normal; margin:0; padding:0 }
+  & svg { width:16px; height:16px; flex:none; display:block; stroke:currentColor; fill:none; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.7 }
+  & button, & select { font:inherit; color:inherit; line-height:1.4; padding:0; text-align:left; background:transparent; border:none; margin:0; border-radius:5px; box-shadow:none; min-width:0; white-space:normal; overflow-wrap:anywhere }
+  & button { display:flex; align-items:center; gap:7px; justify-content:flex-start }
+  & button:enabled:hover { background:var(--hover); color:var(--title) }
+  & button:disabled { opacity:.34 }
+  & .frame { height:714px; display:flex; flex-direction:column; border-radius:9px; border:1px solid var(--rule); background:var(--paper); overflow:hidden; isolation:isolate }
+  & .files { display:flex; align-items:center; padding:0 16px; border-bottom:1px solid var(--rule); gap:18px; color:var(--quiet); flex:none; height:47px }
+  & .files button { font-size:13px; height:100%; padding:0 3px; position:relative; border-radius:0 }
+  & .files button:hover { color:var(--link); background:transparent }
+  & .files button[aria-pressed=true] { font-weight:600; color:var(--link); box-shadow:inset 0 -2px var(--link) }
+  & .stream { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--outline) transparent; padding:20px 16px 36px; overflow-wrap:anywhere }
+  & .page { font-size:var(--size,14px); margin:0; padding:0; max-width:none; width:100% }
+  & .filepath { color:var(--quiet); font:12px/1.5 var(--mono); margin-bottom:10px }
+  & .filepath strong { font-weight:500; color:var(--ink) }
+  & .page h1 { font-size:clamp(22px,3.4cqw,29px); line-height:1.22; letter-spacing:-.035em; font-weight:670; color:var(--title); text-wrap:balance }
+  & .meta, & .stat, & .sources summary, & .kicker, & .paging, & .stepper, & .nav-label { display:flex; align-items:center; gap:7px }
+  & .meta { margin-top:14px; flex-wrap:wrap; gap:6px 17px; color:var(--quiet); font-size:12.5px; line-height:1.5 }
+  & .stat { font-weight:500; font-variant-numeric:tabular-nums }
+  & .stat.done { color:var(--green) }
+  & .meter { border-radius:4px; width:72px; height:5px; background:var(--rule); overflow:hidden }
+  & .meter i { display:block; height:100%; background:var(--green) }
+  & .sources summary { width:fit-content; padding-block:2px; list-style:none }
+  & .sources summary::-webkit-details-marker { display:none }
+  & .sources summary svg { width:14px; height:14px }
+  & summary:hover, & details[open]>summary { color:var(--link) }
+  & .sources[open] { width:100% }
+  & .sources>div { margin-top:6px; padding:3px 12px 10px; background:var(--surface); border-radius:5px }
+  & .page :is(.unit,.story,.split,.switch) { margin-top:var(--gap,24px) }
+  & .kicker { color:var(--link); font-size:11px; letter-spacing:.09em; font-weight:650; line-height:1.4; text-transform:uppercase; gap:10px; margin-bottom:8px }
+  & .kicker::after { content:""; flex:1; height:1px; background:var(--rule) }
+  & .page h2 { font-size:1.2857em; line-height:1.3; font-weight:650; letter-spacing:-.025em; color:var(--title); margin:0 0 11px }
+  & .page h3 { font-size:1.08em; font-weight:620; color:var(--title); margin:19px 0 6px; letter-spacing:-.01em }
+  & .priority { display:inline-block; padding:2px 6px; vertical-align:middle; margin-left:4px; border-radius:4px; background:var(--surface); color:var(--quiet); font:600 11px/1.35 Inter,"Segoe UI",system-ui,sans-serif; letter-spacing:0 }
+  & .page p { margin:9px 0 0 }
+  & .page p b { font-weight:640; color:var(--ink); margin-right:3px }
+  & .subtle { color:var(--quiet); font-size:.94em }
+  & .page code { display:inline-block; max-width:100%; overflow-wrap:anywhere; font:normal .89em/1.6 var(--mono); border-radius:4px; background:color-mix(in srgb,var(--ink) 7%,var(--paper)); padding:0 4px; color:var(--ink) }
+  & .text-link { display:inline; text-decoration:underline; color:var(--link) }
+  & .ref { color:inherit; text-decoration:underline dotted var(--quiet); text-underline-offset:3px }
+  & .req, & .task { display:flex; gap:10px; align-items:baseline; padding:6px 0 }
+  & .req > div, & .task > div { min-width:0 }
+  & .req { border-bottom:1px solid var(--rule); padding:9px 0 }
+  & .req .ordinal { flex:none; color:var(--link) }
+  & .task input { display:block; width:15px; height:15px; margin:4px 0 0; flex:none; align-self:flex-start; accent-color:var(--green) }
+  & .task .ordinal { margin-right:5px }
+  & .ordinal { color:var(--quiet); font:12px/1.5 var(--mono) }
+  & .supplement { margin-top:14px; font-size:.94em }
+  & .supplement summary { font-weight:560; width:fit-content }
+  & .palette { overflow:auto; margin-top:10px }
+  & table { width:100%; border-collapse:collapse; font-size:13px }
+  & td, & th { padding:6px 8px; text-align:left; border:1px solid var(--rule) }
+  & th { background:var(--surface) }
+  & .expand { width:fit-content; color:var(--link); font-size:13px; font-weight:540; gap:7px; margin-top:8px; padding:4px 4px 4px 0 }
+  & .number { color:var(--quiet); background:var(--hover); border-radius:4px; min-width:21px; text-align:center; font-size:11.5px; font-weight:600; line-height:18px; padding:0 5px; font-variant-numeric:tabular-nums }
+  & .chev { width:15px; height:15px; flex:none }
+  & [aria-expanded=true]>.chev { transform:rotate(180deg) }
+  & .cases { margin:6px 0 0; list-style:none }
+  & .cases li { border-top:1px solid var(--rule) }
+  & .case-link { width:100%; font-size:.95em; font-weight:500; color:var(--ink); padding:10px 4px; gap:10px; line-height:1.45 }
+  & .case-link .chev { margin-left:auto }
+  & .case-link[aria-expanded=true] { font-weight:600; color:var(--link) }
+  & .steps { display:grid; gap:8px; font-size:.94em; margin:4px 0 15px; padding-left:28px }
+  & .step { display:grid; grid-template-columns:50px minmax(0,1fr); align-items:baseline; gap:8px }
+  & .step dt { font-weight:620; color:var(--title) }
+  & .switch { display:flex; flex-wrap:wrap; gap:4px; border-bottom:1px solid var(--rule) }
+  & .switch button { padding:8px 10px; color:var(--quiet); font-size:13px; border-radius:0; flex:1 }
+  & .switch button[aria-pressed=true] { color:var(--link); font-weight:600; box-shadow:inset 0 -2px var(--link) }
+  & .identity { white-space:nowrap; font:12px var(--mono) }
+  & .focus-cases { margin-top:18px }
+  & .paging { flex-wrap:wrap; justify-content:space-between; margin-bottom:6px }
+  & .paging h4, & .case-heading h4 { font-weight:620; font-size:14px; color:var(--title) }
+  & .stepper { gap:6px; color:var(--quiet); font-size:12px; font-variant-numeric:tabular-nums }
+  & .stepper button { width:29px; height:29px; justify-content:center; border:1px solid var(--outline); background:var(--paper) }
+  & .stepper span { margin-right:4px }
+  & .scenario { border-left:2px solid var(--blue-edge); padding:3px 14px }
+  & .scenario .steps { margin:8px 0 4px; padding:0 }
+  & .jump { position:relative; display:flex; align-items:center; gap:7px; color:var(--link); width:fit-content; max-width:100%; padding:4px 0; font-size:.98em; font-weight:570; line-height:1.4 }
+  & .jump select { position:absolute; inset:0; opacity:0; width:100%; height:100% }
+  & .jump:focus-within { outline:2px solid var(--link); border-radius:4px }
+  & .jump option { background:var(--paper); color:var(--ink) }
+  & .split { display:grid; grid-template-columns:clamp(165px,26cqw,218px) minmax(0,1fr); align-items:stretch }
+  & .sidenav { border-right:1px solid var(--rule); padding-right:10px }
+  & .sidenav nav { position:sticky; top:0; display:grid; gap:5px }
+  & .sidenav button { padding:10px; width:100%; display:grid; gap:5px; border-radius:5px; font-weight:520; font-size:13px; line-height:1.42 }
+  & .sidenav button[aria-pressed=true] { font-weight:610; color:var(--link); background:var(--blue-bg) }
+  & .nav-label { font:600 11px/1.45 var(--mono); color:var(--quiet) }
+  & .nav-label .priority { margin:0 }
+  & .sidenav button[aria-pressed=true] .nav-label { color:var(--link) }
+  & .sidenav .active-dot { width:6px; height:6px; background:var(--link); border-radius:50% }
+  & .split .copy { min-width:0; padding-left:16px }
+  & .case-heading { margin:18px 0 8px; display:flex; align-items:center; gap:8px }
+  @container (max-width:590px) {
+    & .frame { height:740px }
+    & .split { display:block }
+    & .sidenav { border-right:none; border-bottom:1px solid var(--rule); padding:0 0 7px; margin-bottom:17px }
+    & .sidenav nav { grid-template-columns:1fr 1fr; gap:4px }
+    & .sidenav button { padding:7px; font-size:12.5px }
+    & .split .copy { padding-left:0 }
+    & .switch button { display:grid; align-content:start; gap:5px; font-size:12.5px }
+    & .stepper { margin-left:auto }
+    & .steps { padding-left:4px }
+    & .jump select { font-size:16px }
+    & .files { gap:12px; padding-inline:13px }
+    & .filepath { font-size:11px }
+    & .stream { padding-top:16px }
+    & .meta { gap:5px 12px }
+  }
+  @container (max-width:370px) {
+    & .files { gap:8px }
+    & .files button { font-size:12px }
+    & .req { display:block }
+    & .meter { width:46px }
+  }
+  @media (pointer:coarse) {
+    & button:not(.text-link), & .jump, & summary { min-height:44px }
+    & .stepper button { width:44px; height:44px }
+  }
+}
+</style>
+<template id="sm-reader-pages">
+<article class="page" data-page="spec.md">
+<div class="filepath">specs/002-workspace-layout/<strong>spec.md</strong></div>
+<h1>Workspace navigation and preferences</h1>
+<div class="meta"><span class="stat">2 user stories · 29 acceptance scenarios</span><details class="sources"><summary class="cursor-interaction"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.1"/></svg>Source notes</summary><div><p><b>Feature Branch</b> <code>002-workspace-layout</code> · <b>Created</b> 2026-12-28 · <b>Status</b> Implemented</p>
+<p><b>Input</b> <span data-tooltip="../../tasks/01-application-foundation.md" class="ref">Milestone 1</span> · <span data-tooltip="../../tasks/09-chat-first-workspace.md" class="ref">Milestone 9</span> · <span data-tooltip="../../tasks/13-project-setup-and-settings.md" class="ref">Milestone 13</span> · <span data-tooltip="../../tasks/15-visual-and-journey-verification.md" class="ref">Milestone 15</span></p>
+<p><b>Phase 16</b> Open tools over the current workspace from one bottom-left group. See the built <span data-tooltip="sidebar-tools-dark.png" class="ref">dark desktop</span>, <span data-tooltip="sidebar-tools-light.png" class="ref">light desktop</span>, <span data-tooltip="sidebar-tools-workflows.png" class="ref">Workflows dialog</span> and <span data-tooltip="sidebar-tools-phone.png" class="ref">phone menu</span>.</p></div></details></div><section class="unit" data-target="overview"><div class="kicker">Section 1</div><h2>Overview</h2>
+<p>Keep the selected feature, conversation and document in view while moving between workspace tools on desktop or mobile.</p></section>
+<div class="content"></div>
+<details data-target="workspace-palette" class="supplement"><summary class="cursor-interaction">Workspace palette</summary><p>Use the workbench colors from Microsoft's <span data-tooltip="https://github.com/microsoft/vscode/blob/main/extensions/theme-defaults/themes/dark_modern.json" class="ref">Dark Modern</span> and <span data-tooltip="https://github.com/microsoft/vscode/blob/main/extensions/theme-defaults/themes/light_modern.json" class="ref">Light Modern</span> themes. Dark Modern inherits the <span data-tooltip="https://github.com/microsoft/vscode/blob/main/src/vs/platform/theme/common/colors/listColors.ts" class="ref">default dark list selection</span>.</p>
+<div class="palette"><table><tr><th>UI role</th><th>Dark Modern</th><th>Light Modern</th></tr><tr><td>Chat and document background</td><td><code>#1F1F1F</code></td><td><code>#FFFFFF</code></td></tr><tr><td>Sidebar and workspace title row</td><td><code>#181818</code></td><td><code>#F8F8F8</code></td></tr><tr><td>Panel borders</td><td><code>#2B2B2B</code></td><td><code>#E5E5E5</code></td></tr><tr><td>Body text</td><td><code>#CCCCCC</code></td><td><code>#3B3B3B</code></td></tr><tr><td>Input background / border</td><td><code>#313131</code> / <code>#3C3C3C</code></td><td><code>#FFFFFF</code> / <code>#CECECE</code></td></tr><tr><td>Selected navigation background / text</td><td><code>#04395E</code> / <code>#FFFFFF</code></td><td><code>#E8E8E8</code> / <code>#000000</code></td></tr><tr><td>Links</td><td><code>#4DAAFC</code></td><td><code>#005FB8</code></td></tr><tr><td>Primary button and focus border</td><td><code>#0078D4</code></td><td><code>#005FB8</code></td></tr><tr><td>Primary button hover / label</td><td><code>#026EC1</code> / <code>#FFFFFF</code></td><td><code>#0258A8</code> / <code>#FFFFFF</code></td></tr></table></div></details>
+<section class="unit" data-target="edge-cases"><div class="kicker">Section 2</div><h2>Edge cases</h2>
+<p>A long feature name or a short screen must leave the menu and footer reachable. With no registered project, show registration directly, retain the shared destinations and global Settings, and omit project readiness and setup. With no reviews, show an empty state in Reviews. Project chat offers project-wide reviews.</p></section><section class="unit" data-target="functional-requirements"><div class="kicker">Section 3 · Requirements</div><h2>Functional requirements</h2>
+<div class="req"><span class="ordinal">FR-001</span><div>The system MUST offer project selection, registration and feature navigation in the workspace. Make Workflows, Skills, Git and Settings reachable from the sidebar even before registration.</div></div>
+<div class="req"><span class="ordinal">FR-002</span><div>The system MUST support keyboard and pointer resizing of adjacent panes, independent scrolling and narrow-screen pane navigation. Keep the sidebar, chat and reader visible together on wide workspaces with documents. Remove manual desktop pane collapse and restore.</div></div>
+<div class="req"><span class="ordinal">FR-003</span><div>The system MUST let users save light or dark appearance, default project directory and agent, manual or isolated installation and document-save logging.</div></div>
+<div class="req"><span class="ordinal">FR-004</span><div>The system MUST show the active storage location and keep save logs free of document content.</div></div>
+<div class="req"><span class="ordinal">FR-005</span><div>The system MUST apply the workspace palette across all destinations using the existing <code>dark</code> and <code>light</code> preferences. Dark Modern remains the default. Keyboard focus, selected items, review states, warnings and Git changes MUST remain distinguishable in both themes.</div></div>
+<div class="req"><span class="ordinal">FR-006</span><div>The sidebar MUST use the Guided folders design with a project dropdown, a component filter, collapsible alphabetical folders, counts and vertical guides. Count each feature once in All components, list it in every assigned group and place unassigned features in Others last. Preserve feature actions and running indicators.</div></div>
+<div class="req"><span class="ordinal">FR-007</span><div>The sidebar MUST use the Chats and Reviews tabs from Component cards below the folders. Chats opens by default and shows the current scope, a new conversation action and the selected conversation. Switching tabs alone MUST preserve the active chat, document and drafts. Support keyboard navigation and scoped review opening.</div></div>
+<div class="req"><span class="ordinal">FR-008</span><div>Features MUST use at most two-thirds of the height between the project dropdown and the sidebar footer. Chats and Reviews share the remaining height. Short feature lists MUST give unused space to the active tab. The feature area and active tab contents MUST scroll independently while the tabs stay visible.</div></div>
+<div class="req"><span class="ordinal">FR-009</span><div>All conversations MUST use the same layout. Show the recommendation on the workflow row and keep prepare, review, skip and revisit actions accessible there. Expanded stages MUST leave room for messages and the composer. Omit the recommendation in archived chats, chats from a previous agent or chats without actions.</div></div>
+<div class="req"><span class="ordinal">FR-010</span><div>Render the compact header, workflow row and chat-first split during discovery, before a task list exists and after it loads. Preserve the saved theme across refresh. Keep stage transitions, retry, regeneration, resume and document review available without a second guidance panel.</div></div>
+<div class="req"><span class="ordinal">FR-011</span><div>The status indicator in the feature header MUST let users choose Draft, Under review, Changes requested, Needs re-review or Complete by pointer or keyboard. Save the choice immediately for that feature only. Offer the same choices in Feature details. Show save errors and allow retry. Project chat has no feature status control.</div></div>
+<div class="req"><span class="ordinal">FR-012</span><div>Complete MUST show a green checkmark in every sidebar entry for the feature unless a running chat temporarily replaces it. Changing feature status MUST preserve document reviews, approvals and workflow progress. Draft resumes showing the status from document reviews when available.</div></div>
+<div class="req"><span class="ordinal">FR-013</span><div>Both new chat actions MUST reveal the Chats tab and focus a single, initially empty name field directly below the scope. Keep the current conversation selected while naming. On phones, keep navigation open until confirmation.</div></div>
+<div class="req"><span class="ordinal">FR-014</span><div>Enter or the row's confirm button MUST create and select one conversation using the trimmed name, up to 120 characters. Blank names MUST leave the row open without saving. Escape or Cancel MUST dismiss the row without creating a chat. A failed save MUST show an inline error and retain the name for retry.</div></div>
+<div class="req"><span class="ordinal">FR-015</span><div>Use <span data-tooltip="document-concepts.html" class="ref">Quiet reader</span> for project and feature documents. Keep the rendered preview mounted, with no Preview, Edit source, Structured view or Review tabs. Keep file navigation, Changes, search and creation accessible. Fill the available document pane with 16 pixels of padding on each side and scroll independently of the header and footer.</div></div>
+<div class="req"><span class="ordinal">FR-016</span><div>Present task progress near the title, distinguish phase labels and priorities from heading text, and omit redundant bullets on checklists. In <code>tasks.md</code>, keep checkboxes clickable and green when checked. Task text stays selectable without per-row chat controls. Preserve original source positions, links, Markdown formatting and native SpecDD content. Keep a catalog task list's introductory links and source notes under a disclosure.</div></div>
+<div class="req"><span class="ordinal">FR-017</span><div>Offer comments and approval in the footer, with feedback submission when comments are unresolved. Keep line and section selection, review actions, history and revision checks available from the preview. File editing MUST open separately and protect unsaved drafts and conflicting revisions. Never replace the saved preview with an unsaved draft.</div></div>
+<div class="req"><span class="ordinal">FR-018</span><div>Use <span data-tooltip="margin-threads-light.png" class="ref">Margin threads</span> for project chat and every feature, regardless of framework or task file. Keep the resizable conversation on the left and the wider reader on the right across tabs and chats. Place the chat title and controls inside the same bordered panel as the transcript. Keep the title visible while messages scroll and the reply box separate. On narrow screens provide Chat and Documents switches. For uniquely numbered checklist items in the selected Spec Kit feature’s own <code>tasks.md</code>, show the task ID, a collapsible excerpt matching the highlighted row, an independently scrolling transcript and a separate reply box. Offer previous, next and direct task selection, and links to other known task IDs mentioned in replies.</div></div>
+<div class="req"><span class="ordinal">FR-019</span><div>Keep one active conversation per project, feature, agent and task ID. Use the saved task text as context for each new turn. Reject missing or ambiguous IDs and exclude fenced examples. Preserve the existing review, command, permission and archival rules. Navigating alone MUST NOT send messages or change a task marker.</div></div>
+<div class="req"><span class="ordinal">FR-020</span><div>Preserve each conversation's unsent text, attachments, skills and prepared request while switching chats within a feature. Keep drafts in memory. Persist the selected conversation and saved history across reloads.</div></div>
+<div class="req"><span class="ordinal">FR-021</span><div>Show the project and, when selected, the feature and editable status in one row with the framework and theme switch at the right. Keep component selection and feature settings accessible. Switching themes must preserve the other saved preferences.</div></div>
+<div class="req"><span class="ordinal">FR-022</span><div>Connect the workflow steps in a single row with checkmarks for completed steps and a highlighted recommendation. Put the primary action at the far right when available. Allow stage inspection and access to Skip without changing a draft. On narrow screens, collapse the steps into a picker beside the action.</div></div>
+<div class="req"><span class="ordinal">FR-023</span><div>Place one group of labeled icon buttons below the active project's agent and readiness in the bottom-left footer, outside both scrolling lists. Order them Workflows, Skills, Git, Framework &amp; dependencies and Settings. Omit the Workspace shortcut. Workflows, Skills and Git MUST open named modal dialogs over the mounted workspace using the same interaction as framework setup. Close and Escape MUST dismiss only the top dialog and restore focus to its launcher.</div></div>
+<div class="req"><span class="ordinal">FR-024</span><div>One Settings dialog MUST retain project configuration, project skills and app preferences where applicable. Remove the duplicate Project settings entry. Keep Framework &amp; dependencies as a distinct setup action and preserve feature-specific settings in the title row.</div></div>
+<div class="req"><span class="ordinal">FR-025</span><div>Remove the top destination strip and all three Navigation, Workspace and Documents panel buttons from every page, including the empty workspace. Leave no empty header space, replacement panel toolbar or hidden tab stops. Preserve the compact title, theme switch, workflow actions and resize dividers.</div></div>
+<div class="req"><span class="ordinal">FR-026</span><div>Keep the Chat and Documents switches at widths up to 880 pixels when documents are available. At 600 pixels and below, provide Menu in the workspace and registration view. Keep the menu open behind tool dialogs. Close menu and Escape MUST return focus to Menu. Selecting a project, feature, chat or document reveals its content. Preserve the active pane, reading position and unsent draft when inspecting tools.</div></div></section><section class="unit" data-target="key-entities"><div class="kicker">Section 4 · Requirements</div><h2>Key entities</h2>
+<p><b>Workspace selection</b> — current project, feature, chat and file.</p>
+<p><b>Preferences</b> — appearance, default directory, default agent, installation mode and save logging.</p></section><section class="unit" data-target="measurable-outcomes"><div class="kicker">Section 5 · Success criteria</div><h2>Measurable outcomes</h2>
+<div class="req"><span class="ordinal">SC-001</span><div>At 390, 800, 1024 and 1600 pixels wide the user can reach project selection, send and document controls without page-wide horizontal scrolling.</div></div>
+<div class="req"><span class="ordinal">SC-002</span><div>Both themes survive reload and changing the default agent leaves every registered project's agent unchanged.</div></div>
+<div class="req"><span class="ordinal">SC-003</span><div>In both themes, computed workspace colors match the palette table after saving and reloading. Chat text, links and code have at least 4.5:1 contrast against their backgrounds.</div></div>
+<div class="req"><span class="ordinal">SC-004</span><div>Switching tabs by keyboard and pointer preserves the selected conversation and its draft. A shared feature has the same selected state in every visible folder, and the project dropdown remains reachable at every width in SC-001.</div></div>
+<div class="req"><span class="ordinal">SC-005</span><div>With 24 features and long chat and review lists, at least one complete row is visible below the tabs at 1440 × 900 and 390 × 568. Scrolling either list leaves the other in place.</div></div>
+<div class="req"><span class="ordinal">SC-006</span><div>At 1440 × 900 and 390 × 568, scrolling a long conversation to the bottom leaves the suggestion in place, the end of the latest turn visible and the composer reachable. No guidance appears after the last turn.</div></div>
+<div class="req"><span class="ordinal">SC-007</span><div>In both themes, the workflow bar stays above chat and documents. Keyboard users can inspect stages and return to their draft without losing their reading position.</div></div>
+<div class="req"><span class="ordinal">SC-008</span><div>At desktop and phone widths, a user can mark a feature Complete or reopen it from the header. The saved choice survives reload, agrees with Feature details and updates every matching sidebar row without changing another feature or losing a draft.</div></div>
+<div class="req"><span class="ordinal">SC-009</span><div>At 1440 × 900 and 390 × 568, activating New conversation, typing and pressing Enter opens the named chat without a second click. Verify project and feature scope, cancellation with a message draft, blank input, retry and selection after reload.</div></div>
+<div class="req"><span class="ordinal">SC-010</span><div>Check the preview beside chat, after resizing the split and in Documents on a 390 × 568 phone. Its content width must match the scrollable viewport width minus 32 pixels. Verify one preview, no mode tabs, no page overflow, and unchanged reading position after dismissing a comment. Selecting a styled phase title must quote the exact source text. Verify that task rows have no chat buttons. Checking a task must change only its marker and refresh progress without switching chats.</div></div>
+<div class="req"><span class="ordinal">SC-011</span><div>Open two task discussions by keyboard and pointer, switch back to General and verify the three drafts independently. Reopen the active thread after reload. Check the matching excerpt and task highlight in both palettes. Verify that named chats and task discussions have a continuous panel and that scrolling messages leaves the chat title in place. Resize the left chat pane with the keyboard and pointer, switch between Chat and Documents on narrow screens, and reach the composer at 390, 800, 1024 and 1600 pixels. Verify that reordering or editing a task preserves the ID link and deleting or duplicating it prevents a new turn.</div></div>
+<div class="req"><span class="ordinal">SC-012</span><div>At 1024, 1440 and 2736 pixels, the seven standard stages and recommendation fit on one line. At 390 and 800 pixels, reach every stage through the picker. Prepare the recommendation from Documents on a phone. Verify that the theme persists after reload and that inspecting stages preserves drafts.</div></div>
+<div class="req"><span class="ordinal">SC-013</span><div>Delay workspace discovery during a reload. Check the saved theme and identical header height, workflow height, chat width and reader position before and after discovery. Repeat with and without a task file, then create the file while a chat draft is open and switch to project chat.</div></div>
+<div class="req"><span class="ordinal">SC-014</span><div>At the widths in SC-001 in both themes, verify one footer group, one Settings entry, no Workspace or Project settings shortcut, no top strip and zero panel toggle buttons or focus stops. With no project, verify registration and four shared tools. With a project, exercise all five dialogs by keyboard and pointer. Check focus restoration, the selected feature, chat, draft, file and scroll position after dismissal.</div></div>
+<div class="req"><span class="ordinal">SC-015</span><div>Repeat SC-005 with the footer visible. Its position must remain fixed while either list scrolls. At 390 × 568, reach all five actions, dismiss a dialog and then the menu with Escape, verify focus at each step and switch between Chat and Documents.</div></div></section>
+</article>
+<article class="page" data-page="plan.md" hidden>
+<div class="filepath">specs/002-workspace-layout/<strong>plan.md</strong></div>
+<h1>Workspace navigation and preferences</h1>
+<div class="meta"><span class="stat">2 implementation steps · 7 project files</span><details class="sources"><summary class="cursor-interaction"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.1"/></svg>Source notes</summary><div><p><b>Branch</b> <code>002-workspace-layout</code> · <b>Date</b> 2026-12-28</p>
+<p><span data-tooltip="../../tasks/01-application-foundation.md" class="ref">Milestone 1</span> · <span data-tooltip="../../tasks/09-chat-first-workspace.md" class="ref">Milestone 9</span> · <span data-tooltip="../../tasks/13-project-setup-and-settings.md" class="ref">Milestone 13</span> · <span data-tooltip="../../tasks/15-visual-and-journey-verification.md" class="ref">Milestone 15</span></p></div></details></div><section class="unit" data-target="summary"><div class="kicker">Section 1</div><h2>Summary</h2>
+<p>Keep the selected feature, conversation and document in place while using tools on desktop or mobile. A shared sidebar footer opens dialogs over the populated workspace or registration view.</p></section>
+<section class="unit" data-target="technical-context"><div class="kicker">Section 2</div><h2>Technical context</h2>
+<p><b>Runtime</b> TypeScript on Node.js 24.13+ with a React 19 and Vite web client.</p>
+<p><b>Platform</b> Single-user local host and browser. Windows and Linux verification are tracked independently.</p>
+<p><b>Storage</b> Global settings in SQLite, with pane and navigation state held by the browser.</p>
+<p><b>Dependencies</b> <span data-tooltip="../001-local-runtime/plan.md" class="ref">Local server and workspace storage</span></p>
+<p><b>Boundary</b> Keep navigation reachable with a long feature name, no registered project or a narrow screen.</p></section>
+<section class="unit" data-target="constitution-check"><div class="kicker">Section 3</div><h2>Constitution check</h2>
+<p><span data-tooltip="../../.specify/memory/constitution.md" class="ref">Project principles I, V</span> apply. Keep shared preferences distinct from the selected project's state and make recovery controls keyboard accessible.</p></section>
+<section class="unit" data-target="project-structure"><div class="kicker">Section 4</div><h2>Project structure</h2>
+<p><span data-tooltip="../../src/Layout.tsx" class="ref"><code>src/Layout.tsx</code></span> · <span data-tooltip="../../src/main.tsx" class="ref"><code>src/main.tsx</code></span> · <span data-tooltip="../../src/Sidebar.tsx" class="ref"><code>src/Sidebar.tsx</code></span> · <span data-tooltip="../../src/Dialog.tsx" class="ref"><code>src/Dialog.tsx</code></span> · <span data-tooltip="../../src/WorkflowControls.tsx" class="ref"><code>src/WorkflowControls.tsx</code></span> · <span data-tooltip="../../src/AgentChat.tsx" class="ref"><code>src/AgentChat.tsx</code></span> · <span data-tooltip="../../src/style.css" class="ref"><code>src/style.css</code></span></p></section>
+<section class="unit" data-target="navigate-across-panes"><div class="kicker">Step 1 · User story 1</div><h2>Navigate across panes</h2>
+<p>Compose navigation around the same project workspace. Keep the feature header and workflow rail above the scrolling chat and document panes. Derive review text, branch, framework and agent from the active selection.</p>
+<p>Combine Guided folders with the Chats and Reviews tabs from <span data-tooltip="component-sidebar.html" class="ref">Component cards</span>. Use the existing project selection and registration callbacks. Keep the component index, filter, native disclosures and shared feature identity. Keep the conversation portal mounted when Reviews is visible. Derive review rows from the current scope and use the existing document review action. Tab state stays local to the workspace.</p>
+<p>Use a flexible column between the project dropdown and footer. Cap the feature area at two-thirds of that column and reserve enough space on short screens for the tabs, scope and a row. Let the active tab panel scroll independently below the tab controls. Recalculate the split through CSS as folders expand, collapse or filter.</p>
+<p>Mount a single compact workspace in <code>Layout.tsx</code> and <code>main.tsx</code>. Keep the same pane widths and header heights while workspace discovery runs. Render the selected document once its scope is known. Cache the last applied theme for startup and use the saved settings once they arrive.</p>
+<p>Render the active conversation’s recommendation in the workflow row. Keep the transcript and composer separate. When an expanded stage reduces the transcript height, keep the last line visible only if the reader was already at the bottom.</p>
+<p>Render the new conversation form in the existing Chats portal, directly above the saved rows. Route New chat from Manage conversations to the same field. Keep the name local until confirmation, reuse the scoped chat endpoint and reveal the conversation only after a successful save. Keep edit and archive actions in the chat pane.</p>
+<p class="subtle"><b>Traceability</b> US1 · FR-001, FR-002, FR-006, FR-007, FR-008, FR-009, FR-010, FR-013, FR-014 · SC-001, SC-004, SC-005, SC-006, SC-007, SC-009</p>
+<p class="subtle"><b>Built sidebar before Phase 16</b> <span data-tooltip="guided-folders-chats.png" class="ref">Chats in Dark Modern</span> · <span data-tooltip="guided-folders-reviews.png" class="ref">Reviews in Light Modern</span> · <span data-tooltip="guided-folders-long-list.png" class="ref">Long feature and chat lists</span></p>
+<h3>Sidebar tools</h3>
+<p>The reviewed design supersedes the <span data-tooltip="sidebar-navigation.html" class="ref">initial mockup</span>. Place the logo in the project picker and start the main area at the existing title row. See the built <span data-tooltip="sidebar-tools-dark.png" class="ref">dark desktop</span>, <span data-tooltip="sidebar-tools-light.png" class="ref">light desktop</span>, <span data-tooltip="sidebar-tools-workflows.png" class="ref">Workflows dialog</span> and <span data-tooltip="sidebar-tools-phone.png" class="ref">phone menu</span>.</p>
+<p>In <code>Layout.tsx</code>, render Workflows, Skills, Git, Framework &amp; dependencies and Settings in one footer below project readiness. Omit readiness and setup during registration. Remove the Workspace shortcut and keep the workspace mounted, including the Changes view. Reuse the project setup dialog pattern for all tool launchers. Give the larger tools a wide dialog with a fixed title and Close button above a scrollable body. Native modal behavior confines focus to the top dialog and restores focus on dismissal.</p>
+<p>Use the existing workflow editor, skills library, Git workspace and Settings contents in <code>main.tsx</code>. Keep setup and feature details available from inside those tools. When Workflows reopens during an assignment refresh, follow the saved version until the user selects a different one. Keep project and app settings in the same dialog while preserving feature-specific controls in the title row.</p>
+<p>Remove the top strip and desktop visibility controls. Retain the resizable dividers and the Chat and Documents switches through 880 pixels. At 600 pixels and below, provide Menu alongside the pane switches or above registration. Keep the menu open behind dialogs and while naming a chat. Handle Escape in the innermost control first. Return to the previous pane when the menu closes and give the two lists independent scroll space above the footer.</p>
+<p class="subtle"><b>Traceability</b> US1, US2 · FR-001, FR-002, FR-008, FR-023–FR-026 · SC-005, SC-014, SC-015 · <button type="button" class="text-link cursor-interaction" data-file="tasks.md" data-anchor="phase-16-sidebar-navigation">Phase 16</button></p>
+<h3>Quiet reader</h3>
+<p>Use <span data-tooltip="document-concepts.html" class="ref">Quiet reader</span> in the existing document pane. At pane widths of 700 pixels or more, place the document tabs between the title and file actions. Move them below the title on smaller panes. Let the file path and preview fill the scrollable pane with 16 pixels of padding on each side. Use the pane's available width as the divider moves or the compact Documents view opens.</p>
+<p>Use the Markdown parser's original offsets for the title, phase labels, priorities and task IDs. Keep the existing SpecDD renderer and revision checks. Open comments and file edits in separate dialogs over the saved preview. Keep draft recovery, review history, approval and feedback submission available.</p>
+<p>Keep the green checkboxes in <code>tasks.md</code> connected to the existing revision-checked save action. Remove the row click handler, discussion icon and hover treatment. Keep links and text selection usable. Offer the task picker in Manage conversations when numbered tasks are loaded. Preserve navigation from chat excerpts back to the document.</p>
+<p class="subtle"><b>Traceability</b> US1 · FR-015, FR-016, FR-017 · SC-010</p>
+<p class="subtle"><b>Built reader</b> <span data-tooltip="quiet-reader-desktop.png" class="ref">Beside chat</span> · <span data-tooltip="quiet-reader-wide.png" class="ref">Expanded</span> · <span data-tooltip="quiet-reader-phone.png" class="ref">Phone</span></p>
+<h3>Margin threads</h3>
+<p>Use one layout for project chat, GitHub Spec Kit and SpecDD with <span data-tooltip="margin-threads-light.png" class="ref">chat on the left and documents on the right</span>. Keep this order across tabs and conversations. Give chat 36% of the available width by default and retain the split when switching features. Measure resizing from the left chat pane and let the reader fill the remaining space. Keep both panes mounted when either is hidden.</p>
+<p>Use a single <span data-tooltip="margin-threads-chat.png" class="ref">chat panel</span> for the title, conversation controls and scrolling messages. Align the title with the document tabs. Place the selected task’s blue excerpt between the title and the transcript. Keep the reply box separate. Use the <span data-tooltip="margin-threads-header.png" class="ref">compact title and workflow bars</span> for General and task discussions. The layers icon opens components, the native directory name opens feature settings and the framework opens workflow selection. Save theme changes through the existing settings endpoint. Keep the status picker beside the name.</p>
+<p>Show the active chat’s primary action at the end of the workflow row. Keep review, retry and resume behavior. Use stage details for Skip and stage preparation. When the available header width is 760 pixels or less, replace the row of stages with a picker. At 880 pixels and below, show Chat and Documents switches. Opening a task reveals chat and following the file link reveals the document.</p>
+<p>Use <span data-tooltip="../../shared/task-threads.ts" class="ref">the shared Markdown task parser</span> to identify unique numbered list items in the selected feature's native task file. The <span data-tooltip="../../src/DocumentReview.tsx" class="ref">reader</span> publishes saved tasks to <span data-tooltip="../../src/task-threads.ts" class="ref">the workspace</span>. Refresh the saved file separately while a pinned conversation remains open on another document. Preserve original source offsets and keep draft edits out of the excerpt.</p>
+<p>Store a nullable task ID on the existing chat record. Enforce uniqueness for active threads by project, scope, agent and task ID. Resolve and validate the task at creation and at the start of each turn. Supply the saved path, line, ID and text to the agent without changing the user's stored prompt. Keep independent drafts in the current feature session and retain only the selected chat ID in browser storage.</p>
+<p class="subtle"><b>Traceability</b> US1 · FR-009, FR-018, FR-019, FR-020, FR-021, FR-022 · SC-011, SC-012</p>
+<p class="subtle"><b>Built workspace</b> <span data-tooltip="margin-threads-light.png" class="ref">Light desktop</span> · <span data-tooltip="margin-threads-desktop.png" class="ref">Dark desktop</span> · <span data-tooltip="margin-threads-general.png" class="ref">General chat</span> · <span data-tooltip="margin-threads-tablet.png" class="ref">Tablet</span> · <span data-tooltip="margin-threads-phone.png" class="ref">Phone discussion</span> · <span data-tooltip="margin-threads-phone-reader.png" class="ref">Phone reader</span></p></section>
+<section class="unit" data-target="personalize-future-sessions"><div class="kicker">Step 2 · User story 2</div><h2>Personalize future sessions</h2>
+<p>Read global preferences through /api/state and save through PUT /api/settings. Map the existing <code>dark</code> and <code>light</code> values to <button type="button" class="text-link cursor-interaction" data-file="spec.md" data-anchor="workspace-palette">Dark Modern and Light Modern</button> in the shared stylesheet. Use separate colors for links, primary actions, focus and selection across destinations, dialogs and live content. Keep registration defaults separate from project identity.</p>
+<p class="subtle"><b>Traceability</b> US2 · FR-003, FR-004, FR-005 · SC-002, SC-003</p></section>
+<section class="unit" data-target="verification"><div class="kicker">Section 5</div><h2>Verification</h2>
+<p>Run <code>node --test tests/pinned-thread.test.mjs</code> after building. Check pane order, the initial split, keyboard and pointer resizing and switching panes on a phone. Exercise separate drafts, a prepared stage, keyboard selection, related tasks, file navigation, task edits and reload. Check that repeated opens reuse one conversation, archives retain their history and an ambiguous or missing ID cannot start a new turn.</p>
+<p>For Phase 16, check the footer against SC-014 and SC-015, including registration, setup dismissal, nested dialogs, keyboard focus and restoring a draft. Run <code>node --test tests/onboarding-operations.test.mjs tests/release-matrix.test.mjs</code> alongside the workspace checks. The live release matrix remains opt-in.</p>
+<p>Check the reader in both themes. Open a linked document, expand source notes, toggle a task, comment on a formatted heading and dismiss the dialog. Reopen an editor draft after a file change and verify conflict handling. Exercise revision comparison, feedback and approval against a disposable project.</p>
+<p>Start a chat by pointer and keyboard on desktop and phone. Type immediately, cancel with Escape, then confirm a name with Enter. Check blank names, failed saves, retry and selection after reload in project and feature chat.</p>
+<p>Scroll a long chat to the latest turn on desktop and a short phone screen. Check the workflow action in both themes. Inspect stage choices by keyboard and verify draft, scroll position and composer access.</p>
+<p>Hold the workspace response on reload with and without a task list. Compare the two header rows and pane geometry before and after releasing the response. Confirm that discovering tasks while typing leaves the draft intact. Verify the same layout in project chat. (SC-013)</p>
+<p>Switch pages and resize panes in both themes while a long document and a live conversation are open. Check computed colors against the palette table and keep the desktop demo as the reference for layout and typography. Exercise project switching, registration, shared features, filtering, keyboard tab changes, empty reviews and opening a review with a chat draft present.</p>
+<p><span data-tooltip="../../tests/foundation.test.mjs" class="ref"><code>tests/foundation.test.mjs</code></span> · <span data-tooltip="../../tests/visual-workspace.test.mjs" class="ref"><code>tests/visual-workspace.test.mjs</code></span></p>
+<p>Build with <code>npm run build</code> and run <code>node --test tests/foundation.test.mjs tests/visual-workspace.test.mjs</code>. Browser checks require Chromium. See <span data-tooltip="../../README.md#testing" class="ref">test setup and opt-in runs</span>.</p></section>
+</article>
+<article class="page" data-page="tasks.md" hidden>
+<div class="filepath">specs/002-workspace-layout/<strong>tasks.md</strong></div>
+<h1>Workspace navigation and preferences</h1>
+<div class="meta"><span class="stat progress-copy" aria-live="polite"></span><details class="sources"><summary class="cursor-interaction"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.1"/></svg>Source notes</summary><div><p>Checked items record completed work. <button type="button" class="text-link cursor-interaction" data-file="" data-anchor="phase-16-sidebar-navigation">Phase 16</button> supersedes the panel controls and collapse checks in T001, T003, T028, T035 and T040. Source notes include <span data-tooltip="../../tasks/01-application-foundation.md" class="ref">Milestone 1</span> · <span data-tooltip="../../tasks/09-chat-first-workspace.md" class="ref">Milestone 9</span> · <span data-tooltip="../../tasks/13-project-setup-and-settings.md" class="ref">Milestone 13</span> · <span data-tooltip="../../tasks/15-visual-and-journey-verification.md" class="ref">Milestone 15</span>.</p></div></details></div><section class="unit" data-target="phase-1-foundation"><div class="kicker">Phase 1</div><h2>Foundation</h2>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T001" data-task="T001" checked><div><span class="ordinal">T001</span> Provide shared navigation and panel controls for populated and empty workspaces — <code>src/Layout.tsx</code></div></div></section>
+<section class="unit" data-target="phase-2-user-story-1---navigate-across-panes-(priority-p1)"><div class="kicker">Phase 2 · User Story 1</div><h2>Navigate across panes <span class="priority">P1</span></h2>
+<p><b>Goal</b> As a developer, I want to keep my place while checking Git, workflows, skills or settings.</p>
+<p class="subtle"><b>Checkpoint</b> At 390, 800, 1024 and 1600 pixels wide the user can reach project selection, send and document controls without page-wide horizontal scrolling. (FR-001, FR-002, SC-001)</p>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T002" data-task="T002" checked><div><span class="ordinal">T002</span> [US1] Synchronize the sidebar, header and page content with project selection — <code>src/main.tsx</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T003" data-task="T003" checked><div><span class="ordinal">T003</span> [US1] Implement pane resizing, collapse controls and narrow navigation with responsive rules in <code>src/style.css</code> — <code>src/Layout.tsx</code></div></div></section>
+<section class="unit" data-target="phase-3-user-story-2---personalize-future-sessions-(priority-p2)"><div class="kicker">Phase 3 · User Story 2</div><h2>Personalize future sessions <span class="priority">P2</span></h2>
+<p><b>Goal</b> As a frequent user, I want familiar colors and defaults each time I return.</p>
+<p class="subtle"><b>Checkpoint</b> Dark Modern and Light Modern match the <button type="button" class="text-link cursor-interaction" data-file="spec.md" data-anchor="workspace-palette">workspace palette</button> after save and reload. Changing the default agent leaves every registered project's agent unchanged. (FR-003, FR-004, FR-005, SC-002, SC-003)</p>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T004" data-task="T004" checked><div><span class="ordinal">T004</span> [US2] Bind the preferences form to persisted settings and display save errors — <code>src/main.tsx</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T005" data-task="T005" checked><div><span class="ordinal">T005</span> [US2] Map the existing Dark and Light preferences to VS Code Dark Modern and Light Modern. Apply shared colors to surfaces, controls, links, selections, focus, dialogs, workflow states, warnings and Git diffs — <code>src/style.css</code></div></div></section>
+<section class="unit" data-target="phase-4-regression-coverage"><div class="kicker">Phase 4</div><h2>Regression coverage</h2>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T006" data-task="T006" checked><div><span class="ordinal">T006</span> [US1, US2] Verify switching pages and resizing panes with a long document and conversation. Check both palettes after save and reload, keyboard focus, hover and chat contrast. Compare layout and typography with the desktop demo — <code>tests/foundation.test.mjs</code>, <code>tests/visual-workspace.test.mjs</code></div></div></section>
+<section class="unit" data-target="phase-5-guided-folders-and-sidebar-tabs"><div class="kicker">Phase 5</div><h2>Guided folders and sidebar tabs</h2>
+<p class="subtle"><b>Checkpoint</b> A project can be selected from the dropdown at desktop and phone widths. Grouping and tab changes preserve the current feature, conversation and draft. (FR-006, FR-007, SC-004)</p>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T007" data-task="T007" checked><div><span class="ordinal">T007</span> [US1] Show the active project and framework in a dropdown with project selection and registration. Preserve direct registration for empty workspaces — <code>src/Sidebar.tsx</code>, <code>src/main.tsx</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T008" data-task="T008" checked><div><span class="ordinal">T008</span> [US1] Apply Guided folders to the existing component groups, filters, counts, selection, feature actions and status indicators — <code>src/main.tsx</code>, <code>src/style.css</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T009" data-task="T009" checked><div><span class="ordinal">T009</span> [US1] Combine Chats and Reviews in a keyboard-accessible tab list. Keep the chat portal mounted and show the scope and new conversation action — <code>src/Sidebar.tsx</code>, <code>src/main.tsx</code>, <code>src/AgentChat.tsx</code>, <code>src/style.css</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T010" data-task="T010" checked><div><span class="ordinal">T010</span> [US1, US2] Verify switching projects, grouping, keyboard navigation, draft retention, review opening and responsive layout in both themes — <code>tests/foundation.test.mjs</code>, <code>tests/visual-workspace.test.mjs</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T011" data-task="T011" checked><div><span class="ordinal">T011</span> [US1] Limit Features to two-thirds of the available sidebar height, give spare space to Chats and Reviews, and scroll the two lists independently (FR-008) — <code>src/main.tsx</code>, <code>src/style.css</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T012" data-task="T012" checked><div><span class="ordinal">T012</span> [US1] Check long feature, chat and review lists on desktop and phone, including space recovered after collapsing folders (SC-005) — <code>tests/foundation.test.mjs</code></div></div></section>
+<section class="unit" data-target="phase-6-suggested-next-step-above-the-conversation"><div class="kicker">Phase 6</div><h2>Suggested next step above the conversation</h2>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T013" data-task="T013" checked><div><span class="ordinal">T013</span> [US1] Move workflow and review guidance below the chat header, outside the transcript. Keep stage actions accessible and limit panel height so messages and the composer remain visible (FR-009) — <code>src/AgentChat.tsx</code>, <code>src/style.css</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T014" data-task="T014" checked><div><span class="ordinal">T014</span> [US1] Verify panel placement, scroll position, last-line visibility and composer access on desktop and phone, including expanded stage choices (SC-006) — <code>tests/foundation.test.mjs</code></div></div></section>
+<section class="unit" data-target="phase-7-inset-drawer"><div class="kicker">Phase 7</div><h2>Inset drawer</h2>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T015" data-task="T015" checked><div><span class="ordinal">T015</span> [US1] Attach an inset blue drawer beneath the neutral chat title bar with an accent edge, rounded lower corners and a centered collapse handle (FR-010) — <code>src/AgentChat.tsx</code>, <code>src/style.css</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T016" data-task="T016" checked><div><span class="ordinal">T016</span> [US1] Show named stage actions and direct disclosures for other and past stages. Retain review, retry, resume and skip behavior (FR-009, FR-010) — <code>src/AgentChat.tsx</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T017" data-task="T017" checked><div><span class="ordinal">T017</span> [US1] Verify drawer placement, keyboard operation, draft retention, scroll position and workflow controls at desktop and phone sizes in both themes (SC-006, SC-007) — <code>tests/foundation.test.mjs</code></div></div></section>
+<section class="unit" data-target="phase-8-change-status-from-the-feature-header"><div class="kicker">Phase 8</div><h2>Change status from the feature header</h2>
+<p class="subtle"><b>Checkpoint</b> Mark a shared feature Complete from its header, reload and change it back. Verify the sidebar checkmarks, saved status and draft retention. (FR-011, FR-012, SC-008)</p>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T018" data-task="T018" checked><div><span class="ordinal">T018</span> [US1] Share the five feature statuses with Feature details and validate a status-only update that preserves other metadata, document reviews and workflow progress — <code>shared/workspace.ts</code>, <code>server/main.ts</code>, <code>server/feature-workspace.ts</code>, <code>server/store.ts</code>, <code>src/FrameworkControls.tsx</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T019" data-task="T019" checked><div><span class="ordinal">T019</span> [US1] Make the status beneath the title keyboard and pointer accessible. Show save errors, update all matching sidebar rows and use a green checkmark for Complete — <code>src/main.tsx</code>, <code>src/style.css</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T020" data-task="T020" checked><div><span class="ordinal">T020</span> [US1] Test desktop and phone changes, reload, cancellation, failed saves, independent document reviews and preservation of the selected workspace — <code>tests/foundation.test.mjs</code></div></div></section>
+<section class="unit" data-target="phase-9-name-a-new-chat-in-the-sidebar"><div class="kicker">Phase 9</div><h2>Name a new chat in the sidebar</h2>
+<p class="subtle"><b>Checkpoint</b> Choose New conversation, type immediately in the blank Chats row and press Enter to open the named conversation. (FR-013, FR-014, SC-009)</p>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T021" data-task="T021" checked><div><span class="ordinal">T021</span> [US1] Route both new chat actions to a single focused row under the current scope. Keep phone navigation visible while naming — <code>src/AgentChat.tsx</code>, <code>src/main.tsx</code>, <code>src/style.css</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T022" data-task="T022" checked><div><span class="ordinal">T022</span> [US1] Confirm a nonblank name once, support cancellation without changing the current draft and keep failed names available for retry — <code>src/AgentChat.tsx</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T023" data-task="T023" checked><div><span class="ordinal">T023</span> [US1] Verify immediate typing, cancellation, validation, retry, scoped creation and selection after reload on desktop and phone — <code>tests/foundation.test.mjs</code>, <code>tests/visual-workspace.test.mjs</code></div></div></section>
+<section class="unit" data-target="phase-10-quiet-reader"><div class="kicker">Phase 10</div><h2>Quiet reader</h2>
+<p class="subtle"><b>Checkpoint</b> Read a task list beside chat and on a phone. Check a task, select a phase title, open a comment and return to the same position. Reopen a saved draft after switching files. (FR-015, FR-016, FR-017, SC-010)</p>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T024" data-task="T024" checked><div><span class="ordinal">T024</span> [US1] Keep documents in preview and combine file tabs with the wide header — <code>src/main.tsx</code>, <code>src/style.css</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T025" data-task="T025" checked><div><span class="ordinal">T025</span> [US1] Style task progress, phase headings and task IDs while preserving links, source offsets and checklist updates — <code>src/document-reader.ts</code>, <code>src/DocumentReview.tsx</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T026" data-task="T026" checked><div><span class="ordinal">T026</span> [US1] Move comments and file editing into dialogs and preserve feedback, approval, revision checks and drafts — <code>src/DocumentPane.tsx</code>, <code>src/DocumentReview.tsx</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T027" data-task="T027" checked><div><span class="ordinal">T027</span> [US1] Verify responsive preview, selection mapping, keyboard dismissal, task toggling, saved drafts and review actions — <code>tests/foundation.test.mjs</code>, <code>tests/reliability.test.mjs</code>, <code>tests/visual-workspace.test.mjs</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T028" data-task="T028" checked><div><span class="ordinal">T028</span> [US1] Fill the available document pane and verify equal side padding beside chat, with chat collapsed and on a phone (FR-015, SC-010) — <code>src/style.css</code>, <code>tests/foundation.test.mjs</code></div></div></section>
+<section class="unit" data-target="phase-11-pinned-thread"><div class="kicker">Phase 11</div><h2>Pinned thread</h2>
+<p class="subtle"><b>Checkpoint</b> Open a task discussion, change tasks, return to the saved draft and follow the neutral header back to the highlighted row. Verify both themes and narrow navigation. (FR-018, FR-019, FR-020, SC-011)</p>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T029" data-task="T029" checked><div><span class="ordinal">T029</span> [US1] Link unique saved checklist IDs to discussion buttons without interfering with checkboxes, links or source selection — <code>shared/task-threads.ts</code>, <code>src/document-reader.ts</code>, <code>src/DocumentPane.tsx</code>, <code>src/DocumentReview.tsx</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T030" data-task="T030" checked><div><span class="ordinal">T030</span> [US1] Reuse an active per-task chat and validate native file ownership and current task context before a new turn — <code>server/store.ts</code>, <code>server/main.ts</code>, <code>server/chat.ts</code>, <code>server/feature-workspace.ts</code>, <code>shared/workspace.ts</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T031" data-task="T031" checked><div><span class="ordinal">T031</span> [US1] Add neutral pinned excerpts, task navigation, workflow rail actions, linked replies and separate in-memory drafts — <code>src/AgentChat.tsx</code>, <code>src/task-threads.ts</code>, <code>src/main.tsx</code>, <code>src/style.css</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T032" data-task="T032" checked><div><span class="ordinal">T032</span> [US1, US2] Verify restored conversations, separate drafts, archive handling, stale IDs, related links and both themes on desktop and phone — <code>tests/pinned-thread.test.mjs</code></div></div></section>
+<section class="unit" data-target="phase-12-margin-threads"><div class="kicker">Phase 12</div><h2>Margin threads</h2>
+<p class="subtle"><b>Checkpoint</b> Replace the Phase 11 presentation with <span data-tooltip="unified-margin.png" class="ref">Margin threads</span>. Keep the reader visible across chats and tabs. Check the selected row and excerpt in both themes, resize the panes and return to an unsent reply on a phone. (FR-009, FR-018, FR-019, FR-020, SC-011)</p>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T033" data-task="T033" checked><div><span class="ordinal">T033</span> [US1] Place the reader beside a narrower discussion, keep the divider keyboard accessible and add Chat and Documents switches on small screens — <code>src/Layout.tsx</code>, <code>src/main.tsx</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T034" data-task="T034" checked><div><span class="ordinal">T034</span> [US1, US2] Match the task highlight to the discussion excerpt, separate the reply box and mark the suggested workflow stage — <code>src/AgentChat.tsx</code>, <code>src/task-threads.ts</code>, <code>src/WorkflowControls.tsx</code>, <code>src/style.css</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T035" data-task="T035" checked><div><span class="ordinal">T035</span> [US1, US2] Check pane geometry, resizing, collapse, mobile navigation and draft retention against the built workspace in both themes — <code>tests/pinned-thread.test.mjs</code></div></div></section>
+<section class="unit" data-target="phase-13-inline-title-and-workflow-bars"><div class="kicker">Phase 13</div><h2>Inline title and workflow bars</h2>
+<p class="subtle"><b>Checkpoint</b> Compare <span data-tooltip="margin-threads-header.png" class="ref">the two bars</span> with Margin threads. Confirm that General and task discussions share one recommendation at the end of the steps. (FR-009, FR-021, FR-022, SC-012)</p>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T036" data-task="T036" checked><div><span class="ordinal">T036</span> [US1, US2] Combine the project, native feature name, status, framework and theme switch on one line while retaining access to components and feature settings — <code>src/main.tsx</code>, <code>src/style.css</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T037" data-task="T037" checked><div><span class="ordinal">T037</span> [US1] Display connected steps and the active chat's recommended action on one row. Provide a compact picker and stage details with Skip — <code>src/AgentChat.tsx</code>, <code>src/task-threads.ts</code>, <code>src/WorkflowControls.tsx</code>, <code>src/style.css</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T038" data-task="T038" checked><div><span class="ordinal">T038</span> [US1, US2] Verify header geometry, theme persistence, stage selection and draft retention across desktop and phone widths — <code>tests/pinned-thread.test.mjs</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T039" data-task="T039" checked><div><span class="ordinal">T039</span> [US1] Integrate the chat title and controls into the transcript panel and verify that the title stays visible while messages scroll in named chats and task discussions (FR-018, SC-011) — <code>src/AgentChat.tsx</code>, <code>src/style.css</code>, <code>tests/pinned-thread.test.mjs</code></div></div></section>
+<section class="unit" data-target="phase-14-chat-on-the-left"><div class="kicker">Phase 14</div><h2>Chat on the left</h2>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T040" data-task="T040" checked><div><span class="ordinal">T040</span> [US1] Place chat on the left and the wider document reader on the right. Check keyboard and pointer resizing, collapse and restore for both panes, and narrow navigation (FR-018, SC-011) — <code>src/Layout.tsx</code>, <code>src/style.css</code>, <code>tests/pinned-thread.test.mjs</code></div></div></section>
+<section class="unit" data-target="phase-15-one-layout-from-startup"><div class="kicker">Phase 15</div><h2>One layout from startup</h2>
+<p class="subtle"><b>Checkpoint</b> The compact workspace appears on the first render and keeps its geometry while project data loads. The shared workflow row supersedes the earlier chat drawer. (FR-009, FR-010, FR-018, SC-013)</p>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T041" data-task="T041" checked><div><span class="ordinal">T041</span> [US1] Remove layout selection by task availability. Use one compact header, workflow row, transcript and composer for every project and feature — <code>src/Layout.tsx</code>, <code>src/main.tsx</code>, <code>src/AgentChat.tsx</code>, <code>src/WorkflowControls.tsx</code>, <code>src/task-threads.ts</code>, <code>src/style.css</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T042" data-task="T042" checked><div><span class="ordinal">T042</span> [US1, US2] Delay discovery during reload, verify theme and pane stability, and test a new task list appearing during a draft — <code>tests/pinned-thread.test.mjs</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T043" data-task="T043" checked><div><span class="ordinal">T043</span> [US1] Verify workflow actions, feature controls, navigation and the compact frame across project, Spec Kit and SpecDD workspaces — <code>tests/foundation.test.mjs</code>, <code>tests/visual-workspace.test.mjs</code>, <code>tests/release-matrix.test.mjs</code></div></div></section>
+<section class="unit" data-target="phase-16-sidebar-navigation"><div class="kicker">Phase 16</div><h2>Sidebar navigation</h2>
+<p><b>Review decision</b> The <span data-tooltip="sidebar-navigation.html" class="ref">initial mockup</span> showed a Workspace shortcut. Review replaced page navigation with dialogs and removed that shortcut. See the built <span data-tooltip="sidebar-tools-dark.png" class="ref">dark desktop</span>, <span data-tooltip="sidebar-tools-light.png" class="ref">light desktop</span>, <span data-tooltip="sidebar-tools-workflows.png" class="ref">Workflows dialog</span> and <span data-tooltip="sidebar-tools-phone.png" class="ref">phone menu</span>.</p>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T044" data-task="T044" checked><div><span class="ordinal">T044</span> [US1, US2] Mock up bottom-left navigation, one Settings entry and a workspace without the top strip or panel buttons. Check navigation and draft retention in both themes — <code>sidebar-navigation.html</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T045" data-task="T045" checked><div><span class="ordinal">T045</span> [US1] Group Workflows, Skills and Git with Framework &amp; dependencies in the footer. Open named dialogs over the workspace, remove the Workspace shortcut and retain the shared tools before registration (FR-001, FR-023) — <code>src/Layout.tsx</code>, <code>src/Sidebar.tsx</code>, <code>src/Dialog.tsx</code>, <code>src/main.tsx</code>, <code>src/WorkflowControls.tsx</code>, <code>src/style.css</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T046" data-task="T046" checked><div><span class="ordinal">T046</span> [US1, US2] Replace both Settings entries with one Settings dialog. Preserve global preferences, project configuration, project skills, separate framework setup and feature settings (FR-024) — <code>src/main.tsx</code>, <code>src/Layout.tsx</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T047" data-task="T047" checked><div><span class="ordinal">T047</span> [US1] Remove the top strip, all three visibility buttons, obsolete desktop collapse state and unused styles. Retain the title and workflow rows, keyboard and pointer resizing, and independent scrolling (FR-002, FR-025) — <code>src/Layout.tsx</code>, <code>src/style.css</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T048" data-task="T048" checked><div><span class="ordinal">T048</span> [US1] Keep the footer outside the scrolling lists. Provide Menu on phones, restore focus after dismissal and preserve the compact Chat and Documents switches, reading position and drafts (FR-008, FR-026) — <code>src/Layout.tsx</code>, <code>src/Sidebar.tsx</code>, <code>src/main.tsx</code>, <code>src/style.css</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T049" data-task="T049" checked><div><span class="ordinal">T049</span> [US1, US2] Check all five dialogs, the single Settings path, empty workspace, focus restoration, absence of shortcuts and toggles, and return to a draft in both themes (SC-014) — <code>tests/foundation.test.mjs</code>, <code>tests/pinned-thread.test.mjs</code>, <code>tests/release-matrix.test.mjs</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T050" data-task="T050" checked><div><span class="ordinal">T050</span> [US1] Verify long lists and footer positions, phone menu dismissal, pane switching, desktop resizing and stable startup from 390 to 1600 pixels. Update visual references after review (SC-005, SC-010, SC-011, SC-013, SC-015) — <code>tests/foundation.test.mjs</code>, <code>tests/pinned-thread.test.mjs</code>, <code>tests/visual-workspace.test.mjs</code></div></div></section>
+<section class="unit" data-target="phase-17-tasks-preview-without-chat-buttons"><div class="kicker">Phase 17</div><h2>Tasks preview without chat buttons</h2>
+<p class="subtle"><b>Checkpoint</b> This supersedes the discussion buttons in T029. Clicking task text leaves the file, active chat and draft unchanged. Toggling a checkbox saves completion and refreshes progress. (FR-016, FR-018, SC-010, SC-011)</p>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T051" data-task="T051" checked><div><span class="ordinal">T051</span> [US1] Keep clickable green checkboxes, remove row chat actions and expose task selection in chat — <code>src/document-reader.ts</code>, <code>src/DocumentReview.tsx</code>, <code>src/style.css</code>, <code>src/AgentChat.tsx</code>, <code>src/task-threads.ts</code></div></div>
+<div class="task"><input class="cursor-interaction" type="checkbox" aria-label="T052" data-task="T052" checked><div><span class="ordinal">T052</span> [US1] Verify green checkboxes, saved progress, draft retention and chat navigation on desktop and phone — <code>tests/pinned-thread.test.mjs</code></div></div></section>
+<section class="unit" data-target="dependencies"><div class="kicker">Execution order</div><h2>Dependencies</h2>
+<p>Complete the foundation before US1. Use US1 as the first working slice. Verify US2 against its own acceptance scenarios before running the combined regression checks. <button type="button" class="text-link cursor-interaction" data-file="plan.md" data-anchor="technical-context">Plan and upstream dependencies</button>.</p>
+<p>Phase 16 follows the T044 review decision. T045–T048 keep every tool reachable as the top strip is removed. T049 and T050 verify the combined change.</p></section>
+</article>
+</template>
+<script>
+(()=>{
+  const root=document.getElementById('sm-story-concepts')
+  const stories=[
+    {"title":"Navigate across panes","priority":"P1","goal":"As a developer, I want to keep my place while checking Git, workflows, skills or settings.","reason":"The main work loop depends on the conversation and file staying together.","test":"Open a long file, type a reply and resize the panes by keyboard. Open Git and Settings from the sidebar in turn. Dismiss each dialog and check the same file, reading position and draft. Repeat using the phone menu.","cases":[["Return to the same workspace","a selected feature and document","I open and dismiss a tool","my workspace stays in place and focus returns to the launcher."],["Switch between chat and documents","a narrow screen","I switch from chat to documents and back","the composer and document actions remain reachable."],["Choose a project","several projects","I open the project dropdown","I can see the active project and framework, switch projects or register another project. Escape closes the dropdown without changing my selection."],["Keep shared features in sync","a feature assigned to two components","I expand both folders","both rows show the same selection and status. Filtering or collapsing folders leaves the active conversation and document intact."],["Open a review without losing a draft","a feature chat with an unsent draft","I switch to Reviews","I see reviews for that feature and its linked documents. Opening a review reveals the document. Returning to Chats preserves the draft and conversation."],["Make room for chats and reviews","many expanded features","I scroll to the last feature","the Chats and Reviews tabs and their list remain visible. Collapsing or filtering folders frees space for more chats or reviews."],["Keep the latest reply visible","a suggested workflow step or document review","I scroll to the latest reply","the action stays at the right of the workflow row and the latest turn ends above the composer."],["Preserve the reading position","a long chat","I expand the stage choices","the last line stays visible if I was at the bottom. If I was reading earlier messages, I keep my place."],["Keep an unsent message","an unsent draft","I inspect a stage or open and close the narrow stage picker","the draft stays unchanged."],["Prepare a workflow step","an available stage","I select its preparation action","the request appears in the composer for editing before submission. I can inspect other stages and revisit completed ones from the same row."],["Mark a feature complete","an open feature","I click the status in its header or use the keyboard to choose Complete","the header shows Complete and each sidebar row for that feature shows a green checkmark. My conversation, document and drafts stay open."],["Change a completed feature’s status","a completed feature","I choose another status","the header, sidebar and Feature details reflect the change. Cancelling the selection or a failed save leaves the saved status intact."],["Name a new conversation","a project or feature","I choose New conversation in Chats or New chat in Manage conversations","a blank row appears at the top of that chat list. I can type a name immediately without clicking again or leaving the sidebar."],["Open the named conversation","a focused new chat row","I type a name and press Enter","the workspace opens one new conversation with that name in the current scope. Escape cancels naming and leaves my previous conversation and message draft intact."],["Read a specification","a project or feature","I switch documents or open a review from the sidebar","I see Quiet reader without a view switcher. On a wide pane the file tabs share the header. On narrow panes they move below it."],["Check off a task","a task list","I read a phase or check a task","I can see its heading, priority when present, and updated completion count. Source notes remain available on demand."],["Comment on a passage","a passage in the preview","I select text and choose Comment on selection","the dialog quotes the original passage. Closing the dialog preserves my reading position. Closing the file editor with unsaved changes leaves the saved preview visible and the draft available to resume."],["Start a task discussion","a numbered task in the selected Spec Kit feature","I open its discussion from chat","the highlighted row and the collapsible excerpt above the messages share a blue tint. On wide screens, the discussion opens on the left and the document stays on the right. Choosing the excerpt's file link returns me to that row."],["Keep replies across conversations","an unsent reply","I use the task picker, arrow buttons or Chats list to switch conversations and return","my draft is still there. Clicking task text, checking a task or following a document link does not open a discussion."],["Reopen a task discussion","an open task discussion","I browse another file or reload the workspace","the thread remains associated with the same task ID. If that ID disappears or becomes ambiguous, I can still read the history and keep my draft."],["Switch from General to a task","a feature with numbered tasks","I switch from General to a task discussion","the title and workflow stay in two compact rows. The recommendation at the right end of the steps follows the active conversation."],["Restore the workspace on load","a saved workspace","I reload or switch projects","I see the compact workspace from its first render. The position and size of the panes stay the same while the app discovers the framework and documents."],["Reach tools from the sidebar","a project with long feature and chat lists","I scroll either list","the setup status and all five tool buttons stay at the bottom left. Workflows, Skills and Git each open in a dialog like Framework &amp; dependencies. Closing the dialog returns to the workspace without a Workspace shortcut."],["Open project and app settings","an open project","I choose Settings","I can reach both project configuration and app preferences from that one destination. Framework &amp; dependencies still opens setup, and closing it returns me to the same page."],["Resize the desktop workspace","the desktop workspace","I open a project or feature","the title and workflow rows sit above chat and documents without a separate navigation strip or panel visibility buttons. I can still resize the sidebar and the chat split."],["Return from a phone menu","a phone","I open Menu and dismiss a tool","focus returns to its button in the open menu. Closing the menu restores the previous pane, conversation, file and draft."]]},
+    {"title":"Personalize future sessions","priority":"P2","goal":"As a frequent user, I want familiar colors and defaults each time I return.","reason":"Preferences remove repeated setup and keep the interface readable.","test":"Save each appearance in Settings, open a conversation and document, then reload. Compare the workspace with the palette below. Change the default agent and compare the registration form with an existing project's settings.","cases":[["Restore the saved theme","a saved appearance","I reopen the application","Dark uses VS Code Dark Modern and Light uses VS Code Light Modern without requiring me to save again."],["Keep project agent settings","a changed default agent","I open registration","the new default is offered without altering existing projects."],["Apply a theme immediately","an open workspace","I save the other appearance","the new colors apply immediately to navigation, chat, documents, dialogs and settings. The selected feature and document stay the same."]]}
+  ]
+  const paths={
+    done:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+    partial:'<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/>',
+    file:'<path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM13 2v7h7M8 13h8M8 17h6M8 9h1"/>',
+    down:'<path d="m6 9 6 6 6-6"/>',
+    prev:'<path d="m15 6-6 6 6 6"/>',
+    next:'<path d="m9 6 6 6-6 6"/>'
+  }
+  const icon=k=>`<svg class="${k==='down'?'chev':''}" viewBox="0 0 24 24" aria-hidden="true">${paths[k]}</svg>`
+  const pad=n=>String(n+1).padStart(2,'0')
+  const priority=i=>`<span class="priority" aria-label="Priority ${stories[i].priority}">${stories[i].priority}</span>`
+  const id=i=>`<span class="identity">US-${pad(i)}</span>`
+  const heading=i=>`<div class="kicker">User story ${i+1}</div><h2>${stories[i].title} ${priority(i)}</h2>`
+  const info=s=>`<p><b>Goal</b> ${s.goal}</p>
+    <p class="subtle"><b>Why this priority</b> ${s.reason}</p>
+    <p class="subtle"><b>Independent test</b> ${s.test}</p>`
+  const steps=scenario=>`<dl class="steps">${['Given','When','Then'].map((label,j)=>`<div class="step"><dt>${label}</dt><dd>${scenario[j+1]}</dd></div>`).join('')}</dl>`
+  const pages=document.getElementById('sm-reader-pages')
+  const files=['spec.md','plan.md','tasks.md']
+  const views=[]
+  const save=()=>window.openai?.setWidgetState?.({privateContent:{storyPanels:views.map(v=>v.state)}})?.catch(()=>{})
+  root.querySelectorAll('.us-pane').forEach((pane,n)=>{
+    const state={file:0,unchecked:[],story:0,open:[false,false],selected:[0,0],expanded:[[],[]]}
+    const stacked=pane.classList.contains('stacked')
+    const focus=pane.classList.contains('focus')
+    const settings={size:14,gap:24}
+    const prefix='qr-story-'+n+'-'
+    pane.innerHTML=`<div class="frame">
+      <nav class="files" aria-label="Feature documents">${icon('file')}
+        ${['Specification','Plan','Tasks'].map((label,i)=>`<button type="button" class="cursor-interaction" data-file="${files[i]}" aria-pressed="${i===0}">${label}</button>`).join('')}
+      </nav>
+      <div class="stream" role="region" aria-label="Rendered document"></div>
+    </div>`
+    const scroll=pane.querySelector('.stream')
+    scroll.append(pages.content.cloneNode(true))
+    const mount=scroll.querySelector('.content')
+    const documents=Array.from(scroll.querySelectorAll('.page'))
+    const tabs=Array.from(pane.querySelectorAll('.files button'))
+    const tasks=Array.from(scroll.querySelectorAll('input[data-task]'))
+    const offsets=files.map(()=>0)
+    function progress(){
+      const completed=tasks.length-state.unchecked.length
+      const status=pane.querySelector('.progress-copy')
+      const done=completed===tasks.length
+      status.classList.toggle('done',done)
+      status.innerHTML=icon(done?'done':'partial')+completed+' of '+tasks.length+' tasks complete'+
+        `<span class="meter" aria-hidden="true"><i style="width:${100*completed/tasks.length}%"></i></span>`
+    }
+    function openFile(index,anchor){
+      if(index<0||index>=files.length)return
+      offsets[state.file]=scroll.scrollTop
+      state.file=index
+      tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',String(i===index)))
+      documents.forEach((doc,i)=>doc.hidden=i!==index)
+      const target=anchor&&Array.from(documents[index].querySelectorAll('[data-target]')).find(el=>el.dataset.target===anchor)
+      if(target){
+        if(target.tagName==='DETAILS')target.open=true
+        scroll.scrollTop+=target.getBoundingClientRect().top-scroll.getBoundingClientRect().top-16
+      }else scroll.scrollTop=offsets[index]
+    }
+    pane.addEventListener('click',e=>{
+      const tab=e.target.closest('button[data-file]')
+      if(!tab)return
+      const index=tab.dataset.file?files.indexOf(tab.dataset.file):state.file
+      openFile(index,tab.dataset.anchor)
+      if(tab.classList.contains('text-link'))tabs[index].focus({preventScroll:true})
+      save()
+    })
+    scroll.addEventListener('change',e=>{
+      if(!e.target.matches('input[data-task]'))return
+      state.unchecked=tasks.filter(t=>!t.checked).map(t=>t.dataset.task)
+      progress()
+      save()
+    })
+    progress()
+    function scenarioList(i){
+      return `<ol class="cases">${stories[i].cases.map((sc,j)=>{
+        const target=prefix+i+'-'+j
+        const shown=state.expanded[i].includes(j)
+        return `<li><button type="button" class="case-link" data-row="${j}" data-owner="${i}" aria-expanded="${shown}" aria-controls="${target}">
+          <span class="ordinal">${pad(j)}</span>${sc[0]}${icon('down')}</button>
+          <div id="${target}" ${shown?'':'hidden'}>${steps(sc)}</div></li>`
+      }).join('')}</ol>`
+    }
+    function panel(s,i){
+      const target=prefix+'cases-'+i
+      return `<article class="story">
+        ${heading(i)}
+        <div class="copy">${info(s)}</div>
+        <button type="button" class="expand" data-story="${i}" aria-controls="${target}" aria-expanded="${state.open[i]}">
+          ${icon('down')}Acceptance scenarios <span class="number">${s.cases.length}</span></button>
+        <div id="${target}" ${state.open[i]?'':'hidden'}>${scenarioList(i)}</div>
+      </article>`
+    }
+    function switcher(side){
+      return `<nav aria-label="Choose a story" class="${side?'':'switch'}">${stories.map((s,i)=>`<button type="button" data-pick="${i}" aria-pressed="${state.story===i}">
+        ${side?`<span class="nav-label">US-${pad(i)} ${priority(i)}${state.story===i?'<span class="active-dot"></span>':''}</span>`:id(i)}
+        <span>${s.title}</span></button>`).join('')}</nav>`
+    }
+    function focused(i){
+      const s=stories[i], j=state.selected[i], sc=s.cases[j]
+      return `${switcher(false)}
+        <article class="story">
+          ${heading(i)}
+          ${info(s)}
+          <div class="focus-cases">
+            <div class="paging"><h4>Acceptance scenarios</h4>
+              <div class="stepper"><span>${j+1} of ${s.cases.length}</span>
+                <button type="button" aria-label="Previous scenario" data-move="-1" ${j===0?'disabled':''}>${icon('prev')}</button>
+                <button type="button" aria-label="Next scenario" data-move="1" ${j===s.cases.length-1?'disabled':''}>${icon('next')}</button>
+              </div>
+            </div>
+            <div class="scenario">
+              <label class="jump"><span>${sc[0]}</span>${icon('down')}<select aria-label="Jump to scenario">
+                ${s.cases.map((scenario,k)=>`<option value="${k}" ${j===k?'selected':''}>${pad(k)} · ${scenario[0]}</option>`).join('')}
+              </select></label>
+              <div aria-live="polite">${steps(sc)}</div>
+            </div>
+          </div>
+        </article>`
+    }
+    function indexed(i){
+      const s=stories[i]
+      return `<div class="split"><div class="sidenav">${switcher(true)}</div>
+        <article class="copy">${heading(i)}${info(s)}
+          <div class="case-heading"><h4>Acceptance scenarios</h4><span class="number">${s.cases.length}</span></div>
+          ${scenarioList(i)}
+        </article></div>`
+    }
+    function render(){
+      mount.innerHTML=stacked?stories.map(panel).join(''):focus?focused(state.story):indexed(state.story)
+      for(const el of mount.querySelectorAll('button, select'))el.classList.add('cursor-interaction')
+    }
+    function look(){
+      pane.style.setProperty('--size',settings.size+'px')
+      pane.style.setProperty('--gap',settings.gap+'px')
+    }
+    function reveal(button){
+      const content=button.nextElementSibling
+      const pos=button.getBoundingClientRect(), viewport=scroll.getBoundingClientRect()
+      const amount=content.getBoundingClientRect().bottom-viewport.bottom+12
+      if(amount>0)scroll.scrollTop+=Math.max(0,Math.min(amount,pos.top-viewport.top-10))
+    }
+    function choose(j,control){
+      const i=state.story
+      if(!stories[i].cases[j])return
+      state.selected[i]=j
+      render()
+      const target=mount.querySelector(control)
+      const active=target.disabled?mount.querySelector('select'):target
+      active.focus({preventScroll:true})
+      const viewport=scroll.getBoundingClientRect(), pos=mount.querySelector('.focus-cases').getBoundingClientRect()
+      if(pos.bottom>viewport.bottom)scroll.scrollTop+=Math.max(0,Math.min(pos.bottom-viewport.bottom+12,pos.top-viewport.top))
+      save()
+    }
+    mount.addEventListener('change',e=>{
+      if(e.target.matches('select'))choose(Number(e.target.value),'select')
+    })
+    mount.addEventListener('click',e=>{
+      const btn=e.target.closest('button')
+      if(!btn)return
+      const data=btn.dataset
+      if('pick' in data){
+        state.story=Number(data.pick)
+        render()
+        scroll.scrollTop+=mount.getBoundingClientRect().top-scroll.getBoundingClientRect().top-12
+        mount.querySelector('[data-pick="'+data.pick+'"]').focus({preventScroll:true})
+      }else if('move' in data){
+        choose(state.selected[state.story]+Number(data.move),'[data-move="'+data.move+'"]')
+        return
+      }else{
+        const open=btn.getAttribute('aria-expanded')!=='true'
+        btn.setAttribute('aria-expanded',String(open))
+        btn.nextElementSibling.hidden=!open
+        if('story' in data){
+          const i=Number(data.story)
+          state.open[i]=open
+          if(open){
+            const first=btn.nextElementSibling.querySelector('.case-link')
+            if(!state.expanded[i].length){
+              first.setAttribute('aria-expanded','true')
+              first.nextElementSibling.hidden=false
+              state.expanded[i]=[0]
+            }
+            const viewport=scroll.getBoundingClientRect()
+            const delta=first.nextElementSibling.getBoundingClientRect().bottom-viewport.bottom+16
+            if(delta>0)scroll.scrollTop+=Math.min(delta,Math.max(0,btn.getBoundingClientRect().top-viewport.top-10))
+          }
+        }else if('row' in data){
+          const i=Number(data.owner), j=Number(data.row)
+          state.expanded[i]=open?[...state.expanded[i],j]:state.expanded[i].filter(k=>k!==j)
+          if(open)reveal(btn)
+        }
+      }
+      save()
+    })
+    function restore(value){
+      if(!value||!Number.isInteger(value.story)||!stories[value.story])return
+      state.story=value.story
+      state.unchecked=tasks.filter(t=>Array.isArray(value.unchecked)&&value.unchecked.includes(t.dataset.task)).map(t=>t.dataset.task)
+      tasks.forEach(t=>t.checked=!state.unchecked.includes(t.dataset.task))
+      progress()
+      if(Number.isInteger(value.file))openFile(value.file)
+      stories.forEach((s,i)=>{
+        state.open[i]=value.open?.[i]===true
+        const j=value.selected?.[i]
+        state.selected[i]=Number.isInteger(j)&&s.cases[j]?j:0
+        const rows=value.expanded?.[i]
+        state.expanded[i]=Array.isArray(rows)?rows.filter(k=>Number.isInteger(k)&&s.cases[k]):[]
+      })
+      render()
+    }
+    views.push({state,restore})
+    render()
+    look()
+    if(globalThis.Tweak){
+      const tweak=new Tweak({container:pane,onChange:look})
+      tweak.addSlider(settings,'size',{label:'Document text',min:13,max:17,step:1,unit:'px'})
+      tweak.addSlider(settings,'gap',{label:'Section spacing',min:16,max:36,unit:'px'})
+    }
+  })
+  function apply(saved){
+    const data=saved?.privateContent?.storyPanels
+    if(Array.isArray(data))views.forEach((v,i)=>v.restore(data[i]))
+  }
+  apply(window.openai?.widgetState)
+  window.addEventListener('openai:set_globals',e=>apply(e.detail?.globals?.widgetState))
+  if(window.top===window&&!window.openai&&!globalThis.Tweak){
+    document.documentElement.style.colorScheme='light dark'
+    document.title='Specification, plan and tasks · Quiet reader'
+    document.body.style.cssText='background:light-dark(#f1f2f4,#121212);margin:0;padding:0 0 32px'
+    root.querySelectorAll('[data-variant]').forEach(section=>{
+      section.hidden=false
+      const h=document.createElement('h2')
+      h.textContent=section.dataset.variant
+      h.style.cssText='margin:22px 16px 10px;font:600 16px system-ui'
+      section.prepend(h)
+    })
+  }
+})()
+</script>

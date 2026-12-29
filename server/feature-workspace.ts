@@ -1,4 +1,5 @@
 import { discoverWorkspace, inspectFeature } from './frameworks.ts'
+import { componentIndex } from '../shared/components.ts'
 import { frameworkCommand } from './framework-cli.ts'
 import { configurationPlan } from './framework-setup.ts'
 import type { ToolPaths } from '../shared/environment.ts'
@@ -6,8 +7,9 @@ import { findTool } from './environment.ts'
 import { localExecution } from './execution.ts'
 import { checkNewDocument, readDocument, RequestError } from './repository.ts'
 import type { WorkspaceStore } from './store.ts'
-import type { Feature, NativeFramework } from '../shared/workspace.ts'
+import { featureStatuses, type Feature, type FeatureStatus, type NativeFramework } from '../shared/workspace.ts'
 import { sections } from '../shared/specification.ts'
+import { taskFileFor, taskLinks } from '../shared/task-threads.ts'
 import { inheritedContracts, requiredDocument, specddInstructions } from './stages.ts'
 import { attachGuidance, evaluate } from './workflows.ts'
 import { refreshStageCatalog } from './skill-inventory.ts'
@@ -24,8 +26,11 @@ export async function projectWorkspace(store: WorkspaceStore, id: string) {
   ])
   await refreshStageCatalog(store,id)
   if (store.project(id).agent !== agent) throw new RequestError(409, 'Project agent changed. Refresh the workspace.')
-  const reviews = store.transaction(() => {
-    const states: Record<string,string> = Object.create(null)
+  const { reviews, unresolved } = store.transaction(() => {
+    const reviews: Record<string,string> = Object.create(null)
+    const unresolved: Record<string,number> = Object.create(null)
+    const summary = store.db.prepare(`SELECT status, open_comments FROM document_reviews
+      LEFT JOIN workflow_reviews USING (project, document) WHERE project=? AND document=?`)
     for (const row of store.db.prepare("SELECT document FROM document_reviews WHERE project=? AND status!='Draft'").all(id)) {
       const file = String(row.document)
       let disk
@@ -36,17 +41,22 @@ export async function projectWorkspace(store: WorkspaceStore, id: string) {
         continue
       }
       observeDocument(store, [id,file], disk)
-      states[file] = String(store.db.prepare('SELECT status FROM document_reviews WHERE project=? AND document=?').get(id,file)!.status)
+      const review = summary.get(id, file)!
+      reviews[file] = String(review.status)
+      if (review.open_comments) unresolved[file] = Number(review.open_comments)
     }
     store.syncFeatures(id, workspace.frameworks, branch || '', completed)
     for (const fw of workspace.frameworks) attachGuidance(store, id, fw)
     store.ensureDefaults(id, ['', ...workspace.frameworks.flatMap(f => f.features.map(feature => feature.key))], agent)
-    return states
+    return { reviews, unresolved }
   })
   const preferred = String(project.framework || '')
   const frameworkReady = preferred ? configurationPlan(root, agent, preferred, workspace.frameworks).ready : null
   if (preferred) workspace.frameworks.sort((a, b) => Number(b.name === preferred) - Number(a.name === preferred))
-  return { ...workspace, branch: branch || '', frameworkReady, reviews }
+  // The project lock allows one running turn. Its chat can be outside the open conversation.
+  const running = store.db.prepare(`SELECT c.scope FROM turns t JOIN chats c ON c.id=t.chat AND c.project=t.project
+    WHERE t.project=? AND t.status='running' AND c.scope<>''`).get(id)
+  return { ...workspace, branch: branch || '', frameworkReady, reviews, unresolved, runningFeature: running && String(running.scope) }
 }
 
 const bootstrapContext = 'Read .specdd/bootstrap.md, enabled plugin instructions, bootstrap.project.md and bootstrap.local.md when present, in native order. Resolve inherited constraints and nearest write authority before editing.'
@@ -81,7 +91,14 @@ export async function documentContext(root: string, fw: NativeFramework, feature
 }
 
 export type ActionRequest = { framework: string; id: string; name?: string; target?: string; workflow?: string; expectedWorkflow?: string; origin?: string }
-export async function prepareTurn(store: WorkspaceStore, project: string, scope: string, prompt: string, selected?: ActionRequest, genericSkill = false) {
+export function discussionTask(root: string, feature: Feature | undefined, id: unknown) {
+  const file = taskFileFor(feature)
+  const task = file && taskLinks(readDocument(root, file).content).find(item => item.id === id)
+  if (!task) throw new RequestError(409, 'The task is missing or its ID is ambiguous. Check the saved task list.')
+  return { ...task, file }
+}
+
+export async function prepareTurn(store: WorkspaceStore, project: string, scope: string, prompt: string, selected?: ActionRequest, genericSkill = false, taskId?: string) {
   const createRequest = /^(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:create|start|add)\s+(?:a\s+|an\s+)?(?:new\s+)?feature\b[\s:-]*/i
   const naturalCreate = !genericSkill && !scope && createRequest.test(prompt.trimStart())
   const token = prompt.trim().split(/\s+/, 1)[0]
@@ -106,7 +123,11 @@ export async function prepareTurn(store: WorkspaceStore, project: string, scope:
   if (scope && !feature) throw new RequestError(409, 'Select a feature belonging to this framework.')
   const details = () => store.db.prepare('SELECT details FROM native_features WHERE project=? AND scope=?').get(project, scope)?.details
   const initialDetails = feature && details()
-  const context = feature ? await documentContext(String(row.root), fw, feature, files, store.toolPaths()) : fw.projectDocuments.join('\n')
+  let context = feature ? await documentContext(String(row.root), fw, feature, files, store.toolPaths()) : fw.projectDocuments.join('\n')
+  if (taskId) {
+    const task = discussionTask(String(row.root), feature, taskId)
+    context += '\nPinned task in ' + task.file + ' (line ' + (task.line + 1) + '): ' + task.id + ' ' + task.text
+  }
   const origin = selected?.origin ? fw.features.find(f => f.key === selected.origin) : undefined
   if (selected?.origin && (!origin || scope || !selected.workflow)) throw new RequestError(409, 'Prepare the project stage from its feature again.')
   const boundFeature = origin ?? feature
@@ -134,7 +155,7 @@ export async function prepareTurn(store: WorkspaceStore, project: string, scope:
     if (!guided.prompt) throw new RequestError(409, guided.reason)
     if ((guided.scope === 'feature') !== !!scope) throw new RequestError(409, 'Choose the ' + guided.scope + ' conversation for this stage.')
     if (guided.manual || guided.instruction) {
-      if (!guided.manual && !guided.readOnly && !row.writable) throw new RequestError(409, 'Enable workspace edits in Project settings for this stage.')
+      if (!guided.manual && !guided.readOnly && !row.writable) throw new RequestError(409, 'Enable workspace edits in Settings for this stage.')
       return { context: [context, !feature && fw.name === 'SpecDD' && bootstrapContext, !custom && guided.instruction,
         'Execute only this requested stage.'].filter(Boolean).join('\n'), stage: guided.id, manual: guided.manual,
         readOnly: guided.manual || !!guided.readOnly, workflow, bindingScope: boundFeature?.key ?? '', inputs: guided.inputs,
@@ -147,7 +168,7 @@ export async function prepareTurn(store: WorkspaceStore, project: string, scope:
     return { context, stage: '', readOnly: false }
   }
   if ((action.scope === 'feature') !== !!feature) throw new RequestError(409, 'Choose the ' + (action.scope === 'feature' ? 'feature' : 'project') + ' conversation for this action.')
-  if (action.writes && !row.writable) throw new RequestError(409, 'Enable workspace edits in Project settings to run ' + action.invocation + '.')
+  if (action.writes && !row.writable) throw new RequestError(409, 'Enable workspace edits in Settings to run ' + action.invocation + '.')
   const docs = [...fw.projectDocuments, ...(feature?.documents ?? []), ...(feature?.linked ?? [])]
   const missing = action.requires.filter(name => {
     const document = requiredDocument(name, docs, feature?.key.startsWith('speckit:') ? feature.key.slice(8) : undefined)
@@ -177,17 +198,64 @@ export async function prepareTurn(store: WorkspaceStore, project: string, scope:
     refreshInputs: ['refine','clarify','implement','converge','update'].includes(action.id) }
 }
 
+function normalizeComponents(features: Feature[], components: unknown) {
+  if (!Array.isArray(components) || components.length > 24 || components.some(value =>
+    typeof value !== 'string' || !value.trim() || value.trim().length > 48 || /[,\u0000-\u001f\u007f]/.test(value)))
+    throw new RequestError(400, 'Use up to 24 component names of 1 to 48 characters each, without commas or control characters.')
+  const known = componentIndex(features)
+  const selected = new Map<string, string>()
+  for (const value of components) {
+    const label = value.trim(), key = label.toLowerCase()
+    if (!selected.has(key)) selected.set(key, known.get(key)?.name ?? label)
+  }
+  return [...selected.values()]
+}
+
+export async function assignComponent(store: WorkspaceStore, project: string, input: Record<string, unknown>) {
+  if (typeof input.assigned !== 'boolean') throw new RequestError(400, 'Choose whether to assign this component.')
+  const workspace = await projectWorkspace(store, project)
+  const features = workspace.frameworks.flatMap(f => f.features)
+  const feature = features.find(item => item.key === input.key)
+  if (!feature) throw new RequestError(404, 'Unknown feature.')
+  const [name] = normalizeComponents(features, [input.component])
+  const current = feature.components ?? []
+  const components = input.assigned ? [...new Set([...current, name])] : current.filter(value => value !== name)
+  if (components.length > 24) throw new RequestError(400, 'A feature can have up to 24 components.')
+  store.transaction(() => store.saveFeatureComponents(project, feature.key, components))
+  return { components }
+}
+
+function isFeatureStatus(value: unknown): value is FeatureStatus {
+  return featureStatuses.some(status => status === value)
+}
+
+export async function updateFeatureStatus(store: WorkspaceStore, project: string, input: Record<string, unknown>) {
+  const { key, review } = input
+  if (!isFeatureStatus(review) || Object.keys(input).some(field => field !== 'key' && field !== 'review'))
+    throw new RequestError(400, 'Choose a valid feature status without changing other details.')
+  const workspace = await projectWorkspace(store, project)
+  const feature = workspace.frameworks.flatMap(f => f.features).find(item => item.key === key)
+  if (!feature) throw new RequestError(404, 'Unknown feature.')
+  store.transaction(() => store.saveFeatureStatus(project, feature.key, review))
+  return { review }
+}
+
 export async function editFeature(store: WorkspaceStore, project: string, input: Record<string, unknown>) {
   const workspace = await projectWorkspace(store, project)
   const framework = workspace.frameworks.find(f => f.features.some(x => x.key === input.key))
   if (!framework) throw new RequestError(404, 'Unknown feature.')
-  const { name, description, branch, review, stage, linked } = input
+  const feature = framework.features.find(item => item.key === input.key)!
+  const { name, description, branch, review, stage, linked, components = feature.components ?? [] } = input
+  const selected = normalizeComponents(workspace.frameworks.flatMap(f => f.features), components)
   if (typeof name !== 'string' || !name.trim() || name.length > 160 || typeof description !== 'string' || description.length > 32000 ||
       typeof branch !== 'string' || branch.length > 240 || typeof stage !== 'string' || (stage && !framework.actions.some(a => a.id === stage) &&
-        !framework.features.find(f => f.key === input.key)?.guidance?.stages.some(s => s.id === stage)) ||
-      !['Draft','Under review','Changes requested','Needs re-review'].includes(String(review)) ||
+        !feature.guidance?.stages.some(s => s.id === stage)) ||
+      !isFeatureStatus(review) ||
       !Array.isArray(linked) || linked.length > 100 || linked.some(p => typeof p !== 'string' || !workspace.files.includes(p) || !p.endsWith('.sdd') || p.startsWith('.specdd/')) ||
       (linked.length && framework.name !== 'SpecDD')) throw new RequestError(400, 'Check the feature details and linked specifications.')
-  store.transaction(() => store.saveFeature(project, String(input.key), { name: name.trim(), description, branch, stage, review: String(review), linked: [...new Set(linked)] }))
+  store.transaction(() => store.saveFeature(project, feature.key, {
+    name: name.trim(), description, branch, stage, review, linked: [...new Set(linked)],
+    components: selected,
+  }))
   return {}
 }

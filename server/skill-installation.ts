@@ -32,7 +32,7 @@ export class SkillInstaller {
     const revision = revisionFor(store, pkg.id, input.revision)
     const assignment = data.assignments.find(a => a.project === project.id && a.packageId === pkg.id)
     if (input.action === 'install' && assignment?.pinned && assignment.revision !== revision.id) conflict('Unpin this assignment before changing its revision.')
-    if (input.scope === 'project' && !project.writable) conflict('Enable workspace edits in Project settings.')
+    if (input.scope === 'project' && !project.writable) conflict('Enable workspace edits in Settings.')
     const { base, relative } = skillsAdapter(agent).location(root, input.scope)
     const location = relative + '/' + revision.name
     const dest = checkedPath(base, location, true)

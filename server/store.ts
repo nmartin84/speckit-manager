@@ -6,7 +6,7 @@ import type { ChatImage } from './chat-images.ts'
 import { inspectFeature } from './frameworks.ts'
 import { validateToolPaths } from './environment.ts'
 import type { ToolPaths } from '../shared/environment.ts'
-import type { Feature, ModelChoice, NativeFramework, Selection, TurnEvent } from '../shared/workspace.ts'
+import type { Feature, FeatureStatus, FollowUp, ModelChoice, NativeFramework, Selection, TurnEvent } from '../shared/workspace.ts'
 
 function processAlive(value: unknown) {
   const pid = Number(value)
@@ -129,8 +129,9 @@ export class WorkspaceStore {
         document_history: { approved: 'TEXT' },
         framework_setup: { worker_pid: 'INTEGER' },
         projects: { model: "TEXT DEFAULT ''", effort: "TEXT DEFAULT ''", writable: 'INTEGER DEFAULT 0', framework: "TEXT NOT NULL DEFAULT ''" },
-        chats: { archived: 'INTEGER DEFAULT 0', stage: "TEXT DEFAULT ''", initial: 'INTEGER DEFAULT 0' },
-        turns: { worker_pid: 'INTEGER', started_at: 'TEXT', model: "TEXT DEFAULT ''", effort: "TEXT DEFAULT ''", stage: "TEXT DEFAULT ''", mode: "TEXT DEFAULT ''", events: "TEXT DEFAULT '[]'", workflow: "TEXT NOT NULL DEFAULT ''", stage_inputs: "TEXT NOT NULL DEFAULT ''" },
+        chats: { archived: 'INTEGER DEFAULT 0', stage: "TEXT DEFAULT ''", initial: 'INTEGER DEFAULT 0', task_id: 'TEXT' },
+        turns: { worker_pid: 'INTEGER', started_at: 'TEXT', model: "TEXT DEFAULT ''", effort: "TEXT DEFAULT ''", stage: "TEXT DEFAULT ''", mode: "TEXT DEFAULT ''", events: "TEXT DEFAULT '[]'", workflow: "TEXT NOT NULL DEFAULT ''", stage_inputs: "TEXT NOT NULL DEFAULT ''", deleted_workflow_label: 'TEXT',
+          follow_ups: "TEXT NOT NULL DEFAULT '[]'" },
       }
       for (const [table, fields] of Object.entries(columns)) {
         const existing = this.db.prepare('PRAGMA table_info(' + table + ')').all().map(c => c.name)
@@ -138,6 +139,7 @@ export class WorkspaceStore {
           if (!existing.includes(name)) this.db.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + name + ' ' + definition)
       }
       this.db.exec('CREATE UNIQUE INDEX IF NOT EXISTS initial_chat ON chats(project,scope,agent) WHERE initial=1')
+      this.db.exec('CREATE UNIQUE INDEX IF NOT EXISTS task_chat ON chats(project,scope,agent,task_id) WHERE task_id IS NOT NULL AND archived=0')
     })
     for (const { owner } of this.db.prepare("SELECT DISTINCT owner FROM turns WHERE status='running'").all()) {
       if (!processAlive(owner))
@@ -232,15 +234,30 @@ export class WorkspaceStore {
       f.review = details.review || 'Draft'
       f.stage = details.stage ?? f.stage ?? ''
       f.linked = details.linked || []
+      f.components = details.components ?? []
       inspectFeature(root, f, fw.name === 'SpecDD')
       const snapshot = JSON.stringify({ ...f, workflow: fw.name, version: fw.workflowVersion })
       if (row?.snapshot !== snapshot) save.run(project, f.key, snapshot)
     }
   }
 
-  saveFeature(project: string, scope: string, details: Pick<Feature, 'name'|'description'|'branch'|'review'|'stage'|'linked'>) {
+  saveFeature(project: string, scope: string, details: Pick<Feature, 'name'|'description'|'branch'|'review'|'stage'|'linked'|'components'>) {
     this.assertIdle(project)
     const result = this.db.prepare('UPDATE native_features SET details=? WHERE project=? AND scope=?').run(JSON.stringify(details), project, scope)
+    if (!result.changes) throw new RequestError(404, 'Feature no longer exists.')
+  }
+
+  saveFeatureStatus(project: string, scope: string, review: FeatureStatus) {
+    this.assertIdle(project)
+    const result = this.db.prepare("UPDATE native_features SET details=json_set(details,'$.review',?) WHERE project=? AND scope=?")
+      .run(review, project, scope)
+    if (!result.changes) throw new RequestError(404, 'Feature no longer exists.')
+  }
+
+  saveFeatureComponents(project: string, scope: string, components: string[]) {
+    this.assertIdle(project)
+    const result = this.db.prepare("UPDATE native_features SET details=json_set(details,'$.components',json(?)) WHERE project=? AND scope=?")
+      .run(JSON.stringify(components), project, scope)
     if (!result.changes) throw new RequestError(404, 'Feature no longer exists.')
   }
 
@@ -258,7 +275,16 @@ export class WorkspaceStore {
   }
 
   chats(project: string, scope: string, agent: string) {
-    return this.db.prepare('SELECT id,title,scope,agent,archived,stage FROM chats WHERE project=? AND scope=? ORDER BY (agent=?) DESC, archived, rowid').all(project, scope, agent)
+    return this.db.prepare('SELECT id,title,scope,agent,archived,stage,task_id AS taskId FROM chats WHERE project=? AND scope=? ORDER BY (agent=?) DESC, archived, rowid').all(project, scope, agent)
+  }
+
+  taskChat(project: string, scope: string, agent: string, taskId: string) {
+    return this.transaction(() => {
+      this.db.prepare('INSERT OR IGNORE INTO chats(id,project,scope,agent,title,task_id) VALUES(?,?,?,?,?,?)')
+        .run(randomUUID(), project, scope, agent, taskId + ' · Task discussion', taskId)
+      return this.db.prepare('SELECT id,title,scope,agent,archived,stage,task_id AS taskId FROM chats WHERE project=? AND scope=? AND agent=? AND task_id=? AND archived=0')
+        .get(project, scope, agent, taskId)
+    })
   }
 
   createChat(project: string, scope: string, agent: string, title: string) {
@@ -274,6 +300,9 @@ export class WorkspaceStore {
     if (typeof title !== 'string' || !title.trim() || title.length > 120 || typeof stage !== 'string' || stage.length > 120 || typeof archived !== 'boolean')
       throw new RequestError(400, 'Enter a title and optional workflow stage, each up to 120 characters.')
     this.assertIdle(project)
+    if (!archived && this.db.prepare(`SELECT 1 FROM chats a JOIN chats b ON a.project=b.project AND a.scope=b.scope AND a.agent=b.agent
+      AND a.task_id=b.task_id WHERE a.id=? AND b.id<>a.id AND b.archived=0`).get(id))
+      throw new RequestError(409, 'Archive the active discussion for this task before restoring this one.')
     this.db.prepare('UPDATE chats SET title=?,stage=?,archived=? WHERE project=? AND id=?').run(title.trim(), stage.trim(), +archived, project, id)
     return { id, title: title.trim(), stage: stage.trim(), archived: +archived }
   }
@@ -314,9 +343,13 @@ export class WorkspaceStore {
 
   history(chat: string) {
     return this.db.prepare(`SELECT t.id,prompt,reply,status,detail,model,effort,t.stage,mode,events,c.agent,t.workflow,t.started_at AS startedAt,f.scope AS createdScope,
-      (SELECT count(*) FROM turn_images WHERE turn=t.id) AS imageCount
+      t.deleted_workflow_label AS deletedWorkflowLabel, t.follow_ups AS followUps, (SELECT count(*) FROM turn_images WHERE turn=t.id) AS imageCount
       FROM turns t JOIN chats c ON c.id=t.chat LEFT JOIN feature_creations f ON f.turn=t.id WHERE chat=? ORDER BY t.rowid`).all(chat)
-      .map(row => ({ ...row, id: String(row.id), events: JSON.parse(String(row.events)) }))
+      .map(row => {
+        const followUps: FollowUp[] = JSON.parse(String(row.followUps))
+        return { ...row, id: String(row.id), status: String(row.status), events: JSON.parse(String(row.events)), followUps,
+          imageCount: followUps[0]?.imageStart ?? Number(row.imageCount) }
+      })
   }
 
   turnImage(project: string, chat: string, turn: string, position: number) {
@@ -331,11 +364,22 @@ export class WorkspaceStore {
     const id = randomUUID()
     const inserted = this.db.prepare("INSERT INTO turns(id,project,chat,prompt,status,owner,model,effort,stage,mode,started_at) VALUES(?,?,?,?,'running',?,?,?,?,?,?) ON CONFLICT(project) WHERE status='running' DO NOTHING").run(id, project, chat, prompt, process.pid, settings.model, settings.effort, stage, mode, new Date().toISOString())
     if (!inserted.changes) throw new RequestError(409, 'Another conversation is running in this project.')
-    if (images.length) {
-      const insert = this.db.prepare('INSERT INTO turn_images(turn,position,mime,data) VALUES(?,?,?,?)')
-      images.forEach((image, position) => insert.run(id, position, image.mimeType, image.bytes))
-    }
+    this.saveImages(id, images, 0)
     return id
+  }
+
+  private saveImages(id: string, images: ChatImage[], start: number) {
+    if (!images.length) return
+    const insert = this.db.prepare('INSERT INTO turn_images(turn,position,mime,data) VALUES(?,?,?,?)')
+    images.forEach((image, position) => insert.run(id, start + position, image.mimeType, image.bytes))
+  }
+
+  appendFollowUp(id: string, message: FollowUp, images: ChatImage[], reply: string) {
+    this.transaction(() => {
+      this.saveImages(id, images, message.imageStart)
+      this.db.prepare("UPDATE turns SET follow_ups=json_insert(follow_ups, '$[#]', json(?)), reply=? WHERE id=?")
+        .run(JSON.stringify(message), reply, id)
+    })
   }
 
   saveSession(chat: string, session: string) {

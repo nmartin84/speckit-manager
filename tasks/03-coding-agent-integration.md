@@ -11,6 +11,7 @@ Use [project settings and environment discovery](02-environment-and-onboarding.m
 - [ ] Verify an authenticated Claude conversation and native session resumption. The installed CLI currently reports that sign-in is required.
 - [x] Run Codex App Server in the registered project directory with native sign-in, streamed events, explicit thread resumption and a read-only sandbox by default.
 - [x] Implement the Claude Code and Devin CLI adapters. Expose agent capabilities and normalize streaming text, tool and file events, usage, questions, approvals, cancellation and errors where supported. Verify credential handling across adapters.
+- [x] Supply [live agent activity for task 10.6](10-feature-navigation-and-chat.md) from all three adapters. Match action updates by native call ID within the originating turn. Keep current plan steps live only and exclude raw commands, tool arguments and output from saved activity.
 - [x] Connect chat to live Codex turns. Display the project agent, native-default settings and turn status. Support turn-specific cancellation and one active run per project.
 - [x] Let agent turns run without an elapsed-time cutoff, including while waiting for a permission decision or an answer. Use the [chat composer](10-feature-navigation-and-chat.md) to indicate long-running turns.
 - [x] Display selected and agent-reported model and reasoning values. Label unreported values as native defaults. Route answers and approvals to the originating run and enforce workspace write protection for writable runs.

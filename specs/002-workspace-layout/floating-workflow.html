@@ -1,0 +1,393 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<div id="fw-preview" aria-label="Spec Manager workspace">
+<style>
+#fw-preview {
+  --canvas:light-dark(#f6f6f7,#181818); --surface:light-dark(#fff,#202020);
+  --ink:light-dark(#31343a,#e2e3e5); --sub:light-dark(#565e68,#adb6c1);
+  --edge:light-dark(#dedfe1,#343638); --line:light-dark(#cacdd1,#474b50);
+  --blue:light-dark(#005fb8,#56b3ff); --action:light-dark(#005fb8,#0075c9);
+  --wash:light-dark(#edf6ff,#123249); --tint:light-dark(#bfddfc,#24567d);
+  --ok:light-dark(#157336,#5ad6ae); --done:light-dark(#ddefe1,#1c3b32);
+  --lift:0 1px 2px #0000000a,0 3px 5px #00000008;
+  --gap:12px; --round:9px; --pad:12px;
+  container-type:inline-size; background:var(--canvas); color:var(--ink);
+  font:13px/1.48 "Segoe UI",system-ui,sans-serif;
+  border:1px solid var(--edge); border-radius:12px; overflow:clip;
+}
+#fw-preview * {box-sizing:border-box}
+#fw-preview :is(h2,h3,p,form) {margin:0}
+#fw-preview [hidden] {display:none!important}
+#fw-preview :is(button,textarea,select) {font:inherit;color:inherit;background:transparent;border:0;margin:0;padding:0}
+#fw-preview button {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;border-radius:5px;cursor:pointer}
+#fw-preview button:hover:not(:disabled) {background:color-mix(in srgb,var(--sub) 10%,transparent)}
+#fw-preview svg {display:block;width:15px;height:15px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#fw-preview .fw-line {display:flex;align-items:center;gap:9px;min-width:0}
+#fw-preview .fw-end {margin-left:auto}
+#fw-preview .fw-muted {color:var(--sub);font-size:12px}
+#fw-preview .fw-title {padding:0 calc(var(--gap) + 3px);height:48px;border-bottom:1px solid var(--edge);color:var(--sub)}
+#fw-preview .fw-title strong {font-size:14px;color:var(--ink)}
+#fw-preview .fw-logo {width:26px;height:26px;border-radius:7px;background:var(--action);color:white;display:grid;place-items:center}
+#fw-preview .fw-logo svg {width:18px;height:18px}
+#fw-preview .fw-chip {background:var(--surface);border:1px solid var(--edge);border-radius:5px;padding:1px 7px;font-size:11px;display:flex;align-items:center;gap:5px}
+#fw-preview .fw-chip:before {content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+#fw-preview .fw-icon {width:30px;flex:none;color:var(--sub)}
+#fw-preview .fw-panel {background:var(--surface);border:1px solid var(--edge);border-radius:var(--round);box-shadow:var(--lift);min-width:0;overflow:clip}
+#fw-preview .fw-flow {display:flex;align-items:center;gap:17px;margin:var(--gap);padding:var(--pad) 15px}
+#fw-preview[data-flat] .fw-flow {border:0;border-bottom:1px solid var(--edge);border-radius:0;margin:0 0 var(--gap);box-shadow:none}
+#fw-preview .fw-steps {display:flex;align-items:center;flex:1;gap:7px;min-width:0}
+#fw-preview .fw-step {font-size:12px;color:var(--sub);white-space:nowrap;flex:none}
+#fw-preview .fw-dot {width:20px;height:20px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);font-size:11px;flex:none}
+#fw-preview .fw-dot svg {width:13px;height:13px;stroke-width:2.4}
+#fw-preview .fw-complete .fw-dot {background:var(--done);color:var(--ok);border-color:transparent}
+#fw-preview .fw-step[aria-current] {color:var(--blue);font-weight:650}
+#fw-preview .fw-step[aria-current] .fw-dot {background:var(--action);color:white;box-shadow:0 0 0 3px var(--wash);border-color:transparent}
+#fw-preview .fw-rule {flex:1;background:var(--edge);height:1px}
+#fw-preview .fw-complete + .fw-rule {background:color-mix(in srgb,var(--ok) 47%,var(--surface))}
+#fw-preview .fw-primary {padding:0 12px;min-height:32px;font-size:12px;font-weight:600;color:white;background:var(--action);border-radius:6px}
+#fw-preview .fw-primary:hover:not(:disabled) {background:color-mix(in srgb,var(--action),black 10%)}
+#fw-preview .fw-primary:disabled {opacity:.48;cursor:default}
+#fw-preview .fw-small,#fw-preview .fw-switch {display:none}
+#fw-preview .fw-layout {display:grid;grid-template-columns:minmax(307px,36fr) minmax(0,64fr);gap:var(--gap);margin:0 var(--gap) var(--gap)}
+#fw-preview .fw-left,#fw-preview .fw-reader {display:flex;flex-direction:column;min-width:0}
+#fw-preview .fw-left {gap:var(--gap)}
+#fw-preview .fw-chat {flex:1}
+#fw-preview .fw-head {padding:0 14px;min-height:45px;border-bottom:1px solid var(--edge);gap:8px}
+#fw-preview .fw-head>svg {color:var(--sub)}
+#fw-preview .fw-context {padding:8px 14px 11px;background:var(--wash);border-bottom:1px solid var(--tint)}
+#fw-preview .fw-context .fw-line {gap:6px}
+#fw-preview .fw-context button {font-weight:550;font-size:12px}
+#fw-preview .fw-context button>svg:first-child {color:var(--blue)}
+#fw-preview .fw-feed {padding:16px 14px 22px}
+#fw-preview .fw-msg {display:grid;grid-template-columns:24px 1fr;gap:8px;overflow-wrap:anywhere}
+#fw-preview .fw-msg+.fw-msg {margin-top:19px}
+#fw-preview .fw-avatar {display:grid;place-items:center;border-radius:50%;height:24px;font-size:11px;background:var(--canvas)}
+#fw-preview .fw-agent {border-radius:6px;color:var(--blue);background:var(--wash)}
+#fw-preview .fw-by {font-size:12px;font-weight:650;min-height:24px}
+#fw-preview time {font-size:11px;color:var(--sub);font-weight:400}
+#fw-preview .fw-msg p {margin-top:4px;line-height:1.55}
+#fw-preview .fw-compose {padding:12px;box-shadow:0 1px 2px #00000008;border-color:var(--line)}
+#fw-preview textarea {width:100%;height:49px;resize:none;display:block}
+#fw-preview textarea::placeholder {color:var(--sub)}
+#fw-preview .fw-send {padding:0;width:32px}
+#fw-preview .fw-tabs {gap:14px}
+#fw-preview .fw-tabs button {height:45px;font-size:13px;color:var(--sub);border-radius:0;border-bottom:2px solid transparent;padding:2px 1px 0}
+#fw-preview .fw-tabs button[aria-pressed=true] {color:var(--blue);border-color:var(--blue);font-weight:600}
+#fw-preview .fw-page {padding:18px 17px 26px;flex:1;min-height:425px}
+#fw-preview code {font:11px/1.5 Consolas,monospace;color:var(--sub);overflow-wrap:anywhere}
+#fw-preview h2 {font-size:clamp(19px,2.32cqw,25px);line-height:1.23;letter-spacing:-.65px;margin:8px 0 13px;font-weight:650}
+#fw-preview h3 {font-size:17px;margin:5px 0 9px;font-weight:620;letter-spacing:-.25px}
+#fw-preview .fw-phase {margin-top:23px;color:var(--blue);font-size:11px;font-weight:650;letter-spacing:.7px}
+#fw-preview .fw-phase:after {content:"";flex:1;height:1px;background:var(--edge)}
+#fw-preview progress {height:5px;width:72px;border:none;border-radius:4px;overflow:hidden;appearance:none;background:var(--edge);accent-color:var(--ok)}
+#fw-preview progress::-webkit-progress-bar {background:var(--edge)}
+#fw-preview progress::-webkit-progress-value {background:var(--ok)}
+#fw-preview .fw-task {gap:9px;margin:1px -9px;padding:4px 6px;border-left:3px solid transparent;min-height:38px;border-radius:5px}
+#fw-preview .fw-task[data-focus] {background:var(--wash);border-color:var(--blue)}
+#fw-preview .fw-task code {white-space:nowrap;flex:none}
+#fw-preview .fw-task input {width:15px;height:15px;accent-color:var(--action);margin:0;flex:none;cursor:pointer}
+#fw-preview .fw-task button {min-width:29px;font-size:12px;gap:4px;padding:0 5px;color:var(--sub);flex:none}
+#fw-preview .fw-task[data-focus] button {background:var(--surface);border:1px solid var(--tint);color:var(--blue)}
+#fw-preview .fw-task[data-focus] code {color:var(--blue);font-weight:bold}
+#fw-preview .fw-foot {background:var(--canvas);padding:9px 12px;border-top:1px solid var(--edge);gap:14px;font-size:12px}
+#fw-preview .fw-copy p {line-height:1.7;margin:8px 0 16px}
+@container (max-width:875px) {
+  #fw-preview .fw-flow {gap:12px;padding-inline:11px}
+  #fw-preview .fw-steps {gap:3px}
+  #fw-preview .fw-step {gap:4px;font-size:11px}
+  #fw-preview .fw-dot {width:18px;height:18px}
+  #fw-preview .fw-flow .fw-primary {padding:0 9px;font-size:11px}
+  #fw-preview .fw-tabs {gap:10px}
+  #fw-preview .fw-layout {grid-template-columns:minmax(270px,39fr) minmax(0,61fr)}
+  #fw-preview .fw-page {padding-inline:14px}
+}
+@container (min-width:671px) and (max-width:729px) {
+  #fw-preview .fw-step {flex-direction:column;gap:5px}
+  #fw-preview .fw-rule {align-self:flex-start;margin-top:9px}
+}
+@container (max-width:670px) {
+  #fw-preview .fw-layout {display:block}
+  #fw-preview .fw-steps,#fw-preview .fw-brand,#fw-preview .fw-kit,#fw-preview[data-pane=chat] .fw-reader,#fw-preview[data-pane=docs] .fw-left {display:none}
+  #fw-preview .fw-small {display:block;min-width:0;font-size:13px;font-weight:600;color:var(--blue);flex:1}
+  #fw-preview .fw-small option {background:var(--surface);color:var(--ink)}
+  #fw-preview .fw-flow {gap:6px}
+  #fw-preview .fw-switch {display:flex;gap:6px;margin:0 var(--gap) var(--gap)}
+  #fw-preview .fw-switch button {flex:1;color:var(--sub)}
+  #fw-preview .fw-switch button[aria-pressed=true] {background:var(--surface);color:var(--blue);box-shadow:var(--lift);border:1px solid var(--edge)}
+  #fw-preview .fw-title button {margin-left:auto}
+}
+@container (max-width:415px) {
+  #fw-preview .fw-chip,#fw-preview .fw-tabs>svg {display:none}
+  #fw-preview .fw-tabs {gap:0;justify-content:space-between;padding:0 9px}
+  #fw-preview .fw-tabs button {font-size:12px}
+  #fw-preview .fw-flow {flex-wrap:wrap;padding:10px}
+  #fw-preview .fw-small {min-width:105px;font-size:12px}
+  #fw-preview .fw-flow .fw-primary {padding:0 7px;gap:3px;font-size:11px}
+  #fw-preview .fw-task {gap:5px}
+  #fw-preview .fw-foot {gap:7px;flex-wrap:wrap}
+}
+@media (pointer:coarse) {
+  #fw-preview button,#fw-preview select {min-height:44px}
+  #fw-preview textarea {font-size:16px}
+  #fw-preview .fw-icon,#fw-preview .fw-task button,#fw-preview .fw-send {min-width:44px}
+}
+</style>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0">
+<symbol id="fwLayers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"></path></symbol>
+<symbol id="fwChevronRight" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></symbol>
+<symbol id="fwMoon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"></path></symbol>
+<symbol id="fwSun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></symbol>
+<symbol id="fwCheck" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"></path></symbol>
+<symbol id="fwArrowRight" viewBox="0 0 24 24"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></symbol>
+<symbol id="fwMessageSquare" viewBox="0 0 24 24"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"></path></symbol>
+<symbol id="fwLink2" viewBox="0 0 24 24"><path d="M9 17H7A5 5 0 0 1 7 7h2"></path><path d="M15 7h2a5 5 0 1 1 0 10h-2"></path><line x1="8" x2="16" y1="12" y2="12"></line></symbol>
+<symbol id="fwArrowUpRight" viewBox="0 0 24 24"><path d="M7 7h10v10"></path><path d="M7 17 17 7"></path></symbol>
+<symbol id="fwChevronUp" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"></path></symbol>
+<symbol id="fwChevronDown" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></symbol>
+<symbol id="fwSparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path><path d="M20 2v4"></path><path d="M22 4h-4"></path><circle cx="4" cy="20" r="2"></circle></symbol>
+<symbol id="fwArrowUp" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></symbol>
+<symbol id="fwFileText" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></symbol>
+<symbol id="fwCircleDashed" viewBox="0 0 24 24"><path d="M10.1 2.182a10 10 0 0 1 3.8 0"></path><path d="M13.9 21.818a10 10 0 0 1-3.8 0"></path><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"></path><path d="M2.182 13.9a10 10 0 0 1 0-3.8"></path><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"></path><path d="M21.818 10.1a10 10 0 0 1 0 3.8"></path><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"></path><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"></path></symbol>
+<symbol id="fwX" viewBox="0 0 24 24"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></symbol>
+<symbol id="fwPlus" viewBox="0 0 24 24"><path d="M5 12h14"></path><path d="M12 5v14"></path></symbol>
+<symbol id="fwMinus" viewBox="0 0 24 24"><path d="M5 12h14"></path></symbol>
+<symbol id="fwSettings2" viewBox="0 0 24 24"><path d="M14 17H5"></path><path d="M19 7h-9"></path><circle cx="17" cy="17" r="3"></circle><circle cx="7" cy="7" r="3"></circle></symbol>
+</svg>
+<header class="fw-line fw-title">
+  <span class="fw-logo"><svg aria-hidden="true"><use href="#fwLayers"/></svg></span>
+  <span class="fw-brand">Spec Manager</span><svg class="fw-brand" aria-hidden="true"><use href="#fwChevronRight"/></svg>
+  <strong>002-workspace-layout</strong><span class="fw-chip" data-status>Draft</span>
+  <span class="fw-kit fw-end fw-muted">GitHub Spec Kit</span>
+  <button class="fw-icon" data-theme aria-label="Switch appearance"><svg aria-hidden="true"><use href="#fwMoon"/></svg></button>
+</header>
+<nav class="fw-panel fw-flow" aria-label="Feature workflow">
+  <div class="fw-steps"></div>
+  <select class="fw-small" aria-label="Workflow stage"></select>
+  <button class="fw-primary" data-next><span>Review specification</span><svg aria-hidden="true"><use href="#fwArrowRight"/></svg></button>
+</nav>
+<div class="fw-switch"><button data-view="chat">Chat</button><button data-view="docs">Documents</button></div>
+<div class="fw-layout">
+  <div class="fw-left">
+    <section class="fw-panel fw-chat" aria-label="Task discussion">
+      <header class="fw-head fw-line">
+        <svg aria-hidden="true"><use href="#fwMessageSquare"/></svg><strong data-discussion>Discussion · T003</strong>
+        <button class="fw-icon fw-end" data-prev aria-label="Previous task"><svg style="transform:rotate(180deg)" aria-hidden="true"><use href="#fwChevronRight"/></svg></button>
+        <button class="fw-icon" data-follow aria-label="Next task"><svg aria-hidden="true"><use href="#fwChevronRight"/></svg></button>
+      </header>
+      <div class="fw-context">
+        <div class="fw-line">
+          <button data-link><svg aria-hidden="true"><use href="#fwLink2"/></svg><span>tasks.md · T003</span><svg aria-hidden="true"><use href="#fwArrowUpRight"/></svg></button>
+          <button class="fw-icon fw-end" data-collapse aria-label="Toggle excerpt" aria-expanded="true"><svg aria-hidden="true"><use href="#fwChevronUp"/></svg></button>
+        </div>
+        <p data-excerpt></p>
+      </div>
+      <div class="fw-feed" aria-live="polite"></div>
+    </section>
+    <form class="fw-panel fw-compose">
+      <textarea placeholder="Reply to Codex…" aria-label="Reply to Codex" maxlength="500"></textarea>
+      <div class="fw-line fw-muted">
+        <svg aria-hidden="true"><use href="#fwSparkles"/></svg>Native model · Native effort
+        <button class="fw-send fw-end fw-primary" aria-label="Send preview reply" disabled><svg aria-hidden="true"><use href="#fwArrowUp"/></svg></button>
+      </div>
+    </form>
+  </div>
+  <section class="fw-panel fw-reader" aria-label="Feature documents">
+    <header class="fw-head fw-line fw-tabs">
+      <svg aria-hidden="true"><use href="#fwFileText"/></svg>
+      <button>Specification</button><button>Plan</button><button>Tasks</button><button>Changes</button>
+    </header>
+    <div class="fw-page">
+      <code data-file></code>
+      <h2>Workspace navigation and preferences</h2>
+      <div data-tasks>
+        <div class="fw-line fw-muted"><svg aria-hidden="true"><use href="#fwCircleDashed"/></svg><span data-count aria-live="polite"></span><progress max="4" value="3" aria-label="Task completion"></progress></div>
+        <div class="fw-phase fw-line">PHASE 1</div>
+        <h3>Foundation</h3>
+        <div data-foundation></div>
+        <div class="fw-phase fw-line">PHASE 2 &nbsp; · &nbsp; USER STORY 1</div>
+        <h3>Navigate across panes</h3>
+        <div data-navigation></div>
+      </div>
+      <div class="fw-copy"></div>
+    </div>
+    <footer class="fw-line fw-foot"><span class="fw-muted" data-footer>0 unresolved · Draft</span><button class="fw-end" data-comment><svg aria-hidden="true"><use href="#fwMessageSquare"/></svg>Comment</button><button class="fw-primary" data-approve><svg aria-hidden="true"><use href="#fwCheck"/></svg><span>Approve</span></button></footer>
+  </section>
+</div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('fw-preview')
+  const one = selector => root.querySelector(selector)
+  const all = selector => [...root.querySelectorAll(selector)]
+  const icon = name => '<svg aria-hidden="true"><use href="#fw' + name + '"/></svg>'
+  const stages = ['Constitution','Specify','Review','Refine','Plan','Tasks','Implement']
+  const actions = ['View constitution','Open specification','Review specification','Refine specification','Open plan','Review tasks','View changes']
+  const docs = ['spec.md','plan.md','tasks.md','changes']
+  const tasks = [
+    'Provide shared navigation and panel controls',
+    'Synchronize the sidebar and header with project selection',
+    'Implement pane resizing and narrow navigation with responsive rules in src/style.css',
+    'Keep keyboard focus visible in both themes'
+  ]
+  const copy = [
+    [['Navigate across panes','As a developer, I want to keep my place while checking Git, workflows, skills or settings.'],['Acceptance criteria','Switching between chat and documents preserves the conversation, the unsent draft and the selected task. On narrow screens, both panes stay accessible without horizontal scrolling.']],
+    [['Workspace layout','Keep the workflow above both panes. On desktop, place chat on the left and the document reader on the right.'],['Narrow screens','Use the pane selector to switch views. Preserve the draft and current document when the visible pane changes.']],
+    [],
+    [['src/Layout.tsx','Keep the active task linked to its discussion when the user switches panes.'],['src/style.css','Align the workflow with the outside edges of the chat and document panels.']]
+  ]
+  const taskId = i => 'T00' + (i+1)
+  const seed = ['What happens to my draft when I switch to the document on a phone?', 'Your draft stays in the chat. Open Tasks, check an item, then return to the same conversation and finish typing.']
+  let stage=2, task=2, tab=2, pane='chat', appearance='', flags=[true,true,true,false], approvals=[false,false,false,false]
+  const messages=[[],[],[...seed],[]], drafts=['','','','']
+  const editor=one('textarea')
+  function save() {
+    window.openai?.setWidgetState?.({
+      modelContent:{workflow:stages[stage],document:docs[tab],discussion:taskId(task)},
+      privateContent:{stage,task,tab,pane,appearance,flags,approvals}
+    })?.catch(()=>{})
+  }
+  stages.forEach((name,i)=>{
+    const el=document.createElement('button')
+    el.className='fw-step'
+    el.innerHTML='<span class="fw-dot"></span>'+name
+    el.onclick=()=>{stage=i;drawFlow();save()}
+    const steps=one('.fw-steps')
+    if(i) steps.insertAdjacentHTML('beforeend','<span class="fw-rule"></span>')
+    steps.append(el)
+    one('.fw-small').add(new Option((i+1)+' · '+name,i))
+  })
+  function drawFlow() {
+    all('.fw-step').forEach((el,i)=>{
+      el.classList.toggle('fw-complete',i<stage)
+      el.querySelector('span').innerHTML=i<stage?icon('Check'):String(i+1)
+      if(i===stage) el.setAttribute('aria-current','step')
+      else el.removeAttribute('aria-current')
+      el.setAttribute('aria-label',stages[i]+(i<stage?', complete':''))
+    })
+    one('.fw-small').value=stage
+    one('[data-next] span').textContent=actions[stage]
+  }
+  one('.fw-small').onchange=e=>{stage=Number(e.target.value);drawFlow();save()}
+  one('[data-next]').onclick=()=>{
+    openDoc([0,0,0,0,1,2,3][stage])
+    if(stage===0) {
+      one('[data-file]').textContent='.specify/memory/constitution.md'
+      one('h2').textContent='Project constitution'
+      one('.fw-copy').innerHTML='<h3>Workspace principles</h3><p>Preserve user context across navigation. Keep controls keyboard accessible at every screen size.</p>'
+    }
+  }
+  function setPane(value) {
+    pane=value
+    root.dataset.pane=pane
+    all('[data-view]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.view===pane))
+  }
+  all('[data-view]').forEach(el=>el.onclick=()=>{setPane(el.dataset.view);save()})
+  function drawTheme() {
+    root.style.colorScheme=appearance
+    const dark=appearance?appearance==='dark':getComputedStyle(root).colorScheme==='dark'||(getComputedStyle(root).colorScheme!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)
+    const toggle=one('[data-theme]')
+    toggle.innerHTML=icon(dark?'Sun':'Moon')
+    toggle.onclick=()=>{appearance=dark?'light':'dark';drawTheme();save()}
+  }
+  function drawThread() {
+    one('[data-discussion]').textContent='Discussion · '+taskId(task)
+    one('[data-link] span').textContent='tasks.md · '+taskId(task)
+    one('[data-excerpt]').textContent=tasks[task]
+    const feed=one('.fw-feed')
+    feed.replaceChildren()
+    if(!messages[task].length) feed.innerHTML='<p class="fw-muted">No messages in this discussion yet.</p>'
+    messages[task].forEach((msg,i)=>{
+      const agent=task===2&&i===1
+      const row=document.createElement('div')
+      row.className='fw-msg'
+      row.innerHTML='<span class="fw-avatar'+(agent?' fw-agent':'')+'">'+(agent?icon('Sparkles'):'Y')+'</span><div><div class="fw-line fw-by">'+(agent?'Codex':'You')+'<time>'+(task===2&&i<2?'4:14 PM':'Just now')+'</time></div><p></p></div>'
+      row.querySelector('p').textContent=msg
+      feed.append(row)
+    })
+    editor.value=drafts[task]
+    one('.fw-send').disabled=!editor.value.trim()
+    all('.fw-task').forEach((row,i)=>{
+      row.toggleAttribute('data-focus',i===task)
+      row.querySelector('button').innerHTML=icon('MessageSquare')+(messages[i].length||'')
+    })
+  }
+  function discuss(i) {task=(i+4)%4;setPane('chat');drawThread();save()}
+  one('[data-prev]').onclick=()=>discuss(task-1)
+  one('[data-follow]').onclick=()=>discuss(task+1)
+  one('[data-link]').onclick=()=>openDoc(2)
+  one('[data-collapse]').onclick=e=>{
+    const excerpt=one('[data-excerpt]')
+    excerpt.hidden=!excerpt.hidden
+    e.currentTarget.innerHTML=icon(excerpt.hidden?'ChevronDown':'ChevronUp')
+    e.currentTarget.setAttribute('aria-expanded',!excerpt.hidden)
+  }
+  editor.oninput=()=>{drafts[task]=editor.value;one('.fw-send').disabled=!editor.value.trim()}
+  one('form').onsubmit=e=>{
+    e.preventDefault()
+    if(!editor.value.trim()) return
+    messages[task].push(editor.value.trim())
+    drafts[task]=''
+    drawThread()
+  }
+  tasks.forEach((name,i)=>{
+    const row=document.createElement('div')
+    row.className='fw-line fw-task'
+    row.innerHTML='<input type="checkbox" aria-label="Complete '+taskId(i)+'"><code>'+taskId(i)+'</code><span>'+name+'</span><button class="fw-end" aria-label="Discuss '+taskId(i)+'"></button>'
+    row.querySelector('input').onchange=e=>{flags[i]=e.target.checked;drawCount();save()}
+    row.querySelector('button').onclick=()=>discuss(i)
+    one(i?'[data-navigation]':'[data-foundation]').append(row)
+  })
+  function drawCount() {
+    const total=flags.filter(Boolean).length
+    one('progress').value=total
+    one('[data-count]').textContent=total+' of 4 tasks complete'
+    all('.fw-task input').forEach((el,i)=>el.checked=flags[i])
+  }
+  function drawDoc() {
+    all('.fw-tabs button').forEach((el,i)=>el.setAttribute('aria-pressed',i===tab))
+    one('[data-file]').textContent='specs/002-workspace-layout/'+docs[tab]
+    one('h2').textContent='Workspace navigation and preferences'
+    one('[data-tasks]').hidden=tab!==2
+    one('.fw-copy').innerHTML=copy[tab].map(([heading,body])=>'<h3>'+heading+'</h3><p>'+body+'</p>').join('')
+    const status=approvals[tab]?'Approved':'Draft'
+    one('[data-footer]').textContent='0 unresolved · '+status
+    one('[data-status]').textContent=status
+    one('[data-approve] span').textContent=approvals[tab]?'Reopen':'Approve'
+  }
+  function openDoc(i) {tab=i;setPane('docs');drawDoc();save()}
+  all('.fw-tabs button').forEach((el,i)=>el.onclick=()=>openDoc(i))
+  one('[data-approve]').onclick=()=>{approvals[tab]=!approvals[tab];drawDoc();save()}
+  one('[data-comment]').onclick=()=>{setPane('chat');editor.focus();save()}
+  function restore(snapshot) {
+    const state=snapshot?.privateContent||{}
+    const valid=(i,n)=>Number.isInteger(i)&&i>=0&&i<n?i:2
+    const four=list=>Array.isArray(list)&&list.length===4&&list.every(x=>typeof x==='boolean')
+    stage=valid(state.stage,7);task=valid(state.task,4);tab=valid(state.tab,4)
+    flags=four(state.flags)?state.flags.slice():[true,true,true,false]
+    approvals=four(state.approvals)?state.approvals.slice():[false,false,false,false]
+    appearance=['light','dark'].includes(state.appearance)?state.appearance:''
+    setPane(state.pane==='docs'?'docs':'chat')
+    drawTheme();drawFlow();drawCount();drawThread();drawDoc()
+  }
+  restore(window.openai?.widgetState)
+  window.addEventListener('openai:set_globals',e=>{
+    if(e.detail?.globals&&'widgetState' in e.detail.globals) restore(e.detail.globals.widgetState)
+  })
+  const design={floating:true,gap:12,radius:9,padding:12}
+  function stylePanels() {
+    root.toggleAttribute('data-flat',!design.floating)
+    root.style.setProperty('--gap',design.gap+'px')
+    root.style.setProperty('--round',design.radius+'px')
+    root.style.setProperty('--pad',design.padding+'px')
+  }
+  stylePanels()
+  if(globalThis.Tweak) {
+    const panel=new Tweak({container:one('.fw-flow'),onChange:stylePanels})
+    panel.addToggle(design,'floating',{label:'Floating workflow'})
+    panel.addSlider(design,'padding',{label:'Vertical padding',min:7,max:20,unit:'px'})
+    const layout=new Tweak({container:root,onChange:stylePanels})
+    layout.addSlider(design,'gap',{label:'Panel spacing',min:8,max:18,unit:'px'})
+    layout.addSlider(design,'radius',{label:'Corner radius',min:4,max:16,unit:'px'})
+  }
+})()
+</script>

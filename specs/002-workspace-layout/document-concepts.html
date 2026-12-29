@@ -1,0 +1,482 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<div id="sm-doc-concepts" class="viz-carousel viz-dotted-background" aria-label="Feature document designs">
+  <section data-variant="Quiet reader" aria-label="Quiet reader"><div class="sm-doc quiet" aria-label="Document pane"></div></section>
+  <section data-variant="Section guide" aria-label="Section guide" hidden><div class="sm-doc guide" aria-label="Document pane"></div></section>
+  <section data-variant="Collapsible phases" aria-label="Collapsible phases" hidden><div class="sm-doc folds" aria-label="Document pane"></div></section>
+</div>
+<style>
+#sm-doc-concepts .sm-doc {
+  --page:light-dark(#fff,#1f1f1f); --panel:light-dark(#f8f8f8,#181818);
+  --ink:light-dark(#3b3b3b,#ccc); --title:light-dark(#222529,#f1f1f1);
+  --dim:light-dark(#636970,#aaaeb5); --line:light-dark(#e5e5e5,#343434);
+  --subtle:light-dark(#f1f3f5,#2e2f31); --hover:light-dark(#e9ebee,#37383b);
+  --link:light-dark(#005fb8,#4daafc); --cta:light-dark(#005fb8,#0078d4);
+  --active:light-dark(#e8f2fc,#04395e); --check:light-dark(#167451,#69d4a6);
+  --paper:light-dark(#f5f6f8,#181818); --lift:light-dark(#15213417,#0006);
+  --mono:"Cascadia Mono",Consolas,monospace;
+  width:min(100%,980px); margin:auto; container-type:inline-size;
+  font:14px/1.55 Inter,"Segoe UI",system-ui,sans-serif; color:var(--ink); text-align:left;
+}
+#sm-doc-concepts .sm-doc {
+  & * { box-sizing:border-box }
+  & [hidden] { display:none!important }
+  & :is(h1,h2,h3,p,figure) { margin:0; color:inherit; font:inherit; letter-spacing:normal }
+  & svg { flex:none; display:block; width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round }
+  & button, & input, & textarea { font:inherit; color:inherit; margin:0; box-shadow:none }
+  & button { border:0; display:inline-flex; align-items:center; justify-content:center; gap:7px; color:inherit; background:none; padding:6px 10px; border-radius:5px; font-size:13px; line-height:1.4; text-align:left }
+  & button:enabled:hover { background:var(--hover); color:var(--title) }
+  & button:disabled { opacity:.55 }
+  & :focus-visible { outline:2px solid var(--link); outline-offset:-2px }
+  & .shell { display:flex; flex-direction:column; height:706px; position:relative; isolation:isolate; border:1px solid var(--line); border-radius:9px; background:var(--page); overflow:hidden }
+  & :is(.bar,.files,.brand,.trail,.reviewbar,.meta,.tagline,.heading,.status,.actions,.row,.popuphead,.task-total) { display:flex; align-items:center }
+  & .bar { padding:0 12px 0 18px; min-height:49px; flex:none; gap:4px; border-bottom:1px solid var(--line); background:var(--panel) }
+  & .brand { color:var(--title); font-weight:620; gap:9px; margin-right:auto; white-space:nowrap }
+  & .brand svg { color:var(--dim); width:17px; height:17px }
+  & .tool { padding:0; width:32px; min-height:32px; color:var(--dim); flex:none }
+  & .tool svg { width:17px; height:17px }
+  & .files { flex:none; gap:19px; padding:0 20px; min-height:42px; border-bottom:1px solid var(--line) }
+  & .files button { color:var(--dim); align-self:stretch; padding:0 3px; position:relative; border-radius:0; font-size:13px }
+  & .files button[aria-pressed=true] { color:var(--link); font-weight:620 }
+  & .files button[aria-pressed=true]::after { content:""; position:absolute; height:2px; left:0; right:0; bottom:-1px; background:var(--link) }
+  & .files button:hover { color:var(--link); background:transparent }
+  & .work { min-height:0; display:flex; flex:1 }
+  & .scroll { min-width:0; flex:1; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--hover) transparent }
+  & .sheet { max-width:766px; padding:24px clamp(18px,4.5cqw,42px) 52px; margin:auto; box-sizing:content-box; font-size:var(--size,14px); overflow-wrap:anywhere }
+  & .trail { gap:5px; color:var(--dim); font:12px/1.5 var(--mono); margin-bottom:10px; flex-wrap:wrap; row-gap:0 }
+  & .trail svg { width:13px; height:13px }
+  & .trail b { color:var(--ink); font-weight:500 }
+  &[data-no-path] .trail { display:none }
+  & .sheet h1 { font-size:clamp(22px,3.4cqw,29px); line-height:1.22; font-weight:670; color:var(--title); letter-spacing:-.035em; text-wrap:balance }
+  & .meta { gap:10px; flex-wrap:wrap; margin:13px 0 0; color:var(--dim); font-size:12.5px; row-gap:3px }
+  & .meta button { color:var(--dim); padding:4px 6px; font-size:12.5px }
+  & .meta button svg { width:14px; height:14px }
+  & .task-total { gap:7px; color:var(--check); font-weight:560; font-variant-numeric:tabular-nums }
+  & .task-total svg { width:16px; height:16px }
+  & .dot { width:3px; height:3px; border-radius:50%; background:currentColor; opacity:.6 }
+  & .topic { margin-top:var(--gap,26px) }
+  & .heading { gap:10px; flex-wrap:wrap; row-gap:5px; margin-bottom:11px }
+  & .heading h2 { font-size:1.27em; line-height:1.35; color:var(--title); font-weight:645; letter-spacing:-.02em }
+  & .tagline { margin-bottom:7px; color:var(--link); font-size:11px; letter-spacing:.09em; font-weight:650; text-transform:uppercase; gap:10px }
+  & .tagline::after { content:""; height:1px; background:var(--line); flex:1 }
+  & .priority { font-weight:600; color:var(--dim); background:var(--subtle); border-radius:4px; padding:1px 6px; font-size:11px }
+  & .sheet p { font-size:inherit; line-height:1.6; margin:8px 0 11px }
+  & .sheet strong { color:var(--title); font-weight:600; margin-right:4px }
+  & .checkpt { color:var(--dim); font-size:.94em!important }
+  & .row { align-items:flex-start; gap:10px; padding:6px 0; line-height:1.55 }
+  & .row input { flex:none; width:15px; height:15px; margin-top:.25em; accent-color:var(--cta) }
+  & .id { flex:none; color:var(--dim); font:12px/1.6 var(--mono); padding-top:1px }
+  & .row .copy { min-width:0 }
+  & .src { color:var(--dim); font: .87em/1.6 var(--mono); background:var(--subtle); border-radius:4px; padding:2px 5px; box-decoration-break:clone }
+  & .reviewbar { flex:none; justify-content:space-between; background:var(--panel); padding:9px 16px; gap:6px; border-top:1px solid var(--line); color:var(--dim); font-size:12px }
+  & .status { gap:8px; flex-wrap:wrap }
+  & .status svg { width:14px; height:14px }
+  & .status .ok { color:var(--check) }
+  & .actions { gap:6px; flex-wrap:wrap; justify-content:flex-end }
+  & .actions button { padding:6px 11px; font-size:12.5px; font-weight:500; color:var(--ink) }
+  & .primary, & .actions .primary { background:var(--cta); color:#fff }
+  & .primary:enabled:hover { background:light-dark(#0258a8,#026ec1); color:#fff }
+  & .rail { display:none; background:var(--panel); width:clamp(176px,24cqw,218px); border-right:1px solid var(--line); padding:21px 10px; overflow:auto; scrollbar-width:thin }
+  & .rail h3 { text-transform:uppercase; letter-spacing:.08em; font-size:11px; font-weight:650; margin:0 9px 12px; color:var(--dim) }
+  & .rail button { width:100%; align-items:baseline; justify-content:flex-start; font-size:12.5px; padding:8px 9px; gap:9px; margin-bottom:2px }
+  & .rail button span { font:11px var(--mono); color:var(--dim) }
+  & .rail button[aria-current=true] { background:var(--active); color:var(--link); font-weight:620 }
+  & .rail button[aria-current=true] span { color:inherit }
+  & .jump { display:none }
+  &.guide .rail:not(:empty) { display:block }
+  &.guide .sheet { padding:23px clamp(18px,3.5cqw,34px) 50px }
+  &.guide .sheet h1 { font-size:clamp(21px,3cqw,25px) }
+  &.guide .topic { border-top:1px solid var(--line); padding-top:18px; margin-top:calc(var(--gap,26px) * .76) }
+  &.guide .heading h2 { font-size:1.17em }
+  &.guide .num { color:var(--link); background:var(--active); font-weight:600; min-width:25px; border-radius:5px; text-align:center; line-height:25px; font-size:12px }
+  &.guide .checkpt { border-left:2px solid var(--line); padding-left:12px }
+  &.folds .scroll { background:var(--paper) }
+  &.folds .sheet { padding:21px clamp(14px,3.3cqw,32px) 36px; max-width:850px }
+  &.folds .sheet h1 { font-size:clamp(21px,3.1cqw,26px) }
+  &.folds .meta { margin:9px 0 17px; gap:7px }
+  & .all { margin-left:auto; color:var(--link)!important }
+  & .group { background:var(--page); border:1px solid var(--line); border-radius:8px; margin-top:calc(var(--gap,26px) * .38); overflow:hidden }
+  & .summary { padding:13px 15px; gap:11px; width:100%; border-radius:0; justify-content:flex-start; color:var(--title); font-size:1em; font-weight:610 }
+  & .summary[aria-expanded=true] { border-bottom:1px solid var(--line) }
+  & .summary[aria-expanded=true] .angle { transform:rotate(90deg) }
+  & .summary .angle { color:var(--dim) }
+  & .summary .count { margin-left:auto; display:flex; align-items:center; gap:6px; color:var(--check); font-weight:500; font-size:12px; white-space:nowrap; font-variant-numeric:tabular-nums }
+  & .summary .count svg { width:15px; height:15px }
+  & .summary .prefix { margin-right:5px; font-weight:450; color:var(--dim) }
+  & .inside { padding:9px 20px 12px }
+  & .inside .row+.row { border-top:1px solid var(--line) }
+  & .inside .row { padding-block:9px }
+  & .inside .checkpt { font-size:.9em!important; margin-bottom:8px }
+  & .shade { position:absolute; inset:0; background:light-dark(#10243729,#0006); z-index:3; display:flex; align-items:flex-start; justify-content:center; padding:58px 12px 14px }
+  & .popup { padding:16px; background:var(--page); width:min(420px,100%); border:1px solid var(--line); border-radius:10px; box-shadow:0 10px 38px var(--lift); max-height:100%; overflow:auto }
+  & .popuphead { justify-content:space-between; font-weight:620; font-size:15px; color:var(--title); margin-bottom:9px }
+  & .popup :is(input,textarea) { background:var(--page); border-radius:5px; border:1px solid var(--dim); width:100%; padding:8px; font-size:14px; margin-bottom:9px }
+  & .popup p { margin:5px 0 12px; color:var(--dim); font-size:13px; overflow-wrap:anywhere; white-space:pre-wrap }
+  & .popup .result { display:flex; width:100%; justify-content:flex-start; padding:9px; overflow-wrap:anywhere }
+  & .popup .result span { flex:none; color:var(--dim); font:12px var(--mono) }
+  & .popup .actions { margin-top:10px }
+  & .popup textarea { resize:vertical; min-height:105px }
+  & .note { border-left:3px solid var(--link); background:var(--active); padding:10px 12px; font-size:13px; margin:12px 0; overflow-wrap:anywhere }
+  & .note button { float:right; padding:2px 5px; color:var(--link) }
+  & .note::after { content:""; display:block; clear:both }
+  & .small-label { display:none }
+  @container (min-width:700px) {
+    &.quiet .bar, &.folds .bar { min-height:51px; background:var(--page); padding-left:20px }
+    &.quiet .brand, &.folds .brand { margin-right:14px }
+    &.quiet .files, &.folds .files { margin-right:auto; border:0; border-left:1px solid var(--line); min-height:unset; height:20px; gap:17px }
+    &.quiet .files button, &.folds .files button { align-self:center; height:50px }
+    &.folds .files button { height:30px; padding:0 10px; border-radius:5px }
+    &.folds .files { gap:3px; padding-left:12px }
+    &.folds .files button[aria-pressed=true] { background:var(--active) }
+    &.folds .files button::after { display:none }
+  }
+  @container (max-width:699px) {
+    & .bar { flex-wrap:wrap; gap:0 4px; padding:5px 10px 0 14px }
+    & .files { width:100%; order:5; padding:0; gap:16px; border:none; min-height:40px; margin-top:3px }
+    &.guide .files { order:initial; padding:0 14px; border-bottom:1px solid var(--line); margin:0 }
+    &.guide .bar { padding-bottom:5px }
+    & .brand { min-height:35px }
+  }
+  @container (max-width:619px) {
+    &.guide .rail:not(:empty) { display:none }
+    &.guide .jump:not([hidden]) { display:inline-flex }
+    & .shell { height:738px }
+    & .reviewbar { padding:9px 10px }
+    & .actions { gap:3px }
+    & .actions button { padding:6px 8px }
+    & .summary { padding:13px 12px; gap:7px }
+    & .inside { padding:8px 13px }
+    & .row { gap:8px }
+    & .heading { gap:7px }
+    & .heading h2 { font-size:1.16em }
+  }
+  @container (max-width:469px) {
+    & .files { justify-content:space-between; gap:3px }
+    & .files button { font-size:12.5px; padding:0 2px }
+    & .reviewbar .full-label, & .summary .count svg, & .status .dot, & .status .remaining:empty, & .meta .dot { display:none }
+    & .small-label { display:inline }
+    & .reviewbar .status { gap:4px; font-size:11px }
+    & .reviewbar .actions button { font-size:12px; padding:6px 7px; gap:4px }
+    & .status .remaining:not(:empty) { flex-basis:100% }
+    & .meta { gap:4px }
+    & .sheet, &.guide .sheet { padding:18px 15px 36px }
+    & .row { display:block; padding-left:24px; position:relative }
+    & .row input { position:absolute; left:0; top:7px }
+    & .inside .row input { top:10px }
+    &.folds .source-name, &.guide .source-name { display:none }
+    &.guide .jump { margin-left:auto; color:var(--link) }
+    & .id { margin-right:7px }
+    & .heading h2 { flex:1 }
+    & .summary .prefix { display:block; font-size:11px; margin-bottom:2px }
+    & .group .priority { display:none }
+    & .trail { font-size:11px; gap:2px }
+    & .popup :is(input,textarea) { font-size:16px }
+  }
+  @media (pointer:coarse) {
+    & button, & .tool, & .files button { min-height:44px }
+    & .tool { width:44px }
+    & .row { min-height:44px }
+  }
+}
+</style>
+<script>
+(()=>{
+  const root=document.getElementById('sm-doc-concepts')
+  const phases=[
+    {"name":"Foundation","items":["Provide shared navigation and panel controls for populated and empty workspaces — src/Layout.tsx"]},
+    {"name":"Navigate across panes","goal":"As a developer, I want to keep my place while checking Git, workflows, skills or settings.","check":"At 390, 800, 1024 and 1600 pixels wide the user can reach project selection, send and document controls without page-wide horizontal scrolling. (FR-001, FR-002, SC-001)","items":["Synchronize the sidebar, header and page content with project selection — src/main.tsx","Implement pane resizing, collapse controls and narrow navigation with responsive rules in src/style.css — src/Layout.tsx"]},
+    {"name":"Personalize future sessions","goal":"As a frequent user, I want familiar colors and defaults each time I return.","check":"Dark Modern and Light Modern match the workspace palette after save and reload. Changing the default agent leaves every registered project's agent unchanged. (FR-003, FR-004, FR-005, SC-002, SC-003)","items":["Bind the preferences form to persisted settings and display save errors — src/main.tsx","Map the existing Dark and Light preferences to VS Code Dark Modern and Light Modern. Apply shared colors to surfaces, controls, links, selections, focus, dialogs, workflow states, warnings and Git diffs — src/style.css"]},
+    {"name":"Regression coverage","items":["Verify switching pages and resizing panes with a long document and conversation. Check both palettes after save and reload, keyboard focus, hover and chat contrast. Compare layout and typography with the desktop demo — tests/foundation.test.mjs, tests/visual-workspace.test.mjs"]},
+    {"name":"Guided folders and sidebar tabs","check":"A project can be selected from the dropdown at desktop and phone widths. Grouping and tab changes preserve the current feature, conversation and draft. (FR-006, FR-007, SC-004)","items":["Show the active project and framework in a dropdown with project selection and registration. Preserve direct registration for empty workspaces — src/Sidebar.tsx, src/main.tsx","Apply Guided folders to the existing component groups, filters, counts, selection, feature actions and status indicators — src/main.tsx, src/style.css","Combine Chats and Reviews in a keyboard-accessible tab list. Keep the chat portal mounted and show the scope and new conversation action — src/Sidebar.tsx, src/main.tsx, src/AgentChat.tsx, src/style.css","Verify switching projects, grouping, keyboard navigation, draft retention, review opening and responsive layout in both themes — tests/foundation.test.mjs, tests/visual-workspace.test.mjs","Limit Features to two-thirds of the available sidebar height, give spare space to Chats and Reviews, and scroll the two lists independently (FR-008) — src/main.tsx, src/style.css","Check long feature, chat and review lists on desktop and phone, including space recovered after collapsing folders (SC-005) — tests/foundation.test.mjs"]},
+    {"name":"Suggested next step above the conversation","items":["Move workflow and review guidance below the chat header, outside the transcript. Keep stage actions accessible and limit panel height so messages and the composer remain visible (FR-009) — src/AgentChat.tsx, src/style.css","Verify panel placement, scroll position, last-line visibility and composer access on desktop and phone, including expanded stage choices (SC-006) — tests/foundation.test.mjs"]},
+    {"name":"Inset drawer","items":["Attach an inset blue drawer beneath the neutral chat title bar with an accent edge, rounded lower corners and a centered collapse handle (FR-010) — src/AgentChat.tsx, src/style.css","Show named stage actions and direct disclosures for other and past stages. Retain review, retry, resume and skip behavior (FR-009, FR-010) — src/AgentChat.tsx","Verify drawer placement, keyboard operation, draft retention, scroll position and workflow controls at desktop and phone sizes in both themes (SC-006, SC-007) — tests/foundation.test.mjs"]},
+    {"name":"Change status from the feature header","check":"Mark a shared feature Complete from its header, reload and change it back. Verify the sidebar checkmarks, saved status and draft retention. (FR-011, FR-012, SC-008)","items":["Share the five feature statuses with Feature details and validate a status-only update that preserves other metadata, document reviews and workflow progress — shared/workspace.ts, server/main.ts, server/feature-workspace.ts, server/store.ts, src/FrameworkControls.tsx","Make the status beneath the title keyboard and pointer accessible. Show save errors, update all matching sidebar rows and use a green checkmark for Complete — src/main.tsx, src/style.css","Test desktop and phone changes, reload, cancellation, failed saves, independent document reviews and preservation of the selected workspace — tests/foundation.test.mjs"]},
+    {"name":"Name a new chat in the sidebar","check":"Choose New conversation, type immediately in the blank Chats row and press Enter to open the named conversation. (FR-013, FR-014, SC-009)","items":["Route both new chat actions to a single focused row under the current scope. Keep phone navigation visible while naming — src/AgentChat.tsx, src/main.tsx, src/style.css","Confirm a nonblank name once, support cancellation without changing the current draft and keep failed names available for retry — src/AgentChat.tsx","Verify immediate typing, cancellation, validation, retry, scoped creation and selection after reload on desktop and phone — tests/foundation.test.mjs, tests/visual-workspace.test.mjs"]}
+  ]
+  let next=0
+  phases.forEach((p,i)=>{
+    p.tasks=p.items.map(copy=>({copy,index:next++}))
+    if(i===1||i===2) p.priority='P'+i
+  })
+  const docs=[
+    {name:'Specification',file:'spec.md',intro:'Feature specification',parts:[
+      {name:'Overview',body:'Keep the selected feature, conversation and document in view while moving between workspace tools on desktop or mobile.'},
+      {name:'Navigate across panes',priority:'P1',goal:phases[1].goal,body:'The main work loop depends on the conversation and file staying together.',check:'Open a long file at desktop width, collapse each pane by keyboard, then return to chat at phone width without losing the file.'},
+      {name:'Personalize future sessions',priority:'P2',goal:phases[2].goal,body:'Preferences remove repeated setup and keep the interface readable.',check:'Save each appearance in Settings, open a conversation and document, then reload. Compare the workspace with the palette below. Change the default agent and compare the registration form with an existing project’s settings.'},
+      {name:'Workspace palette',body:'Use the workbench colors from Microsoft’s Dark Modern and Light Modern themes. Dark Modern inherits the default dark list selection.'},
+      {name:'Edge cases',body:'A long feature name, an empty project or a hidden pane must leave a way to return to the workspace. With no registered project, show registration directly. With no reviews, show an empty state in Reviews. Project chat offers project-wide reviews.'}
+    ]},
+    {name:'Plan',file:'plan.md',intro:'Implementation plan',parts:[
+      {name:'Summary',body:'Keep the selected feature, conversation and document in view while moving between workspace tools on desktop or mobile. Provide shared navigation and panel controls for populated and empty workspaces.'},
+      {name:'Technical context',body:'TypeScript on Node.js 24.13+ with a React 19 and Vite web client. Global settings in SQLite, with pane and navigation state held by the browser.'},
+      {name:'Navigate across panes',body:'Compose navigation around the same project workspace. Keep the feature header and workflow rail above the scrolling chat and document panes. Derive review text, branch, framework and agent from the active selection.'},
+      {name:'Personalize future sessions',body:'Read global preferences through /api/state and save through PUT /api/settings. Map the existing dark and light values to Dark Modern and Light Modern in the shared stylesheet.'},
+      {name:'Verification',body:'Start a chat by pointer and keyboard on desktop and phone. Type immediately, cancel with Escape, then confirm a name with Enter. Check blank names, failed saves, retry and selection after reload in project and feature chat.'}
+    ]},
+    {name:'Tasks',file:'tasks.md',parts:phases},
+    {name:'Changes',file:'Changes',parts:[]}
+  ]
+  const svg={
+    file:'<path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM13 2v7h7M8 13h8M8 17h6M8 9h1"/>',
+    search:'<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>',
+    add:'<path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h6M13 2v7h7l-7-7M20 9v4M15 19h7M18.5 15.5v7"/>',
+    right:'<path d="m9 6 6 6-6 6"/>',
+    check:'<path d="m5 12 4 4L19 6"/>',
+    done:'<circle cx="12" cy="12" r="9.5"/><path d="m8 12 3 3 5-6"/>',
+    notes:'<path d="M21 14a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4zM8 9h8M8 13h5"/>',
+    close:'<path d="m6 6 12 12M6 18 18 6"/>',
+    list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/>',
+    info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.1"/>',
+    draft:'<circle cx="12" cy="12" r="8" stroke-dasharray="3.1 3.1"/>',
+    circle:'<circle cx="12" cy="12" r="9"/>'
+  }
+  const icon=(key,cls='')=>`<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${svg[key]}</svg>`
+  const pad=n=>String(n).padStart(2,'0')
+  const tabs=docs.map((d,i)=>`<button data-doc="${i}">${d.name}</button>`).join('')
+  const tool=(act,label)=>`<button class="tool" data-act="${act}" aria-label="${label}" data-tooltip="${label}">${icon(act)}</button>`
+  const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+  const instances=[]
+  const save=()=>window.openai?.setWidgetState?.({privateContent:{documents:instances.map(x=>x.snapshot())}})?.catch(()=>{})
+  root.querySelectorAll('.sm-doc').forEach(pane=>{
+    const guide=pane.classList.contains('guide'), folds=pane.classList.contains('folds')
+    const $=s=>pane.querySelector(s), $$=s=>Array.from(pane.querySelectorAll(s))
+    let doc=2, checks=Array(next).fill(true), parts, lastFocus, active=0
+    const off=[0,0,0,0], opened=docs.map(()=>new Set([0,1]))
+    const notes=docs.map(()=>[]), approvals=docs.map(()=>false)
+    const files=`<nav class="files" aria-label="Feature files">${tabs}</nav>`
+    pane.innerHTML=`<div class="shell">
+      <header class="bar"><div class="brand">${icon('file')}Feature documents</div>${guide?'':files}
+        ${tool('search','Search documents')}${tool('add','New document')}
+      </header>${guide?files:''}
+      <div class="work"><nav class="rail" aria-label="Document sections"></nav>
+        <div class="scroll" role="region" aria-label="Rendered document"><article class="sheet"></article></div>
+      </div>
+      <footer class="reviewbar"><span class="status" aria-live="polite"></span>
+        <div class="actions"><button data-act="comment">${icon('notes')}Comment</button>
+          <button data-act="approve" class="primary">${icon('check')}Approve</button></div>
+      </footer>
+      <div class="shade" hidden><div role="dialog" aria-label="Document actions" class="popup"></div></div>
+    </div>`
+    const sheet=$('.sheet'), scroll=$('.scroll'), rail=$('.rail'), shade=$('.shade'), popup=$('.popup')
+    const partButtons=()=>parts.map((p,i)=>`<button class="result" data-jump="${i}"><span>${pad(i+1)}</span>${p.name}</button>`).join('')
+    function task({index,copy}){
+      const [desc,src]=copy.split(' — ')
+      return `<label class="row"><input type="checkbox" data-task="${index}" ${checks[index]?'checked':''}>
+        <span class="id">T${String(index+1).padStart(3,'0')}</span><span class="copy">${desc} ${src?src.split(', ').map(x=>`<code class="src">${x}</code>`).join(' '):''}</span></label>`
+    }
+    function section(p,i){
+      const content=`${p.goal?`<p><strong>Goal</strong> ${p.goal}</p>`:''}${p.body?`<p>${p.body}</p>`:''}${p.check?`<p class="checkpt"><strong>${doc===0?'Independent test':'Checkpoint'}</strong> ${p.check}</p>`:''}${p.tasks?.map(task).join('')||''}`
+      const priority=p.priority?`<span class="priority">${p.priority}</span>`:''
+      if(folds) return `<section class="group" data-section="${i}"><h2>
+        <button class="summary" data-part="${i}" aria-expanded="${opened[doc].has(i)}">${icon('right','angle')}
+        <span>${doc===2?`<span class="prefix">Phase ${i+1}</span> `:''}${p.name}</span>${priority}
+        ${p.tasks?`<span class="count" data-count="${i}"></span>`:''}</button></h2>
+        <div class="inside" ${opened[doc].has(i)?'':'hidden'}>${content}</div></section>`
+      return `<section class="topic" data-section="${i}">
+        ${guide?'':`<div class="tagline">${doc===2?'Phase':'Section'} ${pad(i+1)}${p.priority&&doc===2?' · User story '+i:''}</div>`}
+        <div class="heading">${guide?`<span class="num">${pad(i+1)}</span>`:''}<h2>${p.name}</h2>${priority}</div>${content}</section>`
+    }
+    function status(){
+      const n=notes[doc].length
+      $('.status').innerHTML=`${approvals[doc]?icon('done','ok')+'Approved':icon('draft')+'Draft'}<span class="dot"></span><span class="remaining">${n?n+' unresolved':'<span class="full-label">0 unresolved</span>'}</span>`
+      const approve=$('[data-act=approve]')
+      approve.disabled=approvals[doc]
+      approve.innerHTML=n?'<span class="full-label">Submit feedback to agent</span><span class="small-label">Feedback</span>':icon('check')+(approvals[doc]?'Approved':'Approve')
+      if(doc!==2)return
+      const done=checks.filter(Boolean).length
+      $('.task-total').innerHTML=icon(done===next?'done':'circle')+done+' of '+next+' tasks complete'
+      $('.task-total').style.color=done===next?'':'var(--dim)'
+      $$('[data-count]').forEach(el=>{
+        const list=parts[+el.dataset.count].tasks, total=list.filter(t=>checks[t.index]).length
+        el.innerHTML=icon(total===list.length?'done':'circle')+total+' / '+list.length
+        el.style.color=total===list.length?'':'var(--dim)'
+      })
+    }
+    function foldsState(){
+      if(!folds||!parts.length)return
+      $$('[data-part]').forEach(b=>{
+        const show=opened[doc].has(+b.dataset.part)
+        b.setAttribute('aria-expanded',String(show))
+        b.closest('.group').querySelector('.inside').hidden=!show
+      })
+      $('.all').textContent=opened[doc].size===parts.length?'Collapse all':'Expand all'
+    }
+    function highlight(){
+      if(!guide||!parts.length||!pane.offsetWidth)return
+      const top=scroll.getBoundingClientRect().top+42
+      active=0
+      $$('[data-section]').forEach((el,i)=>{if(el.getBoundingClientRect().top<=top)active=i})
+      if(scroll.scrollTop>0 && scroll.scrollTop+scroll.clientHeight>=scroll.scrollHeight-2)active=parts.length-1
+      rail.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-current',String(i===active)))
+    }
+    function display(){
+      const d=docs[doc]
+      parts=d.parts
+      $$('[data-doc]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.doc===doc)))
+      $('.reviewbar').hidden=doc===3
+      rail.innerHTML=guide&&parts.length?`<h3>On this page</h3>${partButtons()}`:''
+      if(doc===3){
+        sheet.innerHTML='<h1>Feature changes</h1><p>No changes in this sample.</p>'
+        scroll.scrollTop=0
+        return
+      }
+      sheet.innerHTML=`<div class="trail">specs ${icon('right')} 002-workspace-layout ${icon('right')} <b>${d.file}</b></div>
+        <h1>Workspace navigation and preferences</h1>
+        <div class="meta">${doc===2?'<span class="task-total" aria-live="polite"></span>':d.intro}
+          <span class="dot"></span><button data-act="info" aria-label="Source notes" data-tooltip="Source notes">${icon('info')}<span class="source-name">Source notes</span></button>
+          ${guide?`<button data-act="jump" class="jump">${icon('list')}Sections</button>`:''}
+          ${folds?'<button class="all" data-act="all"></button>':''}
+        </div><div class="comments"></div>${parts.map(section).join('')}`
+      $('.comments').innerHTML=notes[doc].map((text,i)=>`<div class="note"><button data-resolve="${i}">Resolve</button>${escape(text)}</div>`).join('')
+      foldsState()
+      status()
+      scroll.scrollTop=off[doc]
+      highlight()
+    }
+    scroll.addEventListener('scroll',highlight,{passive:true})
+    new ResizeObserver(highlight).observe(scroll)
+    function close(){
+      shade.hidden=true
+      popup.replaceChildren()
+      for(const el of $('.shell').children)el.inert=false
+      lastFocus?.focus({preventScroll:true})
+    }
+    function modal(title,html){
+      if(shade.hidden) lastFocus=document.activeElement
+      for(const el of $('.shell').children)el.inert=el!==shade
+      shade.hidden=false
+      popup.setAttribute('aria-label',title)
+      popup.innerHTML=`<div class="popuphead">${title}${tool('close','Close')}</div>${html}`
+      ;(popup.querySelector('input,textarea,.result')||popup.querySelector('button')).focus({preventScroll:true})
+    }
+    function jump(i){
+      if(!shade.hidden)close()
+      if(folds){opened[doc].add(i);foldsState()}
+      const target=$('[data-section="'+i+'"]')
+      scroll.scrollTop+=target.getBoundingClientRect().top-scroll.getBoundingClientRect().top-12
+      if(guide){
+        rail.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-current',String(j===i)))
+      }
+    }
+    function openDoc(i){
+      if(!shade.hidden)close()
+      off[doc]=scroll.scrollTop
+      doc=i
+      display()
+    }
+    function results(){
+      const query=$('.popup input').value.trim().toLowerCase()
+      const matches=docs.slice(0,3).flatMap((d,i)=>d.parts.flatMap((p,j)=>
+        [d.name,d.file,p.name,p.body,p.goal,p.check,...(p.items||[])].join(' ').toLowerCase().includes(query)?
+        [`<button class="result" data-hit="${i}" data-index="${j}"><span>${d.file}</span>${p.name}</button>`]:[]))
+      $('.results').innerHTML=matches.join('')||'<p>No matching sections</p>'
+    }
+    pane.addEventListener('input',e=>{
+      if(e.target.matches('[type=search]'))results()
+      if(e.target.matches('textarea'))$('[data-act=post]').disabled=!e.target.value.trim()
+    })
+    pane.addEventListener('change',e=>{
+      if(!e.target.matches('[data-task]'))return
+      checks[+e.target.dataset.task]=e.target.checked
+      approvals[doc]=false
+      status()
+      save()
+    })
+    pane.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&!shade.hidden){e.preventDefault();close()}
+    })
+    pane.addEventListener('click',e=>{
+      if(e.target===shade){close();return}
+      const b=e.target.closest('button')
+      if(!b)return
+      const a=b.dataset
+      if('doc' in a)openDoc(+a.doc)
+      if('hit' in a){openDoc(+a.hit);jump(+a.index)}
+      if('jump' in a)jump(+a.jump)
+      if('resolve' in a){notes[doc].splice(+a.resolve,1);off[doc]=scroll.scrollTop;display()}
+      if('part' in a){
+        const set=opened[doc], i=+a.part
+        if(set.has(i))set.delete(i);else set.add(i)
+        foldsState()
+      }
+      switch(a.act){
+        case 'all':
+          opened[doc]=opened[doc].size===parts.length?new Set():new Set(parts.map((_,i)=>i))
+          foldsState()
+          break
+        case 'close':close();break
+        case 'jump':modal('On this page',partButtons());break
+        case 'info':
+          modal('Source notes','<p>Milestone 1 · Application foundation</p><p>Milestone 9 · Chat-first workspace</p><p>Milestone 13 · Project setup and settings</p><p>Milestone 15 · Visual and journey verification</p>'+(doc===2?'<p>Checked items describe existing implementation or regression coverage.</p>':''))
+          break
+        case 'search':
+          modal('Search documents','<input type="search" aria-label="Search documents" placeholder="Find a file or section"><div class="results"></div>')
+          results()
+          break
+        case 'add':
+          modal('New document','<p>specs/002-workspace-layout/</p><input aria-label="File name" placeholder="document.md"><p>Creating files is unavailable in this mockup.</p>')
+          break
+        case 'comment':
+          modal('Comment on '+docs[doc].file,'<textarea aria-label="Comment" placeholder="Add a comment…"></textarea><div class="actions"><button data-act="close">Cancel</button><button class="primary" data-act="post" disabled>Add comment</button></div>')
+          break
+        case 'post':
+          notes[doc].push($('textarea').value.trim())
+          approvals[doc]=false
+          close();off[doc]=0;display()
+          break
+        case 'approve':
+          if(notes[doc].length){
+            modal('Feedback on '+docs[doc].file,notes[doc].map(t=>'<p>'+escape(t)+'</p>').join('')+'<p>Sending feedback is unavailable in this mockup.</p>')
+          }else{
+            modal('Approve '+docs[doc].file+'?','<p>This changes only the sample document.</p><div class="actions"><button data-act="close">Cancel</button><button class="primary" data-act="confirm">Approve</button></div>')
+          }
+          break
+        case 'confirm':close();approvals[doc]=true;status();break
+      }
+      if(shade.hidden)save()
+    })
+    const style={size:14,gap:26,path:true}
+    function applyStyle(){
+      pane.style.setProperty('--size',style.size+'px')
+      pane.style.setProperty('--gap',style.gap+'px')
+      pane.toggleAttribute('data-no-path',!style.path)
+    }
+    display()
+    applyStyle()
+    instances.push({
+      snapshot:()=>({doc,checks,expanded:opened.map(s=>[...s])}),
+      restore:data=>{
+        if(!data||!Number.isInteger(data.doc)||!docs[data.doc])return
+        doc=data.doc
+        if(Array.isArray(data.checks)&&data.checks.length===next)checks=data.checks.map(Boolean)
+        data.expanded?.forEach((list,i)=>{if(opened[i]&&Array.isArray(list))opened[i]=new Set(list.filter(n=>docs[i].parts[n]))})
+        display()
+      }
+    })
+    if(globalThis.Tweak){
+      const tweak=new Tweak({container:pane,onChange:applyStyle})
+      tweak.addSlider(style,'size',{label:'Body text',min:13,max:17,unit:'px'})
+      tweak.addSlider(style,'gap',{label:'Section spacing',min:16,max:36,unit:'px'})
+      tweak.addToggle(style,'path',{label:'Show file path'})
+    }
+  })
+  function restore(s){
+    const data=s?.privateContent?.documents
+    if(Array.isArray(data))instances.forEach((x,i)=>x.restore(data[i]))
+  }
+  restore(window.openai?.widgetState)
+  window.addEventListener('openai:set_globals',e=>restore(e.detail?.globals?.widgetState))
+  if(window.top===window&&!window.openai&&!globalThis.Tweak){
+    document.documentElement.style.colorScheme='light dark'
+    document.title='Feature documents · Design options'
+    document.body.style.cssText='background:light-dark(#f1f2f4,#121212);margin:0;padding:0 10px 32px'
+    root.querySelectorAll('[data-variant]').forEach(section=>{
+      section.hidden=false
+      const label=document.createElement('h2')
+      label.style.cssText='max-width:980px;margin:24px auto 12px;font:600 17px system-ui'
+      label.textContent=section.dataset.variant
+      section.prepend(label)
+    })
+  }
+})()
+</script>

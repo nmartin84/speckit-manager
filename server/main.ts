@@ -17,7 +17,7 @@ import { inNativeSkillDirectory, packageLimits, within } from './skill-packages.
 import { localExecution } from './execution.ts'
 import { openRepositoryLink } from './open-file.ts'
 import { findTool, inspectEnvironment } from './environment.ts'
-import { editFeature, projectWorkspace } from './feature-workspace.ts'
+import { assignComponent, discussionTask, editFeature, projectWorkspace, updateFeatureStatus } from './feature-workspace.ts'
 import { applySetup, setupPlan } from './framework-setup.ts'
 import { installationPlan, applyInstallation } from './installation.ts'
 import { gitState, gitDiff, gitAction } from './git.ts'
@@ -41,6 +41,13 @@ const dataDir = path.resolve(
   process.env.SPEC_MANAGER_DATA || config.dataDir || path.join(homedir(), '.spec-manager'),
 )
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
+const staticTypes = new Map([
+  ['/', 'text/html; charset=utf-8'],
+  ['/favicon.svg', 'image/svg+xml'],
+  ['/manifest.webmanifest', 'application/manifest+json'],
+  ['/folded-s-192.png', 'image/png'],
+  ['/folded-s-512.png', 'image/png'],
+])
 fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 })
 const store = new WorkspaceStore(path.join(dataDir, 'workspace.sqlite'))
 const chatService = new ChatService(store)
@@ -144,7 +151,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (route === '/api/projects' && method === 'POST')
       return json(200, await onboard(store, await input(req), dataDir))
-    const workspace = route.match(/^\/api\/projects\/([\w-]+)\/(identity|workspace|workflows|chats|agent-settings|features|framework-setup)(?:\/([\w-]+)(?:\/(turns|cancel|answer))?)?$/)
+    const workspace = route.match(/^\/api\/projects\/([\w-]+)\/(identity|workspace|workflows|chats|agent-settings|features|framework-setup)(?:\/([\w-]+)(?:\/(turns|follow-up|cancel|answer))?)?$/)
     const imageRoute = route.match(/^\/api\/projects\/([\w-]+)\/chats\/([\w-]+)\/turns\/([\w-]+)\/images\/(\d+)$/)
     if (imageRoute && method === 'GET') {
       const [, project, chat, turn, position] = imageRoute
@@ -195,11 +202,15 @@ const server = http.createServer(async (req, res) => {
       }
       if (resource === 'features' && !chatId && method === 'PUT')
         return json(200, await editFeature(store, id, await input(req)))
+      if (resource === 'features' && !chatId && method === 'PATCH') {
+        const data = await input(req)
+        return json(200, 'review' in data ? await updateFeatureStatus(store, id, data) : await assignComponent(store, id, data))
+      }
       if (resource === 'features' && !chatId && method === 'POST') {
         const data = await input(req)
         if (typeof data.name !== 'string' || !data.name.trim() || data.name.length > 160)
           throw new RequestError(400, 'Enter a feature name of up to 160 characters.')
-        if (!project.writable) throw new RequestError(409, 'Enable workspace edits in Project settings to create a feature.')
+        if (!project.writable) throw new RequestError(409, 'Enable workspace edits in Settings to create a feature.')
         store.assertIdle(id)
         const chat = store.createChat(id, '', agent, data.name.trim().slice(0, 120))
         try {
@@ -237,7 +248,13 @@ const server = http.createServer(async (req, res) => {
         const scope = url.searchParams.get('scope') ?? ''
         if (method === 'GET') return json(200, store.chats(id, scope, agent))
         if (method === 'POST') {
-          const { title } = await input(req)
+          const { title, taskId } = await input(req)
+          if (taskId !== undefined) {
+            const feature = await checkScope(store, id, scope)
+            if (store.project(id).agent !== agent) throw new RequestError(409, 'The project agent changed. Reopen chat.')
+            const task = discussionTask(root, feature, taskId)
+            return json(200, store.taskChat(id, scope, agent, task.id))
+          }
           if (typeof title !== 'string' || !title.trim() || title.length > 120)
             throw new RequestError(400, 'Enter a conversation name of up to 120 characters.')
           await checkScope(store, id, scope)
@@ -256,6 +273,10 @@ const server = http.createServer(async (req, res) => {
         if (action === 'turns' && method === 'POST') {
           const data = await input(req)
           return json(202, await chatService.start(id, chatId, data.prompt, data.action, { images: data.images, skills:data.skills }))
+        }
+        if (action === 'follow-up' && method === 'POST') {
+          await chatService.followUp(id, chatId, await input(req))
+          return json(202, {})
         }
         if (action === 'cancel' && method === 'POST') {
           chatService.cancel(chatId, (await input(req)).turn)
@@ -311,22 +332,15 @@ const server = http.createServer(async (req, res) => {
         return json(200, saved)
       }
     }
-    if (
-      method === 'GET' &&
-      (route === '/' || /^\/assets\/[\w.-]+\.(js|css)$/.test(route))
-    ) {
+    const contentType = /^\/assets\/[\w.-]+\.(js|css)$/.test(route)
+      ? (route.endsWith('.js') ? 'text/javascript' : 'text/css')
+      : staticTypes.get(route)
+    if (method === 'GET' && contentType) {
       const asset = path.join(
         dist,
         route === '/' ? 'index.html' : route.slice(1),
       )
-      res.setHeader(
-        'Content-Type',
-        route === '/'
-          ? 'text/html; charset=utf-8'
-          : route.endsWith('.js')
-            ? 'text/javascript'
-            : 'text/css',
-      )
+      res.setHeader('Content-Type', contentType)
       return res.end(await fs.promises.readFile(asset))
     }
     throw new RequestError(404, 'Resource not found.')

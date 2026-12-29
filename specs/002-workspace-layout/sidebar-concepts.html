@@ -1,0 +1,411 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<div id="sm-sidebars" class="viz-carousel viz-dotted-background" aria-label="Spec Manager sidebar designs">
+  <section data-variant="Feature tree" aria-label="Feature tree"><aside class="sm-pane" aria-label="Feature tree navigation"></aside></section>
+  <section data-variant="Focus view" aria-label="Focus view" hidden><aside class="sm-pane" aria-label="Focused feature navigation"></aside></section>
+  <section data-variant="Activity rail" aria-label="Activity rail" hidden><aside class="sm-pane" aria-label="Activity rail navigation"></aside></section>
+</div>
+<style>
+#sm-sidebars .sm-pane, .sm-study {
+  --surface: light-dark(#f8f8f8,#181818);
+  --paper: light-dark(#fff,#1f1f1f);
+  --ink: light-dark(#3b3b3b,#ccc);
+  --quiet: light-dark(#616161,#a4a4a4);
+  --strong: light-dark(#151515,#f5f5f5);
+  --rule: light-dark(#e5e5e5,#2b2b2b);
+  --field: light-dark(#fff,#313131);
+  --edge: light-dark(#cecece,#3c3c3c);
+  --hover: light-dark(#efefef,#2a2d2e);
+  --active: light-dark(#e8e8e8,#04395e);
+  --on-active: light-dark(#000,#fff);
+  --action: light-dark(#005fb8,#0078d4);
+  --link: light-dark(#005fb8,#4daafc);
+  --done: light-dark(#167044,#4ec9b0);
+  --review: light-dark(#895503,#e2c08d);
+  --draft: light-dark(#5955a4,#c6abef);
+  --shade: light-dark(#0000000d,#00000033);
+  color:var(--ink); font:13px/1.45 "Segoe UI",system-ui,sans-serif;
+}
+#sm-sidebars .sm-pane {
+  width:min(100%,var(--pane-width,280px)); height:720px;
+  margin:12px auto; position:relative; background:var(--surface); border:1px solid var(--edge);
+  display:flex; overflow:hidden; border-radius:9px; text-align:left; box-shadow:0 6px 21px var(--shade);
+}
+#sm-sidebars .sm-pane, #sm-sidebars .sm-pane * { box-sizing:border-box }
+#sm-sidebars .sm-pane {
+  & [hidden] { display:none !important }
+  & button, & input { appearance:none; font:inherit; color:inherit; border:0; background:none; margin:0; padding:0; text-align:left; min-width:0 }
+  & button { display:flex; align-items:center; gap:9px; border-radius:5px; min-height:var(--row,32px); padding:5px 8px; line-height:1.3; width:100% }
+  & button:hover { background:var(--hover); color:var(--strong) }
+  & button:focus-visible, & .search:focus-within, & .edit:focus-within { outline:2px solid var(--action); outline-offset:-2px }
+  & input:focus { outline:none }
+  & svg { flex:none; display:block; width:16px; height:16px; color:var(--quiet) }
+  & .flex { display:flex; align-items:center; gap:6px; min-width:0 }
+  & .fill { flex:1; min-width:0 }
+  & .caption { min-width:0; flex:1; overflow-wrap:anywhere }
+  & strong { color:var(--strong); font-weight:600 }
+  & small { font-size:11px; line-height:1.4; color:var(--quiet) }
+  & .stack { display:grid; gap:2px; min-width:0; overflow-wrap:anywhere; flex:1 }
+  & .icon { flex:none; width:28px; min-height:28px; padding:0; justify-content:center }
+  & .body { display:flex; flex:1; flex-direction:column; min-width:0 }
+  & .top { padding:9px 8px 10px; border-bottom:1px solid var(--rule) }
+  & .project { min-height:46px; padding:4px 6px; gap:10px }
+  & .project strong { font-size:14px; letter-spacing:-.2px }
+  & .project .logo { background:color-mix(in srgb,var(--link) 13%,var(--surface)); color:var(--link); width:32px; height:32px; border-radius:7px; display:grid; place-items:center }
+  & .logo svg { color:inherit; width:19px; height:19px }
+  & .flow { padding:9px 9px 14px; flex:1; min-height:0; overflow:auto; scrollbar-width:thin; scrollbar-color:var(--edge) transparent }
+  & .search, & .edit { border-radius:5px; padding:0 8px; margin:3px 3px 8px; min-height:32px; background:var(--field); border:1px solid var(--edge); gap:7px; display:flex; align-items:center }
+  & .search input, & .edit input { flex:1; width:0; font-size:12px; min-height:30px }
+  & input::placeholder { color:var(--quiet); opacity:1 }
+  & .search svg { width:14px }
+  & .group { margin-top:10px; border-top:1px solid var(--rule); padding-top:9px }
+  & .head { display:flex; align-items:center; margin:0 0 4px; gap:2px; padding-right:3px }
+  & .head b, & .label { font:650 10.5px/1.4 "Segoe UI",sans-serif; text-transform:uppercase; letter-spacing:1.15px; color:var(--quiet) }
+  & .head b { flex:1; padding:7px 7px }
+  & .label { display:block; margin:16px 8px 6px }
+  & .num { font:11px/1.4 Consolas,monospace; color:var(--quiet); font-variant-numeric:tabular-nums }
+  & .folder { font-weight:600; font-size:12px; gap:5px; padding-inline:5px 9px }
+  & .folder svg, & .status svg { width:14px; height:14px }
+  & .feature { gap:8px; font-size:12.5px; padding-left:10px }
+  & .feature.here { color:var(--strong); font-weight:600; background:var(--paper) }
+  & .here .num { color:var(--link) }
+  & .children { margin:2px 0 5px 19px; padding-left:7px; border-left:1px solid var(--edge) }
+  & .children button { font-size:12px; min-height:30px; gap:7px }
+  & .children .head { margin:2px 0 0 }
+  & .children .head b { font-size:10px }
+  & .status { display:inline-flex; flex:none; align-items:center; gap:4px; font-size:11px; font-weight:500; color:var(--tone) }
+  & .status svg, & .tone svg { color:var(--tone) }
+  & .review { --tone:var(--review) }
+  & .approved { --tone:var(--done) }
+  & .draft { --tone:var(--draft) }
+  & .running { --tone:var(--link) }
+  & .selected { color:var(--on-active); background:var(--active); box-shadow:inset 2px 0 var(--action); font-weight:600 }
+  & .selected:is(:hover,:focus) { background:var(--active); color:var(--on-active) }
+  & .selected :is(svg,small,strong,.num) { color:inherit }
+  & .selected .status { color:inherit }
+  & .foot { margin-top:auto; padding:8px 10px; border-top:1px solid var(--rule); font-size:12px }
+  & .foot .ready { gap:8px; flex:1; font-size:12px; padding:4px 6px }
+  & .ready svg { color:var(--done); width:14px }
+  & .ready small { font-size:12px }
+  & .focus { margin:4px 2px 10px; padding:10px; background:var(--paper); border:1px solid var(--edge); width:calc(100% - 4px); border-radius:7px }
+  & .focus strong { font-size:15px; line-height:1.45; letter-spacing:-.25px }
+  & .focus .stack { gap:5px }
+  & .primary { justify-content:center; background:var(--action); color:white; font-size:12px; font-weight:600; min-height:34px }
+  & .primary svg { color:inherit }
+  & .primary:hover { background:light-dark(#0258a8,#026ec1); color:white }
+  & .thread { margin-block:2px; padding-block:9px; align-items:flex-start }
+  & .thread > svg { margin-top:1px }
+  & .thread small { font-weight:400 }
+  & .thread .stack { gap:3px }
+  & .rail { width:44px; border-right:1px solid var(--rule); display:flex; flex-direction:column; gap:4px; padding:5px 0; background:var(--paper) }
+  & .rail button { justify-content:center; min-height:42px; border-radius:0 }
+  & .rail svg { width:20px; height:20px }
+  & .rail .current { box-shadow:inset 3px 0 var(--action); background:var(--surface) }
+  & .current svg { color:var(--strong) }
+  & .queue { padding:9px 8px; margin-bottom:3px; gap:7px }
+  & .queue .stack { gap:5px; font-size:12.5px }
+  & .queue small { font-weight:400; font-size:11px }
+  & .queue strong { font-weight:500 }
+  & .queue.selected strong { font-weight:650 }
+  & .queue-head { display:flex; align-items:center; gap:7px; margin:15px 7px 7px; font-size:12px; font-weight:600; color:var(--tone) }
+  & .queue-head small { margin-left:auto }
+  & .overlay { background:var(--surface); padding:10px; overflow:auto; width:100%; height:100% }
+  & .bar { border-bottom:1px solid var(--rule); padding-bottom:9px; margin-bottom:12px }
+  & .bar strong { font-size:14px }
+  & .overlay label { margin:12px 5px 6px; display:block; color:var(--quiet); font-size:12px }
+  & .overlay .edit { margin:0 0 12px }
+  & .empty { margin:16px 9px; color:var(--quiet); font-size:12px }
+  & .path { overflow-wrap:anywhere; margin:5px 7px 12px; font:12px/1.5 Consolas,monospace }
+  & .detail { padding:8px; margin-bottom:6px; border-bottom:1px solid var(--rule) }
+}
+@media (pointer:coarse) {
+  #sm-sidebars .sm-pane :is(button,.icon,.children button,.primary,.rail button,.ready) { min-height:44px }
+  #sm-sidebars .sm-pane :is(.search input,.edit input) { font-size:16px; min-height:42px }
+  #sm-sidebars .sm-pane .icon { width:44px }
+}
+/* A local file shows all three designs together without an embedded preview host. */
+.sm-study { margin:0; background:var(--paper); padding:clamp(10px,3vw,40px); color-scheme:dark }
+.sm-study .cursor-interaction { cursor:pointer }
+.sm-study .study-bar { display:flex; gap:18px; flex-wrap:wrap; align-items:center; justify-content:space-between; margin:0 auto 24px; max-width:var(--study-width) }
+.sm-study h1 { font-size:23px; letter-spacing:-.6px; margin:0; font-weight:600; color:var(--strong) }
+.sm-study .controls { display:flex; gap:10px; flex-wrap:wrap }
+.sm-study select { font:inherit; color:var(--ink); padding:6px 8px; border:1px solid var(--edge); border-radius:6px; background:var(--surface) }
+.sm-study .comparison { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--pane-width)),1fr)); gap:22px; max-width:var(--study-width); margin:auto }
+.sm-study .comparison section { min-width:0 }
+.sm-study .study-label { max-width:var(--pane-width); margin:auto; min-height:60px }
+.sm-study h2 { font-size:16px; font-weight:600; margin:0 0 4px; color:var(--strong) }
+.sm-study p { margin:0; color:var(--quiet); font-size:12.5px; line-height:1.45 }
+</style>
+<script>
+(() => {
+  const root = document.getElementById('sm-sidebars')
+  const designs = [...root.querySelectorAll('[data-variant]')]
+  const local = location.protocol === 'file:' || location.pathname.endsWith('/sidebar-concepts.html')
+  if (local) {
+    document.title = 'Sidebar concepts · Spec Manager'
+    document.body.classList.add('sm-study')
+    root.className = 'comparison'
+    document.body.style.setProperty('--pane-width','280px')
+    document.body.style.setProperty('--study-width','max(960px, calc(3 * var(--pane-width) + 44px))')
+    const notes = ['Browse by component. Expand a feature to see its chats and files.', 'Keep one feature in view. Switch features from the top of the pane.', 'Group work by status. Switch between features, chats and reviews.']
+    designs.forEach((section, i) => {
+      section.hidden = false
+      section.insertAdjacentHTML('afterbegin', `<header class="study-label"><h2>${section.dataset.variant}</h2><p>${notes[i]}</p></header>`)
+    })
+    root.insertAdjacentHTML('beforebegin', `<header class="study-bar"><h1>Sidebar concepts</h1><div class="controls">
+      <select aria-label="Sidebar width"><option value="238px">238 px · Compact</option><option value="280px" selected>280 px · Standard</option><option value="320px">320 px · Wide</option></select>
+      <select aria-label="Appearance"><option value="dark">Dark Modern</option><option value="light">Light Modern</option></select></div></header>`)
+    const [width, theme] = document.querySelectorAll('.study-bar select')
+    width.onchange = () => document.body.style.setProperty('--pane-width',width.value)
+    theme.onchange = () => document.body.style.colorScheme = theme.value
+  }
+
+  const paths = {
+    repo:'M5 19V5a2 2 0 0 1 2-2h12v14H7a2 2 0 1 0 0 4h12v-4M9 3v14m3-10h4',
+    switch:'m7 9 5-5 5 5M7 15l5 5 5-5',
+    down:'m6 9 6 6 6-6', right:'m9 6 6 6-6 6', back:'M20 12H4m7-7-7 7 7 7',
+    search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
+    chat:'M5 4h14q2 0 2 2v10q0 2-2 2H9l-6 4V6q0-2 2-2Z',
+    plus:'M5 12h14M12 5v14', close:'m6 6 12 12M18 6 6 18',
+    file:'M5 2h9l5 5v15H5ZM14 2v6h5M9 12h6m-6 4h4',
+    layers:'m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5',
+    gear:'m10 2 4 0 .8 2.8 2.1 1.1 2.8-.6 2 3.5-2 2v2.4l2 2-2 3.5-2.8-.6-2.1 1.1L14 22h-4l-.8-2.8-2.1-1.1-2.8.6-2-3.5 2-2v-2.4l-2-2 2-3.5 2.8.6 2.1-1.1ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z',
+    filter:'M3 6h18M6 12h12m-9 6h6',
+    approved:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0Zm-14 0 3 3 5-6',
+    review:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6v6l4 2',
+    running:'M12 2a10 10 0 1 0 10 10M12 7a5 5 0 1 0 5 5',
+    draft:'M13 5H4v15h15v-9m-10 4 1-4L19 2l3 3-9 9Z',
+    reviews:'M5 2h10l4 4v16H5ZM9 8h3m-3 4h6m-6 4 2 2 4-4',
+    check:'m5 12 5 5L20 6', details:'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4M8 16v4'
+  }
+  const icon = key => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`
+  const escape = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+  const action = (cmd,html,cls='',attrs='') => `<button class="cursor-interaction ${cls}" type="button" data-cmd="${cmd}" ${attrs}>${html}</button>`
+  const tool = (cmd,key,name,cls='icon') => action(cmd,icon(key),cls,`aria-label="${name}" data-tooltip="${name}"`)
+  const names = {review:'In review',approved:'Approved',running:'Running',draft:'Draft'}
+  const state = (s,full=false) => `<span class="status ${s}" role="img" aria-label="${names[s]}" data-tooltip="${names[s]}">${icon(s)}${full?names[s]:''}</span>`
+  const label = value => `<span class="caption">${escape(value)}</span>`
+  const head = (title,extras='') => `<div class="head"><b>${title}</b>${extras}</div>`
+  const num = n => `<span class="num">${n}</span>`
+  const feature = (id,name,group,status,chats=['General']) => ({
+    id,name,group,status,chats,files:['spec.md','plan.md','tasks.md'],active:'chat-0'
+  })
+  const project = (name,features) => ({name,features,general:{name:'Project chat',chats:['General','Project setup'],files:[],active:'chat-0'}})
+  const sample = () => [
+    project('Spec Manager',[
+      feature('002','Workspace layout','Workspace','review',['Sidebar redesign','Modern themes','Pane resizing']),
+      feature('008','Conversations','Workspace','running',['Chat history','Drafts']),
+      feature('011','Document editor','Workspace','approved',['Editor shortcuts']),
+      feature('013','Inline reviews','Review','review',['Resolve threads']),
+      feature('014','Guided workflows','Review','draft',['Stage actions']),
+      feature('016','Git changes','Integrations','approved',['Diff viewer'])
+    ]),
+    project('Release portal',[feature('001','Release notes','Publishing','draft'),feature('002','Approvals','Publishing','review')])
+  ]
+
+  designs.forEach((section,variant) => {
+    const pane = section.querySelector('aside')
+    const projects = sample()
+    let current = projects[0], item = current.features[0], panel = '', tab = 'features', query = '', folded = false
+    const closed = new Set(['Review','Integrations'])
+    const options = {width:280, density:32, showNumbers:true}
+    const statusOf = (f,i) => i === 0 ? f.status : i === 1 ? 'approved' : f.status === 'approved' ? 'approved' : 'draft'
+    const projectButton = () => `<div class="top">${action('projects',`<span class="logo">${icon('repo')}</span><span class="stack"><strong>${escape(current.name)}</strong><small>GitHub Spec Kit</small></span>${icon('switch')}`,'project','aria-label="Switch project"')}</div>`
+    const footer = () => `<div class="foot flex">${action('setup',icon('approved')+'Codex <small>Ready</small>','ready','aria-label="Framework and dependencies"')}${variant===2?'':tool('settings','gear','Project settings')}</div>`
+    const find = (placeholder='Find features or chats') => `<label class="search">${icon('search')}<input type="search" aria-label="${placeholder}" placeholder="${placeholder}" value="${escape(query)}"></label>`
+    const plusFeature = () => tool('new-feature','plus','New feature')
+    const plusChat = () => tool('new-chat','plus','New conversation')
+    const projectChat = () => action('general', icon('chat')+label('Project chat'),item===current.general?'selected':'')
+    const selected = key => key===item.active ? 'selected' : ''
+    const number = f => options.showNumbers ? num(f.id) : ''
+    const chats = (full=false) => item.chats.map((chat,i) => {
+      const time = ['Now','2h','1d'][i] || '2d'
+      const detail = item.id==='002' && current===projects[0] ? {'Sidebar redesign':'Compare navigation options','Modern themes':'Dark and light palettes','Pane resizing':'Keyboard and pointer controls'}[chat] : ''
+      const text = full ? `<span class="stack">${escape(chat)}<small>${detail || 'Conversation'}</small></span>` : label(chat)
+      return action('chat-'+i,icon('chat')+text+`<small>${time}</small>`, (full?'thread ':'')+selected('chat-'+i))
+    }).join('')
+    const docs = () => item.files.map((file,i) => action('file-'+i,icon('file')+label(file)+state(statusOf(item,i),true),selected('file-'+i))).join('')
+    const featureButton = f => action('feature-'+current.features.indexOf(f),number(f)+label(f.name)+state(f.status), 'feature'+(item===f?' here':''),`aria-expanded="${item===f && !folded}"`)
+    function tree() {
+      const groups = [...new Set(current.features.map(f=>f.group))]
+      return find()+projectChat()+(item===current.general ? head('Conversations',plusChat())+chats() : '')+
+        `<div class="group">${head('Features',tool('features','filter','Find by component')+plusFeature())}</div>`+
+        groups.map((g,i) => {
+          const list = current.features.filter(f=>f.group===g)
+          const open = !closed.has(g)
+          return action('group-'+i,icon(open?'down':'right')+label(g)+`<small>${list.length}</small>`,'folder',`aria-expanded="${open}"`)+
+            (open ? list.map(f=>featureButton(f)+(item===f && !folded ?
+              `<div class="children">${head('Chats',plusChat())}${chats()}${head('Documents',tool('details','details','Feature details'))}${docs()}</div>`:'')).join(''):'')
+        }).join('')+empty()
+    }
+    function focus() {
+      const picker = action('features',`<span class="stack"><small>${item.id?'Feature '+item.id:'Project'}</small><strong>${escape(item.name)}</strong>${item.id?state(item.status,true):''}</span>${icon('switch')}`,'focus','aria-label="Switch feature"')
+      return picker+action('new-chat',icon('plus')+'New conversation','primary')+
+        headSection('Conversations',tool('find','search','Search conversations'))+chats(true)+
+        (item.id ? headSection('Documents',tool('details','details','Feature details'))+docs()+`<div class="group">${projectChat()}</div>` : '')
+    }
+    function headSection(title,tools) { return `<div class="group">${head(title,tools)}</div>` }
+    function rail() {
+      const items = [['features','layers','Features'],['chats','chat','Conversations'],['reviews','reviews','Document reviews']]
+      return `<nav class="rail" aria-label="Views">${items.map(([key,symbol,title])=>action('tab-'+key,icon(symbol),tab===key?'current':'',`aria-pressed="${tab===key}" aria-label="${title}" data-tooltip="${title}"`)).join('')}<div class="fill"></div>${tool('general','repo','Project chat','') }${tool('settings','gear','Project settings','')}</nav>`
+    }
+    function queue() {
+      if(tab!=='features') return head(tab==='chats'?'Conversations':'Reviews',tab==='chats'?plusChat():'')+
+        action('tab-features',icon('back')+label(item.name),'folder')+
+        (tab==='chats' ? chats(true) : docs() || '<p class="empty">Select a feature to see its documents.</p>')
+      return head('Features',plusFeature())+find('Find a feature')+
+        ['review','running','draft','approved'].map(s=>{
+          const rows = current.features.filter(f=>f.status===s)
+          if(!rows.length) return ''
+          return `<div class="queue-head tone ${s}">${icon(s)}${names[s]}<small>${rows.length}</small></div>`+
+            rows.map(f=>action('feature-'+current.features.indexOf(f),`<span class="stack"><strong>${escape(f.name)}</strong><small>${options.showNumbers?f.id+' · ':''}${escape(f.group)}</small></span>${icon('right')}`,'queue '+(item===f?'selected':''))).join('')
+        }).join('')+empty()
+    }
+    function empty() { return current.features.length?'':'<p class="empty">No features yet. Use + to add one.</p>' }
+    // All changes stay in this design's sample project until the page is closed.
+    function matches() {
+      const needle = query.trim().toLowerCase()
+      return current.features.map((f,i) => {
+        const match = [f.id,f.name,f.group].some(value=>value.toLowerCase().includes(needle))
+        const hits = f.chats.map((c,j)=> needle && c.toLowerCase().includes(needle) ?
+          action('hit-'+i+'-'+j,icon('chat')+label(c)):'').join('')
+        if(!match && !hits) return ''
+        return action('feature-'+i,`<span class="stack">${escape(f.name)}<small>${f.id} · ${escape(f.group)}</small></span>${state(f.status)}`,'queue '+(f===item?'selected':''))+
+          (hits?`<div class="children">${hits}</div>`:'')
+      }).join('') || '<p class="empty">No matches. Try a feature number or component.</p>'
+    }
+    function overlay() {
+      const titles = {projects:'Projects',features:'Switch feature',settings:'Project settings',setup:'Framework & dependencies',details:'Feature details',find:'Search conversations','new-feature':'New feature','new-chat':'New conversation','new-project':'Register project'}
+      let content = ''
+      if(panel==='projects') content = projects.map((p,i)=>action('project-'+i,icon('repo')+label(p.name)+(p===current?icon('check'):''),p===current?'selected':'')).join('')+
+        headSection('')+action('new-project',icon('plus')+'Register project')
+      if(panel==='features') content = find('Name, number or component')+action('new-feature',icon('plus')+'New feature')+`<div data-results>${matches()}</div>`
+      if(panel==='find') content = find('Search conversations')+`<div data-results>${chatMatches()}</div>`
+      if(panel.startsWith('new-')) content = `<form><label for="name-${variant}">${panel==='new-chat'?'Conversation title':'Name'}</label><div class="edit"><input id="name-${variant}" required maxlength="64" pattern=".*[^ ].*" autocomplete="off"></div><button class="primary cursor-interaction">Create in preview</button></form>`
+      if(panel==='details') content = `<div class="detail stack"><strong>${escape(item.name)}</strong>${state(item.status,true)}</div><span class="label">Component</span><div class="detail">${escape(item.group)}</div><span class="label">Feature directory</span><p class="path">specs/${item.id}-${escape(item.name.toLowerCase().replaceAll(' ','-'))}</p>${docs()}`
+      if(panel==='settings') content = `<div class="detail stack"><strong>${escape(current.name)}</strong><small>GitHub Spec Kit · Codex</small></div>`+action('projects',icon('repo')+'Switch project')+action('setup',icon('layers')+'Framework & dependencies')+action('features',icon('switch')+'Switch feature')+(item.id?action('details',icon('details')+'Feature details'):'')
+      if(panel==='setup') content = `<div class="detail flex">${icon('layers')}<strong class="fill">GitHub Spec Kit</strong>${icon('check')}</div><div class="detail flex">${icon('approved')}Codex · Ready</div>`
+      return `<div class="overlay"><div class="bar flex">${tool('back','back','Back')}<strong class="fill">${titles[panel]}</strong></div>${content}</div>`
+    }
+    function chatMatches() {
+      return item.chats.map((c,i)=> c.toLowerCase().includes(query.toLowerCase()) ? action('chat-'+i,icon('chat')+label(c)):'').join('') || '<p class="empty">No conversations found.</p>'
+    }
+    function render() {
+      const previous = pane.querySelector('.flow')?.scrollTop || 0
+      const origin = pane.contains(document.activeElement) ? document.activeElement.dataset.cmd : ''
+      if(panel) pane.innerHTML=overlay()
+      else {
+        const body = variant===0 ? tree() : variant===1 ? focus() : queue()
+        pane.innerHTML = (variant===2?rail():'')+`<div class="body">${projectButton()}<div class="flow">${body}</div>${footer()}</div>`
+        const search = pane.querySelector('.search')
+        if(search) {
+          const result = document.createElement('div')
+          result.dataset.results=''
+          result.hidden=true
+          search.after(result)
+          if(query) filterResults()
+        }
+        pane.querySelector('.flow').scrollTop=previous
+      }
+      pane.querySelectorAll('.selected').forEach(b=>b.setAttribute('aria-current','true'))
+      if(panel) (pane.querySelector('input') || pane.querySelector('button'))?.focus({preventScroll:true})
+      else if(origin) {
+        const next = [...pane.querySelectorAll('button')].find(b=>b.dataset.cmd===origin) || pane.querySelector('.selected') || pane.querySelector('button')
+        next?.focus({preventScroll:true})
+        const flow = pane.querySelector('.flow')
+        const target = origin.startsWith('feature-') || origin==='back' ? flow.querySelector('.here,.selected') : next
+        if(target && flow.contains(target)) {
+          const a=target.getBoundingClientRect(), b=flow.getBoundingClientRect()
+          if(a.bottom>b.bottom || a.top<b.top) flow.scrollTop+=a.top-b.top-8
+        }
+      }
+    }
+    function filterResults() {
+      const result = pane.querySelector('[data-results]')
+      if(!panel) {
+        for(let node=result.nextElementSibling; node; node=node.nextElementSibling) node.hidden=!!query
+        result.hidden=!query
+      }
+      result.innerHTML=panel==='find'?chatMatches():matches()
+    }
+    function selectFeature(f) {
+      folded = variant===0 && f===item && !panel && !query && f.id ? !folded : false
+      item = f
+      closed.delete(f.group)
+      tab='chats'
+      panel=''
+      query=''
+    }
+    pane.addEventListener('input',event=>{
+      if(event.target.type!=='search') return
+      query=event.target.value
+      filterResults()
+    })
+    pane.addEventListener('keydown',event=>{
+      if(event.key==='Escape' && (panel || query)) {
+        event.preventDefault()
+        panel=query=''
+        render()
+        pane.querySelector('.selected, .project')?.focus({preventScroll:true})
+      }
+    })
+    pane.addEventListener('click',event=>{
+      const command=event.target.closest('button')?.dataset.cmd
+      if(!command) return
+      const [type,id,chat] = command.split('-')
+      if(type==='group') {
+        const group=[...new Set(current.features.map(f=>f.group))][id]
+        if(closed.has(group)) closed.delete(group)
+        else closed.add(group)
+      } else if(type==='tab') tab=id
+      else if(type==='feature') selectFeature(current.features[id])
+      else if(type==='hit') {
+        selectFeature(current.features[id])
+        item.active='chat-'+chat
+      } else if(type==='general') selectFeature(current.general)
+      else if(type==='project') {
+        current=projects[id]
+        selectFeature(current.features[0] || current.general)
+        tab='features'
+      } else if(type==='chat' || type==='file') {
+        item.active=command
+        panel=''
+      } else panel=command==='back'?'':command
+      query=''
+      render()
+    })
+    pane.addEventListener('submit',event=>{
+      event.preventDefault()
+      const name=pane.querySelector('input').value.trim()
+      if(!name) return
+      if(panel==='new-project') {
+        current=project(name,[])
+        projects.push(current)
+        selectFeature(current.general)
+        tab='features'
+      } else if(panel==='new-feature') {
+        const id=String(1+Math.max(0,...current.features.map(f=>Number(f.id)))).padStart(3,'0')
+        const f=feature(id,name,'Workspace','draft')
+        current.features.unshift(f)
+        selectFeature(f)
+      } else {
+        item.chats.unshift(name)
+        item.active='chat-0'
+        panel=''
+      }
+      render()
+    })
+    render()
+    if(globalThis.Tweak) {
+      const tweak = new Tweak({container:pane,onChange:()=>{
+        pane.style.setProperty('--pane-width',options.width+'px')
+        pane.style.setProperty('--row',options.density+'px')
+        render()
+      }})
+      tweak.addSlider(options,'width',{label:'Width',min:220,max:340,step:2,unit:'px'})
+      tweak.addSlider(options,'density',{label:'Row height',min:30,max:42,unit:'px'})
+      if(variant!==1) tweak.addToggle(options,'showNumbers',{label:'Feature numbers'})
+    }
+  })
+})()
+</script>

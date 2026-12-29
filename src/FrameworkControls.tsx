@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { frameworks as supported } from '../shared/environment'
-import type { Feature, SetupPreview, NativeFramework, Workspace } from '../shared/workspace'
+import { featureStatuses, type Feature, type SetupPreview, type NativeFramework, type Workspace } from '../shared/workspace'
 import { api, message, projectApi, runWithOutput, type Project } from './api'
 import { SetupReadiness } from './SystemHealth'
 import { WorkflowControls } from './WorkflowControls'
@@ -97,18 +97,20 @@ export function NewFeature({ project, frameworks, opened }: { project: Project; 
     <label>Feature name<input required maxLength={160} value={name} onChange={e => setName(e.target.value)} /></label>
     <label>Feature description<textarea required rows={3} maxLength={32000} value={description} onChange={e => setDescription(e.target.value)} /></label>
     {fw !== 'GitHub Spec Kit' && <label>New specification path<input required placeholder={fw === 'SpecDD' ? 'src/search/search.sdd' : 'specs/search/spec.md'} value={target} onChange={e => setTarget(e.target.value)} /></label>}
-    <p className="hint">{!action ? 'Check framework setup for the selected agent.' : !project.writable ? 'Enable workspace edits in Project settings to create a feature.' : project.agent + ' will run ' + action.invocation + ' in a project conversation.'}</p>
+    <p className="hint">{!action ? 'Check framework setup for the selected agent.' : !project.writable ? 'Enable workspace edits in Settings to create a feature.' : project.agent + ' will run ' + action.invocation + ' in a project conversation.'}</p>
     {error && <p role="alert">{error}</p>}
     <button className="primary" disabled={busy || !action || !project.writable}>Create feature</button>
   </form>
 }
 
-export function FeatureDetails({ project, feature, framework, files, saved }: {
-  project: Project; feature: Feature; framework: NativeFramework; files: string[]; saved(): void
+export function FeatureDetails({ project, feature, framework, files, componentNames, saved }: {
+  project: Project; feature: Feature; framework: NativeFramework; files: string[]; componentNames: string[]; saved(): void
 }) {
   const [name, setName] = useState(feature.name)
   const [description, setDescription] = useState(feature.description || '')
   const [branch, setBranch] = useState(feature.branch || '')
+  const [componentText, setComponentText] = useState((feature.components ?? []).join(', '))
+  const components = componentText.split(',').map(value => value.trim()).filter(Boolean)
   const [review, setReview] = useState(feature.review || 'Draft')
   const [stage, setStage] = useState(feature.stage || '')
   const [linked, setLinked] = useState(feature.linked || [])
@@ -118,16 +120,29 @@ export function FeatureDetails({ project, feature, framework, files, saved }: {
   return <form onChange={() => setNotice('')} onSubmit={async e => {
     e.preventDefault(); setBusy(true); setError(''); setNotice('')
     try {
-      await api(projectApi(project.id) + '/features', 'PUT', { key: feature.key, name, description, branch, review, stage, linked })
+      await api(projectApi(project.id) + '/features', 'PUT', { key: feature.key, name, description, branch, review, stage, linked, components })
       setNotice('Feature details saved.'); saved()
     } catch (e) { setError(message(e)) } finally { setBusy(false) }
   }}>
     <small>{framework.workflows?.find(w => w.id === feature.guidance?.workflow)?.label ?? framework.name}</small>
     <label>Feature name<input required maxLength={160} value={name} onChange={e => setName(e.target.value)} /></label>
     <label>Description<textarea value={description} maxLength={32000} onChange={e => setDescription(e.target.value)} /></label>
+    <label>Components<input value={componentText} placeholder="UI, Framework, Skills"
+      onChange={e => setComponentText(e.target.value)} aria-describedby="component-help" /></label>
+    <small id="component-help" className="hint">Separate names with commas. Clear the field to remove all components.</small>
+    {!!componentNames.length && <div className="component-choices" role="group" aria-label="Project components">
+      {componentNames.map(name => {
+        const others = components.filter(item => item.toLowerCase() !== name.toLowerCase())
+        const assigned = others.length !== components.length
+        return <button type="button" key={name} aria-pressed={assigned} onClick={() => {
+          setNotice('')
+          setComponentText((assigned ? others : [...components, name]).join(', '))
+        }}>{name}</button>
+      })}
+    </div>}
     <label>Associated branch<input value={branch} maxLength={240} onChange={e => setBranch(e.target.value)} /></label>
     <label>Current stage<select value={stage} onChange={e => setStage(e.target.value)}><option value="">Unassigned</option>{[...new Set([...framework.actions, ...(feature.guidance?.stages ?? [])].map(a => a.id))].map(id => <option key={id}>{id}</option>)}</select></label>
-    <label>Review state<select value={review} onChange={e => setReview(e.target.value)}>{['Draft','Under review','Changes requested','Needs re-review'].map(s => <option key={s}>{s}</option>)}</select></label>
+    <label>Feature status<select value={review} onChange={e => setReview(e.target.value as typeof review)}>{featureStatuses.map(s => <option key={s}>{s}</option>)}</select></label>
     {framework.name === 'SpecDD' && <fieldset><legend>Additional specifications</legend>{[...new Set([...files.filter(f => f.endsWith('.sdd') && !f.startsWith('.specdd/') && !feature.documents.includes(f)), ...linked])].map(file =>
       <label className="check" key={file}><input type="checkbox" checked={linked.includes(file)} onChange={e => setLinked(e.target.checked ? [...linked, file] : linked.filter(f => f !== file))} />{file}</label>)}</fieldset>}
     {!!feature.tasks?.total && <small>Native tasks complete · {feature.tasks.done} / {feature.tasks.total}</small>}

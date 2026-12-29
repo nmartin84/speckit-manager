@@ -1,0 +1,409 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<div id="sm-component-designs" class="viz-carousel viz-dotted-background" aria-label="Spec Manager sidebar designs">
+  <section data-variant="Compact tree" aria-label="Compact tree"><aside class="sm-pane" aria-label="Compact tree navigation"></aside></section>
+  <section data-variant="Guided folders" aria-label="Guided folders" hidden><aside class="sm-pane" aria-label="Guided folders navigation"></aside></section>
+  <section data-variant="Component cards" aria-label="Component cards" hidden><aside class="sm-pane" aria-label="Component cards navigation"></aside></section>
+</div>
+<style>
+#sm-component-designs .sm-pane, .sm-component-study {
+  --surface: light-dark(#f8f8f8,#181818);
+  --paper: light-dark(#fff,#1f1f1f);
+  --ink: light-dark(#3b3b3b,#ccc);
+  --quiet: light-dark(#616161,#a4a4a4);
+  --strong: light-dark(#151515,#f5f5f5);
+  --rule: light-dark(#e5e5e5,#2b2b2b);
+  --field: light-dark(#fff,#313131);
+  --edge: light-dark(#cecece,#3c3c3c);
+  --hover: light-dark(#efefef,#2a2d2e);
+  --active: light-dark(#e8e8e8,#04395e);
+  --on-active: light-dark(#000,#fff);
+  --action: light-dark(#005fb8,#0078d4);
+  --link: light-dark(#005fb8,#4daafc);
+  --done: light-dark(#167044,#4ec9b0);
+  --review: light-dark(#895503,#e2c08d);
+  --draft: light-dark(#5955a4,#c6abef);
+  --shade: light-dark(#0000000d,#00000033);
+  color:var(--ink); font:13px/1.45 "Segoe UI",system-ui,sans-serif;
+}
+#sm-component-designs .sm-pane, #sm-component-designs .sm-pane * { box-sizing:border-box }
+#sm-component-designs .sm-pane {
+  --row:29px; --inset:10px; --soft:color-mix(in srgb,var(--link) 12%,var(--surface));
+  width:min(100%, var(--pane-width,280px)); height:810px; margin:12px auto; position:relative;
+  display:flex; flex-direction:column; background:var(--surface); text-align:left;
+  border:1px solid var(--edge); border-radius:9px; box-shadow:0 6px 20px var(--shade);
+  & [hidden] {display:none!important}
+  & button, & select, & input { font:inherit; color:inherit; background:transparent; border:0; margin:0; padding:0; min-width:0; text-align:left }
+  & button, & summary, & .bar, & .ready { display:flex; align-items:center; gap:8px; min-height:var(--row); padding:4px 8px; width:100%; line-height:1.3; border-radius:5px; overflow-wrap:anywhere }
+  & button:hover, & summary:hover { background:var(--hover); color:var(--strong) }
+  & svg { display:block; width:16px; height:16px; flex:none; color:var(--quiet) }
+  & .icon { width:26px; min-height:26px; justify-content:center; padding:0; flex:none }
+  & .caption, & .stack, & .bar b { min-width:0; flex:1; overflow-wrap:anywhere }
+  & .stack { display:grid; gap:1px }
+  & strong { font-weight:600; font-size:14px; color:var(--strong) }
+  & small, & .count, & .number { font-size:11px; color:var(--quiet); font-variant-numeric:tabular-nums }
+  & .number { font:11.5px Consolas,monospace; letter-spacing:.15px }
+  & .top { position:relative; padding:10px; border-bottom:1px solid var(--rule) }
+  & .switcher { padding:6px 8px; gap:10px; min-height:48px; border:1px solid var(--edge); background:var(--paper); border-radius:6px }
+  & .switcher:hover, & .switcher[aria-expanded=true] { background:var(--hover); border-color:var(--link) }
+  & .badge { display:grid; place-items:center; width:30px; height:30px; border-radius:6px; background:color-mix(in srgb,currentColor 13%,var(--paper)); flex:none }
+  & .badge svg { width:19px; height:19px; color:inherit }
+  & .t0 { color:var(--link) }
+  & .t1 { color:var(--draft) }
+  & .t2 { color:var(--done) }
+  & .menu { position:absolute; z-index:3; top:calc(100% - 6px); left:9px; right:9px; padding:5px; background:var(--paper); border:1px solid var(--edge); border-radius:7px; box-shadow:0 10px 26px var(--shade),0 3px 7px var(--shade); max-height:400px; overflow:auto }
+  & .menu button { min-height:44px }
+  & .menu .register { border-top:1px solid var(--rule); border-radius:0; margin-top:4px; min-height:36px }
+  & .menu strong { font-size:13px }
+  & .menu [aria-current=true] { background:var(--soft) }
+  & .menu [aria-current=true]>svg { color:var(--link) }
+  & .flow { min-height:0; flex:1; overflow:auto; scrollbar-width:thin; scrollbar-color:var(--edge) transparent }
+  & .block { padding:6px var(--inset) 9px }
+  & .block+.block, & .foot { border-top:1px solid var(--rule) }
+  & .bar { padding:0 2px 0 7px; gap:2px; min-height:32px }
+  & .bar b { color:var(--quiet); text-transform:uppercase; letter-spacing:.85px; font-size:11px; font-weight:600 }
+  & .picker { display:flex; align-items:center; position:relative; margin:5px 4px 8px; border:1px solid var(--edge); background:var(--paper); border-radius:4px }
+  & .picker select { appearance:none; width:100%; min-height:var(--row); padding:4px 26px 4px 30px; font-size:12px; border-radius:4px }
+  & .picker svg { position:absolute; pointer-events:none; left:8px; width:14px }
+  & .picker svg:last-child { right:7px; left:auto }
+  & option { color:var(--ink); background:var(--paper) }
+  & summary { list-style:none; font-weight:600; font-size:12.5px; gap:6px; padding-inline:5px 9px }
+  & summary::-webkit-details-marker { display:none }
+  & summary .arrow { width:14px; height:14px }
+  & details[open] .arrow { transform:rotate(90deg) }
+  & .count { font-weight:400; text-align:center }
+  & .feature { padding-inline:25px 8px; gap:8px }
+  & .status { display:inline-flex; align-items:center; gap:5px; font-size:11px; white-space:nowrap; flex:none }
+  & .status svg { color:inherit; width:14px; height:14px; stroke-width:2 }
+  & .approved { color:var(--done) }
+  & .running { color:var(--link) }
+  & .review { color:var(--review) }
+  & .draft { color:var(--draft) }
+  & .current { color:var(--on-active); font-weight:600; background:var(--active); box-shadow:inset 2px 0 var(--link) }
+  & .current .number, & .current>svg { color:inherit }
+  & .current:hover { background:var(--active); color:var(--on-active) }
+  & .chosen { background:var(--hover); font-weight:600; color:var(--strong) }
+  & .chosen>svg { color:var(--link) }
+  & .foot { padding:6px var(--inset) 9px; font-size:12px }
+  & .ready { min-height:24px; font-size:11.5px; color:var(--quiet) }
+  & .ready svg { color:var(--done); width:14px }
+  & .note { margin:6px 8px; font-size:12px; overflow-wrap:anywhere; color:var(--quiet) }
+  & .overlay { position:absolute; inset:0; z-index:4; display:flex; align-items:flex-start; padding:14px 9px; background:var(--shade); border-radius:inherit }
+  & .sheet { padding:10px; width:100%; border-radius:7px; border:1px solid var(--edge); background:var(--paper); box-shadow:0 7px 24px var(--shade); overflow:auto; max-height:100% }
+  & .sheet .bar strong { flex:1 }
+  & .sheet input { display:block; width:100%; padding:7px; margin:9px 0; border:1px solid var(--edge); border-radius:4px; background:var(--field) }
+  & .sheet .save { background:var(--action); color:light-dark(#fff,#fff); justify-content:center }
+  & .sheet .save:disabled { opacity:.6 }
+}
+#sm-component-designs .compact {
+  --inset:0px;
+  & .bar { padding-inline:14px 9px }
+  & .top { padding:7px }
+  & .switcher { background:transparent; border-color:transparent }
+  & .badge { width:24px; background:transparent }
+  & .block>button, & .foot>* { padding-inline:15px; border-radius:0 }
+  & .picker { margin-inline:14px }
+  & summary { padding-inline:12px 16px; border-radius:0 }
+  & .feature { padding-inline:32px 16px; border-radius:0 }
+  & .block+.block { padding-top:3px }
+  & .status svg { width:13px }
+}
+#sm-component-designs .guided {
+  & .bar b { letter-spacing:0; text-transform:none; color:var(--strong); font-size:13px }
+  & .switcher { border-color:transparent; background:var(--hover) }
+  & .picker { background:transparent; margin-inline:6px }
+  & .count, & .cards-count { background:var(--hover); border-radius:8px; padding:1px 6px }
+  & summary { gap:5px; padding-left:2px }
+  & summary svg.folder { color:var(--tone); fill:color-mix(in srgb,var(--tone) 15%,transparent); margin-right:2px }
+  & .branch { margin:1px 0 4px 28px; border-left:1px solid var(--edge); padding-left:6px }
+  & .feature { padding-inline:7px; gap:7px }
+  & .current { background:var(--soft); color:var(--link); box-shadow:none }
+  & .current .number { text-decoration:underline; text-underline-offset:3px }
+  & .chosen { background:transparent }
+}
+#sm-component-designs .panels {
+  & .top { border-bottom:0; padding-bottom:0 }
+  & .switcher { border-radius:8px; padding:9px }
+  & .bar b { font-size:13px; text-transform:none; letter-spacing:0; color:var(--strong) }
+  & .picker { margin:4px 0 9px; background:transparent; border:0 }
+  & .picker select { font-size:12.5px }
+  & details { background:var(--paper); border:1px solid var(--edge); border-radius:7px; margin-bottom:7px; padding:3px }
+  & details:has(.current) { border-color:color-mix(in srgb,var(--link) 65%,var(--edge)) }
+  & summary { padding-left:7px }
+  & summary .arrow { order:3 }
+  & summary .count { background:var(--hover); border-radius:6px; padding:1px 6px }
+  & .feature { padding-inline:8px }
+  & .number { background:var(--hover); padding:2px 4px; border-radius:4px }
+  & .current .number { color:var(--on-active); background:transparent }
+  & .tabs { display:flex; align-items:center; gap:2px; margin-bottom:6px; padding:3px; background:var(--hover); border-radius:6px }
+  & .tabs button { justify-content:center; font-size:12px; gap:5px; flex:1 }
+  & .tabs [aria-pressed=true] { background:var(--paper); font-weight:600; box-shadow:0 1px 3px var(--shade) }
+  & .context { display:flex; align-items:center; padding:3px 2px 3px 8px; font-size:12px; color:var(--quiet); gap:5px }
+}
+@media (pointer:coarse) {
+  #sm-component-designs .sm-pane { height:940px; --row:44px!important }
+  #sm-component-designs .sm-pane .icon { min-height:44px; width:44px }
+  #sm-component-designs .sm-pane :is(input,select) { font-size:16px }
+}
+/* A local file shows all three designs together without an embedded preview host. */
+.sm-component-study { margin:0; background:var(--paper); padding:clamp(10px,3vw,40px); color-scheme:dark }
+.sm-component-study .study-bar { display:flex; gap:18px; flex-wrap:wrap; align-items:center; justify-content:space-between; margin:0 auto 24px; max-width:var(--study-width) }
+.sm-component-study h1 { font-size:23px; letter-spacing:-.6px; margin:0; font-weight:600; color:var(--strong) }
+.sm-component-study .controls { display:flex; gap:10px; flex-wrap:wrap }
+.sm-component-study select { font:inherit; color:var(--ink); padding:6px 8px; border:1px solid var(--edge); border-radius:6px; background:var(--surface) }
+.sm-component-study .comparison { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--pane-width)),1fr)); gap:22px; max-width:var(--study-width); margin:auto }
+.sm-component-study .comparison section { min-width:0 }
+.sm-component-study .study-label { max-width:var(--pane-width); margin:auto; min-height:65px }
+.sm-component-study h2 { font-size:16px; font-weight:600; margin:0 0 4px; color:var(--strong) }
+.sm-component-study p { margin:0; color:var(--quiet); font-size:12.5px; line-height:1.45 }
+</style>
+<script>
+(() => {
+  const root = document.getElementById('sm-component-designs')
+  const designs = [...root.querySelectorAll('[data-variant]')]
+  const local = location.protocol === 'file:' || location.pathname.endsWith('/component-sidebar.html')
+  if (local) {
+    document.title = 'Component sidebars · Spec Manager'
+    document.body.classList.add('sm-component-study')
+    root.className = 'comparison'
+    document.body.style.setProperty('--pane-width','280px')
+    document.body.style.setProperty('--study-width','calc(3 * var(--pane-width) + 56px)')
+    const notes = ['Tight rows and aligned IDs keep more features in view.', 'Folder colors and guide lines make each component easy to follow.', 'Separate groups into panels and switch between chats and reviews.']
+    designs.forEach((section, i) => {
+      section.hidden = false
+      section.insertAdjacentHTML('afterbegin', `<header class="study-label"><h2>${section.dataset.variant}</h2><p>${notes[i]}</p></header>`)
+    })
+    root.insertAdjacentHTML('beforebegin', `<header class="study-bar"><h1>Component sidebars</h1><div class="controls">
+      <select aria-label="Sidebar width"><option value="238px">238 px · App width</option><option value="280px" selected>280 px · Medium</option><option value="320px">320 px · Wide</option></select>
+      <select aria-label="Appearance"><option value="dark">Dark Modern</option><option value="light">Light Modern</option></select></div></header>`)
+    const [width, theme] = document.querySelectorAll('.study-bar select')
+    width.onchange = () => document.body.style.setProperty('--pane-width',width.value)
+    theme.onchange = () => document.body.style.colorScheme = theme.value
+  }
+
+  const paths = {
+    repo:'M5 19V5a2 2 0 0 1 2-2h12v14H7a2 2 0 1 0 0 4h12v-4M9 3v14m3-10h4',
+    switch:'m7 9 5-5 5 5M7 15l5 5 5-5',
+    down:'m6 9 6 6 6-6', right:'m9 6 6 6-6 6', back:'M20 12H4m7-7-7 7 7 7',
+    folder:'M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2ZM2 10h20',
+    cube:'m12 2 9 5v10l-9 5-9-5V7Zm0 20V12L3 7m9 5 9-5M7.5 4.5l9 5',
+    search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
+    chat:'M5 4h14q2 0 2 2v10q0 2-2 2H9l-6 4V6q0-2 2-2Z',
+    plus:'M5 12h14M12 5v14', close:'m6 6 12 12M18 6 6 18',
+    file:'M5 2h9l5 5v15H5ZM14 2v6h5M9 12h6m-6 4h4',
+    layers:'m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5',
+    gear:'m10 2 4 0 .8 2.8 2.1 1.1 2.8-.6 2 3.5-2 2v2.4l2 2-2 3.5-2.8-.6-2.1 1.1L14 22h-4l-.8-2.8-2.1-1.1-2.8.6-2-3.5 2-2v-2.4l-2-2 2-3.5 2.8.6 2.1-1.1ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z',
+    filter:'M3 6h18M6 12h12m-9 6h6',
+    approved:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0Zm-14 0 3 3 5-6',
+    review:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6v6l4 2',
+    running:'M12 2a10 10 0 1 0 10 10M12 7a5 5 0 1 0 5 5',
+    draft:'M13 5H4v15h15v-9m-10 4 1-4L19 2l3 3-9 9Z',
+    reviews:'M5 2h10l4 4v16H5ZM9 8h3m-3 4h6m-6 4 2 2 4-4',
+    check:'m5 12 5 5L20 6', details:'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4M8 16v4'
+  }
+  const icon = key => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`
+  const escape = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+  const action = (cmd,html,cls='',attrs='') => `<button class="cursor-interaction ${cls}" type="button" data-cmd="${cmd}" ${attrs}>${html}</button>`
+  const tool = (cmd,key,name,cls='icon') => action(cmd,icon(key),cls,`aria-label="${name}" data-tooltip="${name}"`)
+  const names = {review:'In review',approved:'Approved',running:'Running',draft:'Draft'}
+  const state = (s,full=false) => `<span class="status ${s}" role="img" aria-label="${names[s]}" data-tooltip="${names[s]}">${icon(s)}${full?names[s]:''}</span>`
+  const label = value => `<span class="caption">${escape(value)}</span>`
+  const feature = (id,name,groups,status,chats=['General']) => ({
+    id,name,groups,status,chats,chat:0,file:-1,files:id?['spec.md','plan.md','tasks.md']:[]
+  })
+  function project(name,features=[]) {
+    const general=feature('','Project chat',[],'draft',['Project planning'])
+    return {name,features,general,active:features[0] || general,filter:'',closed:new Set(),reviews:false}
+  }
+  const sample = () => [
+    project('Spec Manager',[
+      feature('002','Workspace layout',['Workspace'],'review',['Sidebar redesign','Theme colors']),
+      feature('005','Markdown preview',['Editor'],'approved'),
+      feature('008','Conversations',['Workspace'],'running'),
+      feature('013','Inline reviews',['Editor','Workspace'],'draft'),
+      feature('016','Git changes',[],'approved')
+    ]),
+    project('Atlas API',[
+      feature('003','Access tokens',['Identity'],'approved',['Token expiry','API permissions']),
+      feature('007','Webhook delivery',['Events'],'review'),
+      feature('009','Audit log',['Events','Identity'],'draft')
+    ]),
+    project('Docs Hub',[
+      feature('001','Page navigation',['Reader'],'running',['Keyboard navigation']),
+      feature('006','Search index',['Search'],'approved'),
+      feature('010','PDF export',[],'draft')
+    ])
+  ]
+  const chevron=icon('right').replace('<svg','<svg class="arrow"')
+  const folder=icon('folder').replace('<svg','<svg class="folder"')
+  const bar=(text,tools='')=>`<div class="bar"><b>${text}</b>${tools}</div>`
+  const marker=(i)=>`<span class="badge t${i%3}">${icon(['cube','layers','repo'][i%3])}</span>`
+  const identity=(p,i)=>marker(i)+`<span class="stack"><strong>${escape(p.name)}</strong><small>GitHub Spec Kit</small></span>`
+
+  designs.forEach((section,variant)=>{
+    const pane=section.querySelector('aside')
+    pane.classList.add(['compact','guided','panels'][variant])
+    const projects=sample()
+    let p=projects[0], modal='',opener=''
+    const options={width:280,row:[27,29,30][variant],numbers:true}
+    const projectList=()=>projects.map((item,i)=>action('pick-'+i,identity(item,i)+(p===item?icon('check'):''),'',`aria-current="${item===p}"`)).join('')
+    function top(){
+      const projectButton=action('projects',identity(p,projects.indexOf(p))+icon('switch'),'switcher',
+        `aria-label="Switch project, ${escape(p.name)}" aria-expanded="false" aria-controls="projects-${variant}"`)
+      return `<div class="top">${projectButton}<div class="menu" id="projects-${variant}" role="group" aria-label="Projects" hidden>
+        ${projectList()}${action('register',icon('plus')+'Register project','register')}</div></div>`
+    }
+    function groups(){
+      const names=[...new Set(p.features.flatMap(f=>f.groups))].sort()
+      if(p.features.some(f=>!f.groups.length)) names.push('Others')
+      return names.map((name,i)=>({name, tone:name==='Others'?'quiet':['link','draft','done'][i%3],
+        items:p.features.filter(f=>name==='Others'?!f.groups.length:f.groups.includes(name))}))
+    }
+    function tree(){
+      const list=groups()
+      const filter=list.some(g=>g.name!=='Others')?`<label class="picker">${icon('filter')}
+        <select class="cursor-interaction" aria-label="Filter features by component">
+          <option value="">All components (${p.features.length})</option>
+          ${list.map(g=>`<option value="${g.name}" ${g.name===p.filter?'selected':''}>${g.name} (${g.items.length})</option>`).join('')}
+        </select>${icon('down')}</label>`:''
+      const blocks=list.filter(g=>!p.filter||p.filter===g.name).map(g=>{
+        const rows=g.items.map(f=>{
+          const number=options.numbers?`<span class="number">${f.id}</span>`:''
+          return action('feature-'+f.id,number+label(f.name)+state(f.status),'feature '+(f===p.active?'current':''),
+            `aria-current="${f===p.active}" data-tooltip="${f.id} ${escape(f.name)} · ${names[f.status]}"`)
+        }).join('')
+        return `<details data-group="${g.name}" style="--tone:var(--${g.tone})" ${p.closed.has(g.name)?'':'open'}>
+          <summary class="cursor-interaction">${chevron}${variant===1?folder:''}${label(g.name)}<span class="count">${g.items.length}</span></summary>
+          <div class="branch">${rows}</div></details>`
+      }).join('')
+      const tools=(p.active.id?tool('details','details','Feature details'):'')+tool('new','plus','New feature')
+      const general=action('general',icon('chat')+'Project chat',p.active.id?'':'current',`aria-current="${!p.active.id}"`)
+      return `<div class="block">${variant===0?bar('Features',tools)+general:general+bar('Features',tools)}
+        ${filter}${blocks||'<p class="note">No features discovered.</p>'}</div>`
+    }
+    function context(){
+      const f=p.active
+      const add=tool('chat','plus','New conversation')
+      const chats=f.chats.map((name,i)=>action('talk-'+i,icon('chat')+label(name),
+        f.chat===i?'chosen':'',`aria-current="${f.chat===i}"`)).join('')
+      const files=f.files.map((name,i)=>action('doc-'+i,icon('file')+label(name)+state(['approved','review','draft'][i],true),
+        f.file===i?'chosen':'',`aria-current="${f.file===i}"`)).join('')
+      if(variant!==2 || !files) return `<div class="block">${bar('Conversations',add)}${chats}</div>`+
+        (files?`<div class="block">${bar('Document reviews')}${files}</div>`:'')
+      const tabs=action('chats',icon('chat')+'Chats','',`aria-pressed="${!p.reviews}"`)+
+        action('reviews',icon('reviews')+'Reviews','',`aria-pressed="${p.reviews}" aria-label="Document reviews"`)
+      return `<div class="block"><div class="tabs">${tabs}</div><div class="context">${label(f.id+' · '+f.name)}${p.reviews?'':add}</div>${p.reviews?files:chats}</div>`
+    }
+    const foot=()=>`<div class="foot"><div class="ready">${icon('approved')}Codex · Ready</div>
+      ${action('setup',icon('layers')+label('Framework & dependencies'))}
+      ${action('settings',icon('gear')+label('Project settings'))}</div>`
+    const titles={new:'New feature',chat:'New conversation',register:'Register project',setup:'Framework & dependencies',settings:'Project settings',details:'Feature details'}
+    function sheet(){
+      const f=p.active
+      const fields={new:'Feature name',register:'Project name',chat:'Conversation name'}
+      const info={
+        setup:'GitHub Spec Kit · Ready<br>Git · Ready<br>Codex · Ready',
+        settings:escape(p.name)+'<br>GitHub Spec Kit<br>Agent · Codex',
+        details:escape(f.id+' · '+f.name)+'<br>'+escape(f.groups.join(', ')||'Others')+'<br>'+names[f.status]
+      }
+      const body=fields[modal]?`<form><input aria-label="${fields[modal]}" placeholder="${fields[modal]}" required maxlength="48" autocomplete="off"><button class="save cursor-interaction" type="submit" disabled>${modal==='register'?'Register':'Create'}</button></form>`:`<p class="note">${info[modal]}</p>`
+      return `<div class="overlay"><div class="sheet" role="dialog" aria-label="${titles[modal]}"><div class="bar"><strong>${titles[modal]}</strong>${tool('dismiss','close','Close')}</div>${body}</div></div>`
+    }
+    function render(focus='',group=''){
+      const scroll=pane.querySelector('.flow')?.scrollTop||0
+      pane.style.setProperty('--row',options.row+'px')
+      if(!local) pane.style.setProperty('--pane-width',options.width+'px')
+      pane.innerHTML=top()+`<div class="flow">${tree()}${context()}</div>`+foot()+(modal?sheet():'')
+      pane.querySelector('.flow').scrollTop=scroll
+      if(modal){
+        for(const el of pane.children) el.inert=!el.matches('.overlay')
+        pane.querySelector('.sheet input, .sheet form')?.focus()
+        if(!pane.querySelector('input')) pane.querySelector('.sheet button').focus()
+      } else if(focus){
+        const scope=group?pane.querySelector(`[data-group="${group}"]`):pane
+        ;(scope?.querySelector(`[data-cmd="${focus}"]`)||pane.querySelector(`[data-cmd="${focus}"]`))?.focus({preventScroll:true})
+      }
+    }
+    function menu(show,focus=false){
+      const trigger=pane.querySelector('.switcher')
+      const box=pane.querySelector('.menu')
+      box.hidden=!show
+      trigger.setAttribute('aria-expanded',String(show))
+      if(show) box.querySelector('[aria-current=true]').focus({preventScroll:true})
+      else if(focus) trigger.focus({preventScroll:true})
+    }
+    function dismiss(){ modal='';render(opener) }
+    document.addEventListener('pointerdown',e=>{
+      if(!pane.querySelector('.top').contains(e.target)) menu(false)
+    })
+    pane.addEventListener('focusout',e=>{
+      if(e.relatedTarget && !pane.querySelector('.top').contains(e.relatedTarget)) menu(false)
+    })
+    pane.addEventListener('keydown',e=>{
+      if(e.key==='Escape'){
+        if(modal) dismiss()
+        else if(!pane.querySelector('.menu').hidden) menu(false,true)
+      }
+      if(e.target.closest('.menu') && ['ArrowUp','ArrowDown'].includes(e.key)){
+        e.preventDefault()
+        const buttons=[...pane.querySelectorAll('.menu button')]
+        buttons[(buttons.indexOf(e.target)+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus()
+      }
+    })
+    pane.addEventListener('toggle',e=>{
+      const el=e.target
+      if(!el.matches('details')||!pane.contains(el)) return
+      if(el.open) p.closed.delete(el.dataset.group)
+      else p.closed.add(el.dataset.group)
+    },true)
+    pane.addEventListener('change',e=>{
+      if(!e.target.matches('select')) return
+      p.filter=e.target.value
+      p.closed.clear()
+      render()
+      pane.querySelector('select').focus({preventScroll:true})
+    })
+    pane.addEventListener('input',e=>{
+      if(e.target.matches('input')) pane.querySelector('.save').disabled=!e.target.value.trim()
+    })
+    pane.addEventListener('submit',e=>{
+      e.preventDefault()
+      const value=pane.querySelector('input').value.trim()
+      if(!value) return
+      if(modal==='register'){ p=project(value); projects.push(p) }
+      if(modal==='new'){
+        const id=String(1+Math.max(0,...p.features.map(f=>Number(f.id)))).padStart(3,'0')
+        p.active=feature(id,value,p.filter&&p.filter!=='Others'?[p.filter]:[],'draft')
+        p.features.push(p.active)
+        p.closed.delete(p.filter||'Others')
+        p.reviews=false
+      }
+      if(modal==='chat'){ p.active.chats.unshift(value);p.active.chat=0;p.active.file=-1 }
+      dismiss()
+    })
+    pane.addEventListener('click',e=>{
+      if(e.target.matches('.overlay')) return dismiss()
+      const cmd=e.target.closest('[data-cmd]')?.dataset.cmd
+      if(!cmd) return
+      if(cmd==='projects') return menu(pane.querySelector('.menu').hidden)
+      if(cmd==='dismiss') return dismiss()
+      if(titles[cmd]){modal=cmd;opener=cmd==='register'?'projects':cmd;return render()}
+      const [key,arg]=cmd.split('-')
+      if(key==='pick') p=projects[Number(arg)]
+      if(key==='general') p.active=p.general
+      if(key==='feature') p.active=p.features.find(f=>f.id===arg)
+      if(key==='reviews'||key==='chats') p.reviews=key==='reviews'
+      if(key==='talk'){ p.active.chat=Number(arg);p.active.file=-1 }
+      if(key==='doc'){ p.active.file=Number(arg);p.active.chat=-1 }
+      render(key==='pick'?'projects':cmd,e.target.closest('details')?.dataset.group)
+    })
+    render()
+    if(globalThis.Tweak){
+      const tweak=new Tweak({container:pane,onChange:()=>render()})
+      tweak.addSlider(options,'width',{min:205,max:340,step:1,unit:'px',label:'Sidebar width'})
+      tweak.addSlider(options,'row',{min:25,max:38,unit:'px',label:'Row height'})
+      tweak.addToggle(options,'numbers',{label:'Feature numbers'})
+    }
+  })
+})()
+</script>

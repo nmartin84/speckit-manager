@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { spawn, execFileSync } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { discoverWorkspace } from '../server/frameworks.ts'
-import { prepareTurn, editFeature, projectWorkspace } from '../server/feature-workspace.ts'
+import { prepareTurn, editFeature, assignComponent, projectWorkspace } from '../server/feature-workspace.ts'
 import { structuredSections } from '../shared/specification.ts'
 import { setupPlan, applySetup } from '../server/framework-setup.ts'
 import { WorkspaceStore } from '../server/store.ts'
@@ -90,7 +90,7 @@ test('Devin permission prompts recover the matching ACP tool details without log
     driver.receive({method:'session/update',params:{sessionId:'s',update:{sessionUpdate:'tool_call_update',toolCallId,...fields}}})
   }
   update('other',{title:'Unrelated command'})
-  update('one',{title:'Inspect notes',rawInput:{command:'git status --short'}})
+  update('one',{title:'Inspect notes',kind:'execute',rawInput:{command:'git status --short'}})
   update('one',{rawInput:null,status:'in_progress'})
   driver.receive({id:42,method:'session/request_permission',params:{sessionId:'s',toolCall:{toolCallId:'one'},options:[
     {name:'Allow',kind:'allow_once',optionId:'a'}, {name:'Always allow',kind:'allow_always',optionId:'always'},
@@ -101,7 +101,11 @@ test('Devin permission prompts recover the matching ACP tool details without log
   assert.doesNotMatch(decisions[0][2],/Unrelated/)
   assert.deepEqual(decisions[0][3],['Allow','Reject','Cancel request'])
   assert.deepEqual(sent.find(f => f.id === 42).result.outcome,{outcome:'selected',optionId:'r'})
-  assert.doesNotMatch(events.join('\n'),/git status/)
+  update('one',{status:'completed'})
+  assert.deepEqual(events.slice(-2), [
+    {action:'Check Git status', status:'running'}, {action:'Check Git status', status:'completed'},
+  ])
+  assert.doesNotMatch(JSON.stringify(events),/git status --short|Inspect notes/)
 })
 
 test('Claude stream, tool metadata, questions and one-time approvals use native request IDs', async () => {
@@ -111,10 +115,11 @@ test('Claude stream, tool metadata, questions and one-time approvals use native 
     session() {}, settings() {}, finish: reason => finishes.push(reason), withdraw: id => withdrawn.push(id),
     ask: async (_id, _label, _detail, options) => options.at(-1),
   }
-  const driver = claudeDriver({ model: '', effort: '', writable: true, session: '', prompt: 'Example' }, host)
+  const driver = claudeDriver({ cwd: process.cwd(), model: '', effort: '', writable: true, session: '', prompt: 'Example' }, host)
   driver.start()
   driver.receive({ type: 'stream_event', event: { delta: { type: 'text_delta', text: 'hello' } } })
-  driver.receive({ type: 'assistant', message: { content: [{ type: 'text', text: 'hello' }, { type: 'tool_use', name: 'Read', input: { file_path: 'README.md', private: 'fixture-secret' } }] } })
+  driver.receive({ type: 'assistant', message: { content: [{ type: 'text', text: 'hello' }, { type: 'tool_use', id:'read', name: 'Read', input: { file_path: 'README.md', private: 'fixture-secret' } }] } })
+  driver.receive({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id:'read', is_error:true }] } })
   driver.receive({ type: 'control_request', request_id: 'q', request: { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: { questions: [{ question: 'Color?', options: [{ label: 'Blue' }] }] } } })
   driver.receive({ type: 'control_request', request_id: 'p', request: { subtype: 'can_use_tool', tool_name: 'Edit', input: { file_path: 'README.md' } } })
   await delay(0)
@@ -125,7 +130,11 @@ test('Claude stream, tool metadata, questions and one-time approvals use native 
   assert.deepEqual(text, ['hello'])
   assert.deepEqual(withdrawn, ['withdrawn'])
   assert.deepEqual(finishes, [undefined])
-  assert.deepEqual(events, ['Tool · Read', 'File · README.md', 'Tokens · 3 input, 1 output'])
+  assert.deepEqual(events, [
+    {action:'Read file', target:'README.md', status:'running'},
+    {action:'Read file', target:'README.md', status:'failed'},
+    'Tokens · 3 input, 1 output',
+  ])
 })
 
 test('Codex approvals, user answers and withdrawals stay on the requesting turn', async () => {
@@ -151,6 +160,132 @@ test('Codex approvals, user answers and withdrawals stay on the requesting turn'
 })
 
 
+
+test('Codex follow-ups target only the live turn, survive restart and never replace the project lock', async t => {
+  let store
+  const root = await fixture(t, () => { if (store?.db.isOpen) store.db.close() })
+  const database = path.join(root, 'follow-ups.sqlite')
+  store = new WorkspaceStore(database)
+  const project = store.register(root, 'Steering').id
+  const chat = store.createChat(project, '', 'Codex', 'Example').id
+  const other = store.createChat(project, '', 'Codex', 'Other').id
+  const child = Object.assign(new EventEmitter(), {
+    stdin:new PassThrough(), stdout:new PassThrough(), stderr:new PassThrough(), kill() {},
+  })
+  const frames = []
+  child.stdin.on('data', line => frames.push(JSON.parse(line)))
+  const service = new ChatService(store, { startAgent: () => child })
+  const gif = { mimeType:'image/gif', data:Buffer.from('GIF89a').toString('base64') }
+  const { id } = await service.start(project, chat, 'First', undefined, {images:[gif]})
+  const frame = msg => child.stdout.write(JSON.stringify(msg) + '\n')
+  const send = (prompt, extra = {}) => service.followUp(project, chat, { turn:id, prompt, ...extra })
+  await assert.rejects(send('Too soon'), /Waiting for Codex/)
+  frame({ id:1, result:{} })
+  frame({ id:2, result:{thread:{id:'thread'}} })
+  frame({ id:3, result:{turn:{id:'live'}} })
+  await assert.rejects(send('Wrong turn', { turn:'previous' }), /no longer active/)
+  await assert.rejects(service.followUp(project, other, { turn:id, prompt:'Other chat' }), /no longer active/)
+  await assert.rejects(service.followUp('wrong', chat, { turn:id, prompt:'Other project' }), /Unknown conversation/)
+  await assert.rejects(send('   '), /Enter a message/)
+  await assert.rejects(send('a'.repeat(32001)), /32,000/)
+  await assert.rejects(send('/speckit.plan'), /separate turn/)
+  await assert.rejects(service.start(project, other, 'Competing turn'), /running|active/)
+  assert.equal(frames.at(-1).method, 'turn/start')
+  const delta = text => frame({ method:'item/agentMessage/delta', params:{threadId:'thread', turnId:'live', itemId:'a', delta:text} })
+  delta('Before')
+  const first = send('Correction', { images:[gif] })
+  assert.deepEqual(frames.at(-1), { id:4, method:'turn/steer', params:{
+    threadId:'thread', expectedTurnId:'live', input:[{type:'image', url:'data:image/gif;base64,' + gif.data}, {type:'text',text:'Correction'}],
+  } })
+  await assert.rejects(send('Duplicate'), /already being sent/)
+  delta('After')
+  frame({ id:4, result:{turnId:'live'} })
+  await first
+  const denied = send('Refused')
+  frame({ id:5, error:{code:-1, message:'private error'} })
+  await assert.rejects(denied, /confirm delivery/)
+  const second = send('Second')
+  frame({ id:6, result:{turnId:'live'} })
+  await second
+  assert.equal(service.history(chat)[0].status, 'running')
+  const late = send('Late')
+  frame({ method:'turn/completed', params:{threadId:'thread', turn:{id:'live', status:'completed'}} })
+  await assert.rejects(late, /confirm delivery/)
+  await assert.rejects(send('Already finished'), /ending/)
+  child.emit('close', 0)
+  await assert.rejects(send('After close'), /no longer active/)
+  assert.equal(frames.filter(f => f.method === 'turn/start').length, 1)
+  assert.equal(frames.filter(f => f.method === 'turn/interrupt').length, 0)
+  store.db.close()
+  store = new WorkspaceStore(database)
+  const history = store.history(chat)
+  assert.equal(history.length, 1)
+  assert.equal(history[0].status, 'complete')
+  assert.equal(history[0].reply, 'BeforeAfter')
+  assert.equal(history[0].imageCount, 1)
+  assert.deepEqual(history[0].followUps.map(m => [m.prompt,m.replyOffset,m.imageStart,m.imageCount]),
+    [['Correction',6,1,1], ['Second',11,2,0]])
+  assert.equal(Buffer.from(store.turnImage(project, chat, id, 1).data).toString(), 'GIF89a')
+  assert.deepEqual(store.history(other), [])
+})
+
+test('cancelling during a Codex follow-up releases the sender and ignores a late acknowledgment', async t => {
+  const root = await fixture(t)
+  const store = new WorkspaceStore(':memory:')
+  t.after(() => store.db.close())
+  const project = store.register(root, 'Cancel').id
+  const chat = store.createChat(project, '', 'Codex', 'Cancel').id
+  const child = Object.assign(new EventEmitter(), {
+    stdin:new PassThrough(), stdout:new PassThrough(), stderr:new PassThrough(), kill() {},
+  })
+  const frames = []
+  child.stdin.on('data', line => frames.push(JSON.parse(line)))
+  const service = new ChatService(store, { startAgent: () => child })
+  const { id } = await service.start(project, chat, 'First')
+  const frame = msg => child.stdout.write(JSON.stringify(msg) + '\n')
+  frame({id:1,result:{}})
+  frame({id:2,result:{thread:{id:'thread'}}})
+  frame({id:3,result:{turn:{id:'live'}}})
+  const sending = service.followUp(project, chat, {turn:id, prompt:'Correction'})
+  service.cancel(chat, id)
+  frame({id:4,result:{turnId:'live'}})
+  child.emit('close', 0)
+  await assert.rejects(sending, /confirm delivery/)
+  assert.deepEqual(frames.slice(-2).map(m => m.method), ['turn/steer','turn/interrupt'])
+  assert.equal(store.history(chat)[0].status, 'cancelled')
+  assert.deepEqual(store.history(chat)[0].followUps, [])
+})
+
+test('Devin joins prompts only with native support and counts the shared result once', () => {
+  for (const supported of [false, true]) {
+    const frames = [], finishes = [], events = []
+    const driver = devinDriver({cwd:'/repo',prompt:'First'}, {
+      send(frame, written) { frames.push(frame); written?.(true) },
+      session() {}, settings() {}, event:e => events.push(e), finish:e => finishes.push(e),
+    })
+    driver.start()
+    driver.receive({id:1,result:{protocolVersion:1,agentCapabilities:{_meta:{'cognition.ai/midTurnPrompts':supported}}}})
+    driver.receive({id:2,result:{sessionId:'devin',modes:{currentModeId:'ask'}}})
+    if (!supported) {
+      assert.match(driver.followUpUnavailable, /cannot receive/)
+      driver.followUp({prompt:'Unsupported'}, ok => assert.equal(ok, false))
+      assert.equal(frames.filter(m => m.method === 'session/prompt').length, 1)
+      continue
+    }
+    assert.equal(driver.followUpUnavailable, undefined)
+    let sent = false
+    driver.followUp({prompt:'Second'}, ok => { sent = ok })
+    assert.equal(sent, true)
+    assert.equal(frames.at(-1).method, 'session/prompt')
+    assert.deepEqual(frames.at(-1).params, {sessionId:'devin',prompt:[{type:'text',text:'Second'}]})
+    const result = {stopReason:'end_turn',usage:{inputTokens:2,outputTokens:3}}
+    driver.receive({id:3,result})
+    assert.deepEqual(finishes, [])
+    driver.receive({id:4,result})
+    assert.deepEqual(finishes, [undefined])
+    assert.equal(events.filter(e => e.startsWith('Tokens')).length, 1)
+  }
+})
 
 test('native diagnostics, raw tool inputs and permission answers stay out of persistent history', async t => {
   const root = await fixture(t)
@@ -178,10 +313,56 @@ test('native diagnostics, raw tool inputs and permission answers stay out of per
     frame({ type: 'result', subtype: 'success', result: 'OK' })
     child.emit('close', 0)
     const saved = JSON.stringify(store.db.prepare('SELECT * FROM turns').all())
-    assert.match(saved, /Tool · Example/)
+    assert.match(saved, /Example/)
+    assert.equal(service.history(chat.id)[0].events[0].target, 'Example')
     assert.doesNotMatch(saved, /private-(diagnostic|input|answer)-marker/)
     assert.equal(service.history(chat.id)[0].status, 'complete')
   } finally { store.db.close() }
+})
+
+test('Codex activity updates the original row during a turn and stores only safe descriptions', async t => {
+  const root = await fixture(t)
+  const store = new WorkspaceStore(':memory:')
+  t.after(() => store.db.close())
+  const project = store.register(root, 'Activity').id
+  const chat = store.createChat(project, '', 'Codex', 'Activity')
+  const child = Object.assign(new EventEmitter(), {
+    stdin:new PassThrough(), stdout:new PassThrough(), stderr:new PassThrough(), kill() {},
+  })
+  const service = new ChatService(store, { startAgent: () => child })
+  await fs.writeFile(path.join(root, 'notes.md'), '# Notes')
+  t.mock.timers.enable({ apis:['setTimeout'] })
+  await service.start(project, chat.id, 'Review the notes')
+  const frame = msg => child.stdout.write(JSON.stringify(msg) + '\n')
+  frame({ id:1, result:{} })
+  frame({ id:2, result:{thread:{id:'thread'}} })
+  frame({ id:3, result:{turn:{id:'turn'}} })
+  const item = (method, event, turnId = 'turn') => frame({ method, params:{threadId:'thread', turnId, item:event} })
+  frame({method:'turn/plan/updated',params:{threadId:'thread',turnId:'turn',plan:[
+    {step:'Review the notes',status:'inProgress'}, {step:'Write a summary',status:'pending'},
+  ]}})
+  const read = { id:'private-id', type:'commandExecution', command:'private-command',
+    commandActions:[{type:'read', path:path.join(root,'notes.md')}] }
+  item('item/started', read)
+  item('item/started', { id:'old', type:'webSearch' }, 'previous')
+  item('item/started', { id:'hidden', type:'reasoning', summary:['private-summary'] })
+  t.mock.timers.tick(150)
+  assert.equal(service.history(chat.id)[0].currentStep, 'Review the notes')
+  assert.equal(store.history(chat.id)[0].currentStep, undefined)
+  assert.deepEqual(service.history(chat.id)[0].events, [{ action:'Read file', target:'notes.md', status:'running' }])
+  item('item/completed', { ...read, status:'completed', aggregatedOutput:'private-output' })
+  item('item/completed', { id:'two', type:'commandExecution', command:'npm test -- private-arg', exitCode:1 })
+  item('item/completed', { id:'three', type:'commandExecution', commandActions:[{ type:'search', path:'../private-dir', query:'private-query' }] })
+  item('item/completed', { id:'four', type:'mcpToolCall', tool:'get_docs', arguments:{key:'private-key'}, status:'declined' })
+  frame({method:'turn/completed',params:{threadId:'thread',turn:{id:'turn',status:'completed'}}})
+  child.emit('close', 0)
+  assert.equal(service.history(chat.id)[0].currentStep, undefined)
+  assert.deepEqual(store.history(chat.id)[0].events, [
+    {action:'Read file', target:'notes.md', status:'completed'},
+    {action:'Run tests', status:'failed'},
+    {action:'Search files', status:'completed'},
+    {action:'Use tool', target:'get_docs', status:'declined'},
+  ])
 })
 
 test('completed native changes retain only validated document paths on the originating turn', async t => {
@@ -226,11 +407,12 @@ test('completed native changes retain only validated document paths on the origi
     store = new WorkspaceStore(database)
     const [turn, earlier] = store.history(chat.id)
     assert.equal(turn.status, 'complete')
-    assert.deepEqual(turn.events.filter(e => typeof e === 'object'), [
+    const changes = turn.events.filter(e => typeof e === 'object' && e.operation)
+    assert.deepEqual(changes, [
       { path: 'review.md', operation: 'updated' }, { path: 'removed.md', operation: 'deleted' }, {path:'code.ts', operation:'updated'},
     ])
     assert.doesNotMatch(JSON.stringify(turn.events), /outside\.md|external\.md/)
-    assert.equal(await fs.readFile(path.join(root, turn.events[0].path), 'utf8'), '# Revised')
+    assert.equal(await fs.readFile(path.join(root, changes[0].path), 'utf8'), '# Revised')
     assert.deepEqual(earlier.events, ['File · review.md'])
   } finally { store.db.close() }
 })
@@ -249,6 +431,7 @@ test('existing SQLite conversations keep their native sessions through the miles
     assert.equal(store.chat('p', 'c').session, 'original-session')
     assert.equal(store.history('c')[0].reply, 'Hello')
     assert.deepEqual(store.history('c')[0].events, [])
+    assert.deepEqual(store.history('c')[0].followUps, [])
     store.ensureDefaults('p', ['scope'], 'Codex')
     store.ensureDefaults('p', ['scope'], 'Codex')
     assert.equal(store.chats('p', 'scope', 'Codex').length, 2)
@@ -325,7 +508,15 @@ test('native stage prerequisites, cross-directory ownership and progress follow 
   const key = 'specdd:src/search'
   const details = { key, name: 'Query UI', description: 'Search with a filter', branch: 'feature/query',
     review: 'Under review', stage: 'refine', linked: ['ui/filter.sdd'] }
-  await editFeature(store, id, details)
+  await editFeature(store, id, { ...details, components: [' UI ', 'Skills', 'ui'] })
+  await assert.rejects(editFeature(store, id, { ...details, components: [42] }), /component names/)
+  await editFeature(store, id, details) // Older clients omit components.
+  const change = (component, assigned) => assignComponent(store, id, { key, component, assigned })
+  await assert.rejects(change('bad,name', true), /component names/)
+  await assert.rejects(change('UI', 'false'), /whether to assign/)
+  assert.deepEqual((await change('ui', true)).components, ['UI', 'Skills'])
+  assert.deepEqual((await change('skills', false)).components, ['UI'])
+  assert.deepEqual((await change(' Skills ', true)).components, ['UI', 'Skills'])
   const action = await prepareTurn(store, id, key, '/specdd.review')
   assert.equal(action.readOnly, true)
   for (const part of ['src/src.sdd', '../private/*', 'ui/filter.sdd', './filter.js', './query.js']) assert.ok(action.context.includes(part))
@@ -335,6 +526,10 @@ test('native stage prerequisites, cross-directory ownership and progress follow 
   assert.equal(fw.workflowVersion, '1.4')
   const feature = fw.features.find(f => f.key === key)
   for (const [field, value] of Object.entries(details)) assert.deepEqual(feature[field], value)
+  assert.deepEqual(feature.components, ['UI', 'Skills'])
+  await editFeature(store, id, { ...details, components: [] })
+  const refreshed = (await projectWorkspace(store, id)).frameworks.flatMap(f => f.features)
+  assert.deepEqual(refreshed.find(f => f.key === key).components, [])
   assert.deepEqual(feature.tasks, { done: 1, total: 2 })
   assert.deepEqual(feature.outstanding, ['[?] Choose a default'])
   await fs.rename(path.join(root, 'ui/filter.sdd'), path.join(root, 'ui/renamed.sdd'))
@@ -368,6 +563,29 @@ test('installed SpecDD CLI initializes, verifies, resolves ownership and updates
   assert.deepEqual(update.commands, [['specdd', 'update']])
   assert.ok((await applySetup(store, id, 'SpecDD', update.token, true)).ready)
   assert.equal(await fs.readFile(path.join(root, 'src/query/query.sdd'), 'utf8'), 'Spec: Query\nOwns:\n  ./query.js\n')
+})
+
+test('workspace reports only its own running feature and clears it for every terminal outcome', async t => {
+  const root = await fixture(t)
+  const store = new WorkspaceStore(':memory:')
+  t.after(() => store.db.close())
+  const project = store.register(root, 'First').id
+  const other = store.register(await fs.mkdtemp(path.join(root, 'other-')), 'Other').id
+  const scope = 'speckit:specs/search'
+  const feature = store.createChat(project, scope, 'Codex', 'Search')
+  const general = store.createChat(project, '', 'Codex', 'Project')
+  const running = async id => (await projectWorkspace(store, id)).runningFeature
+  const start = chat => store.beginTurn(project, chat.id, 'Message', {model:'',effort:''}, '', '')
+  const initial = start(general)
+  assert.equal(await running(project), undefined)
+  store.updateTurn(initial, 'complete', '', '')
+  for (const status of ['complete', 'failed', 'cancelled', 'interrupted']) {
+    const id = start(feature)
+    assert.equal(await running(project), scope)
+    assert.equal(await running(other), undefined)
+    store.updateTurn(id, status, '', '')
+    assert.equal(await running(project), undefined)
+  }
 })
 
 test('chat ownership, project lock, cancellation and history survive separate connections', async t => {

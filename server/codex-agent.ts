@@ -1,5 +1,29 @@
 import path from 'node:path'
-import { rpc, usage, type Driver, type RunInput, type RunHost, type NativeMessage } from './agent-wire.ts'
+import { commandAction, toolAction, type Action } from './agent-activity.ts'
+import { activityPath } from './repository.ts'
+import { rpc, usage, type Driver, type MessageInput, type RunInput, type RunHost, type NativeMessage } from './agent-wire.ts'
+
+function messageContent({ images, prompt }: MessageInput) {
+  return [
+    ...(images ?? []).map(image => ({ type: 'image', url: 'data:' + image.mimeType + ';base64,' + image.bytes.toString('base64') })),
+    ...(prompt ? [{ type: 'text', text: prompt }] : []),
+  ]
+}
+
+function itemAction(root: string, item: NativeMessage): Action | undefined {
+  switch (item.type) {
+    case 'commandExecution': return commandAction(root, item.command, item.commandActions)
+    case 'fileChange': return { action: 'Apply file changes', target: item.status === 'failed' ? undefined : activityPath(root, item.changes?.[0]?.path) }
+    case 'mcpToolCall':
+    case 'dynamicToolCall':
+    case 'collabAgentToolCall': return toolAction(item.tool)
+    case 'webSearch': return { action: 'Search the web' }
+    case 'imageView': return { action: 'View image', target: activityPath(root, item.path) }
+    case 'imageGeneration': return { action: 'Generate image' }
+    case 'plan': return { action: 'Draft plan' }
+    case 'contextCompaction': return { action: 'Compact conversation' }
+  }
+}
 
 export function codexDriver(input: RunInput, host: RunHost): Driver {
   const wire = rpc(host, false)
@@ -43,8 +67,7 @@ export function codexDriver(input: RunInput, host: RunHost): Driver {
           host.session(thread)
           host.settings(r.model, input.effort || r.reasoningEffort)
           const content = [
-            ...(input.images ?? []).map(image => ({ type: 'image', url: 'data:' + image.mimeType + ';base64,' + image.bytes.toString('base64') })),
-            ...(input.prompt ? [{ type: 'text', text: input.prompt }] : []),
+            ...messageContent(input),
             ...(input.skills ?? []).map(({name,path}) => ({ type:'skill',name,path })),
           ]
           const submit = () => wire.call('turn/start', { threadId: thread, input: content, ...(input.effort && { effort: input.effort }) }, r => { turn = r.turn.id })
@@ -70,28 +93,41 @@ export function codexDriver(input: RunInput, host: RunHost): Driver {
       if (msg.method === 'serverRequest/resolved') host.withdraw(String(p.requestId))
       if (msg.method === 'turn/started' && !turn) turn = p.turn.id
       if (p.turnId && turn && p.turnId !== turn) return
+      if (msg.method === 'turn/plan/updated' && p.turnId === turn && Array.isArray(p.plan))
+        host.currentStep?.(p.plan.find((step: NativeMessage) => step.status === 'inProgress')?.step)
       if (msg.method === 'item/agentMessage/delta') { deltas.add(p.itemId); host.text(p.delta) }
+      if (msg.method === 'item/started' || msg.method === 'item/completed') {
+        const i = p.item
+        const action = itemAction(input.cwd, i)
+        if (action) {
+          const status = msg.method === 'item/started' ? 'running' : i.status === 'declined' ? 'declined' :
+            i.status === 'failed' || i.success === false || (typeof i.exitCode === 'number' && i.exitCode !== 0) ? 'failed' : 'completed'
+          host.event({ ...action, status }, i.id)
+        }
+      }
       if (msg.method === 'item/completed') {
         const i = p.item
         if (i.type === 'agentMessage' && !deltas.has(i.id)) host.text(i.text)
-        if (i.type === 'commandExecution') host.event('Command · ' + i.status)
-        if (i.type === 'fileChange') {
-          if (!turn || p.turnId !== turn || i.status !== 'completed') host.event('File change · ' + (i.status || 'unconfirmed'))
-          else for (const change of i.changes ?? []) {
+        if (i.type === 'fileChange' && turn && p.turnId === turn && i.status === 'completed') {
+          for (const change of i.changes ?? []) {
             const kind = change?.kind
             if (kind?.type === 'add') host.fileChange(change.path, 'created')
             else if (kind?.type === 'delete') host.fileChange(change.path, 'deleted')
             else if (kind?.type === 'update' && !kind.move_path && !kind.movePath) host.fileChange(change.path, 'updated')
-            else host.event('File change completed')
           }
         }
-        if (i.type === 'mcpToolCall') host.event('Tool · ' + i.tool)
       }
       if (msg.method === 'thread/tokenUsage/updated') {
         const u = p.tokenUsage?.last
         usage(host, u?.inputTokens, u?.outputTokens)
       }
       if (msg.method === 'turn/completed' && p.turn.id === turn) host.finish(p.turn.status === 'completed' ? undefined : 'Codex turn ' + p.turn.status + '.')
+    },
+    get followUpUnavailable() { return thread && turn ? undefined : 'Waiting for Codex to start the turn…' },
+    followUp(message, sent) {
+      if (!thread || !turn) return sent(false)
+      wire.call('turn/steer', { threadId: thread, expectedTurnId: turn, input: messageContent(message) },
+        result => sent(result.turnId === turn), () => sent(false), ok => { if (!ok) sent(false) })
     },
     cancel() { if (thread && turn) wire.call('turn/interrupt', { threadId: thread, turnId: turn }, () => {}) },
   }

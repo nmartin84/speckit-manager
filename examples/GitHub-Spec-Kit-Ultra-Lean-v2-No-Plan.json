@@ -1,0 +1,60 @@
+{
+  "name": "GitHub Spec Kit - Ultra Lean v2 (no plan)",
+  "framework": "GitHub Spec Kit",
+  "stages": [
+    {
+      "id": "constitution",
+      "label": "Constitution",
+      "description": "Reuse the project constitution once it passes the framework checks.",
+      "enabled": true,
+      "optional": false,
+      "kind": "command",
+      "scope": "project",
+      "command": "constitution",
+      "instruction": "",
+      "readOnly": false,
+      "needs": [],
+      "inputs": [],
+      "outputs": [".specify/memory/constitution.md"],
+      "next": ["tasks"],
+      "validation": "framework",
+      "completion": "artifacts"
+    },
+    {
+      "id": "tasks",
+      "label": "Generate tasks",
+      "description": "Create tasks from the feature specification and project constitution. Reuse an existing task list with valid checkboxes.",
+      "enabled": true,
+      "optional": false,
+      "kind": "prompt",
+      "scope": "feature",
+      "command": "",
+      "instruction": "Read the selected feature's spec.md and .specify/memory/constitution.md. Inspect the repository for relevant conventions and file paths. Write only the selected feature's tasks.md. Derive concrete tasks from the acceptance criteria, order them by dependency, and include verification steps. Use Markdown checkboxes such as '- [ ] T001 ...' and preserve completed work. If a requirement is ambiguous, ask a focused question. Work directly from the specification without invoking Spec Kit commands or creating or requesting a separate plan.",
+      "readOnly": false,
+      "needs": ["constitution"],
+      "inputs": ["spec.md"],
+      "outputs": ["tasks.md"],
+      "next": ["implement"],
+      "validation": "framework",
+      "completion": "artifacts"
+    },
+    {
+      "id": "implement",
+      "label": "Implement feature",
+      "description": "Implement the selected feature directly from its specification and task list.",
+      "enabled": true,
+      "optional": false,
+      "kind": "prompt",
+      "scope": "feature",
+      "command": "",
+      "instruction": "Read .specify/memory/constitution.md and the selected feature's spec.md and tasks.md. Implement the remaining unchecked tasks in dependency order within the feature's scope. Preserve completed work, run the relevant tests and check off each verified task in tasks.md. If all tasks are checked, verify the implementation against the acceptance criteria. Report test results and any remaining blockers. Work directly from the specification and tasks without invoking Spec Kit commands or creating or requesting a separate plan.",
+      "readOnly": false,
+      "needs": ["constitution", "tasks"],
+      "inputs": ["spec.md", "tasks.md"],
+      "outputs": [],
+      "next": [],
+      "validation": "framework",
+      "completion": "submission"
+    }
+  ]
+}

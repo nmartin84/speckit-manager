@@ -9,7 +9,7 @@ import { localExecution, type ExecutionProvider } from './execution.ts'
 import { changedFilePath, RequestError } from './repository.ts'
 import { WorkspaceStore } from './store.ts'
 import { agentAdapter } from './agents.ts'
-import { readChatImages } from './chat-images.ts'
+import { readChatImages, type ChatImage } from './chat-images.ts'
 import { prepareTurn, projectWorkspace, type ActionRequest } from './feature-workspace.ts'
 import { finishedInputs } from './workflows.ts'
 import { currentReview, reviewDetails, submitComments } from './document-review.ts'
@@ -20,13 +20,22 @@ export async function checkScope(store: WorkspaceStore, project: string, scope: 
   const { frameworks } = await projectWorkspace(store, project)
   for (const framework of frameworks) {
     const feature = framework.features.find(f => f.key === scope)
-    if (feature) return
+    if (feature) return feature
   }
   throw new RequestError(409, 'This feature is no longer present in the repository.')
 }
 
 type Pending = { nativeId: string; decision: Decision; resolve(value: string): void; reject(reason: Error): void }
-type ActiveRun = { id: string; cancel(): void; pending: Map<string, Pending> }
+type ActiveRun = {
+  id: string; cancel(): void; pending: Map<string, Pending>; currentStep?: string
+  readonly followUpUnavailable?: string
+  followUp(prompt: string, images: ChatImage[]): Promise<void>
+}
+
+function validateMessage(prompt: unknown, images: ChatImage[]): asserts prompt is string {
+  if (typeof prompt !== 'string' || (!prompt.trim() && !images.length) || prompt.length > 32000)
+    throw new RequestError(400, 'Enter a message of up to 32,000 characters or paste an image.')
+}
 
 export class ChatService {
   store: WorkspaceStore
@@ -47,7 +56,7 @@ export class ChatService {
     const scope = feature?.key ?? ''
     const agent = String(this.store.project(project).agent)
     const chats = this.store.chats(project, scope, agent).filter(c => c.agent === agent && !c.archived)
-    const chat = chats.find(c => c.id === data.chat) ?? chats[0]
+    const chat = chats.find(c => c.id === data.chat && !c.taskId) ?? chats.find(c => !c.taskId)
     if (!chat) throw new RequestError(409, 'Create an active conversation for this review.')
     const chatId = String(chat.id)
     const key: [string,string] = [project, document]
@@ -72,8 +81,7 @@ export class ChatService {
   async start(project: string, chatId: string, prompt: unknown = '', action?: ActionRequest,
     options: { images?: unknown; skills?: SkillBinding[]; feedback?: () => { prompt: string; stage: string; submitted(id: string): void } } = {}) {
     const images = readChatImages(options.images)
-    if (typeof prompt !== 'string' || (!prompt.trim() && !images.length) || prompt.length > 32000)
-      throw new RequestError(400, 'Enter a message of up to 32,000 characters or paste an image.')
+    validateMessage(prompt, images)
     const projectRow = this.store.project(project)
     const cwd = String(projectRow.root)
     const agent = String(projectRow.agent)
@@ -86,7 +94,8 @@ export class ChatService {
     const selected = (options.skills ?? []).filter(s => mentionsSkill(draft,s.name,agent))
     if (new Set(selected.map(s => s.name)).size !== selected.length) throw new RequestError(409,'Choose one copy for each mention.')
     if (selected.length) await effectiveInventory(this.store,project,String(initial.scope))
-    const prepared = await prepareTurn(this.store, project, String(initial.scope), prompt, action, !!selected.length && !action)
+    const prepared = await prepareTurn(this.store, project, String(initial.scope), prompt, action, !!selected.length && !action,
+      initial.task_id ? String(initial.task_id) : undefined)
     for (const binding of prepared.skillBindings ?? []) {
       if (binding.required && !selected.some(s => s.destination === binding.destination && s.fingerprint === binding.fingerprint))
         throw new RequestError(409,'Prepare the stage again with required skill ' + binding.name + '.')
@@ -142,9 +151,13 @@ export class ChatService {
     let detail = ''
     let done = false
     let cancelled = false
+    let imageStart = images.length
+    let sending: ((ok: boolean) => void) | undefined
     let flushTimer: ReturnType<typeof setTimeout> | undefined
     let killTimer: ReturnType<typeof setTimeout> | undefined
     const events: TurnEvent[] = []
+    // Native IDs correlate updates within this turn only. Never persist them.
+    const activityIndexes = new Map<string, number>()
     const pending = new Map<string, Pending>()
     const persist = () => {
       flushTimer = undefined
@@ -155,6 +168,7 @@ export class ChatService {
     const finish = (error = '') => {
       if (done) return
       done = true
+      sending?.(false)
       detail = error
       for (const p of pending.values()) p.reject(new Error('Run ended.'))
       pending.clear()
@@ -162,7 +176,10 @@ export class ChatService {
       killTimer = setTimeout(() => child.kill('SIGKILL'), 1500)
     }
     const host: RunHost = {
-      send(value) { if (!done) child.stdin.write(JSON.stringify(value) + '\n') },
+      send(value, written) {
+        if (done || !child.stdin.writable) return written?.(false)
+        child.stdin.write(JSON.stringify(value) + '\n', written && (error => written(!error)))
+      },
       session: session => {
         if (typeof session !== 'string' || !session || session.length > 256) throw new Error('Invalid session')
         this.store.saveSession(chatId, session)
@@ -173,12 +190,25 @@ export class ChatService {
         changed()
       },
       text(text) { if (typeof text === 'string') { reply += text; changed() } },
-      event(text) { if (events.length < 512) { events.push(text.slice(0, 1024)); changed() } },
+      currentStep: step => {
+        const run = this.active.get(chatId)
+        if (run?.id === id) run.currentStep = typeof step === 'string' ? step.trim().slice(0, 256) : undefined
+      },
+      event(value, nativeId) {
+        const index = nativeId ? activityIndexes.get(nativeId) : undefined
+        if (index !== undefined) events[index] = value
+        else {
+          if (events.length >= 512) return
+          if (nativeId) activityIndexes.set(nativeId, events.length)
+          events.push(typeof value === 'string' ? value.slice(0, 1024) : value)
+        }
+        changed()
+      },
       fileChange(reported, operation) {
         if (events.length >= 512) return
         const path = changedFilePath(cwd, reported, operation === 'deleted')
         if (!path) return host.event('File ' + operation + ' · Document unavailable')
-        if (events.some(e => typeof e !== 'string' && e.path === path && e.operation === operation)) return
+        if (events.some(e => typeof e !== 'string' && 'operation' in e && e.path === path && e.operation === operation)) return
         events.push({ path, operation })
         changed()
       },
@@ -206,12 +236,39 @@ export class ChatService {
       throw error
     }
     if (child.pid) this.store.db.prepare('UPDATE turns SET worker_pid=? WHERE id=?').run(child.pid,id)
-    this.active.set(chatId, { id, pending, cancel() {
-      if (done) return
-      cancelled = true
-      driver.cancel?.()
-      finish('Cancelled by user.')
-    } })
+    this.active.set(chatId, {
+      id, pending,
+      get followUpUnavailable() {
+        if (done || !child.stdin.writable) return 'This turn is ending. Send your draft after it finishes.'
+        if (sending) return 'A message is already being sent.'
+        return driver.followUpUnavailable
+      },
+      followUp: (prompt, attachments) => new Promise<void>((resolve, reject) => {
+        const message = { prompt, sentAt: new Date().toISOString(), replyOffset: reply.length,
+          imageStart, imageCount: attachments.length }
+        const sent = (ok: boolean) => {
+          if (sending !== sent) return
+          sending = undefined
+          clearTimeout(timeout)
+          if (!ok) return reject(new RequestError(409, 'Could not confirm delivery to this turn. Check the conversation before retrying.'))
+          try {
+            this.store.appendFollowUp(id, message, attachments, reply)
+            imageStart += attachments.length
+            resolve()
+          } catch { reject(new RequestError(500, 'The message was sent but could not be saved.')) }
+        }
+        const timeout = setTimeout(() => sent(false), 15000)
+        sending = sent
+        try { driver.followUp({ prompt, images: attachments }, sent) }
+        catch { sent(false) }
+      }),
+      cancel() {
+        if (done) return
+        cancelled = true
+        driver.cancel?.()
+        finish('Cancelled by user.')
+      },
+    })
     let buffer = ''
     let bytes = 0
     const record = (line: string) => {
@@ -250,9 +307,25 @@ export class ChatService {
 
   history(chat: string) {
     const run = this.active.get(chat)
-    return this.store.history(chat).map(turn => ({
-      ...turn, requests: run && turn.id === run.id ? [...run.pending.values()].map(p => p.decision) : [],
-    }))
+    return this.store.history(chat).map(turn => {
+      if (!run || turn.id !== run.id) return { ...turn, requests: [],
+        followUpUnavailable: turn.status === 'running' ? 'This turn is running on another server.' : undefined }
+      return { ...turn, followUpUnavailable: run.followUpUnavailable, currentStep: run.currentStep, requests: [...run.pending.values()].map(p => p.decision) }
+    })
+  }
+
+  async followUp(project: string, chatId: string, input: Record<string, unknown>) {
+    const chat = this.store.chat(project, chatId)
+    const run = this.active.get(chatId)
+    if (!run || run.id !== input.turn || chat.archived || chat.agent !== this.store.project(project).agent)
+      throw new RequestError(409, 'This turn is no longer active here.')
+    if (run.followUpUnavailable) throw new RequestError(409, run.followUpUnavailable)
+    const images = readChatImages(input.images)
+    const prompt = input.prompt ?? ''
+    validateMessage(prompt, images)
+    if (input.action || input.skills || /^[/\$](?:prompts:)?(?:speckit|specdd)[.-]/.test(prompt.trimStart()))
+      throw new RequestError(409, 'Send commands, stages and skills in a separate turn.')
+    await run.followUp(prompt, images)
   }
 
   answer(chat: string, input: Record<string, unknown>) {

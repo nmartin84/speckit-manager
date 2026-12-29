@@ -89,11 +89,30 @@ test('production views match the desktop demo frame with a populated feature und
   const app = await context.newPage()
   await demo.goto(new URL('../docs/mockups/mock-live-demo.html', import.meta.url).href)
   await app.goto(server.url.href)
+  const manifestUrl = await app.locator('link[rel="manifest"]').evaluate(link => link.href)
+  const response = await app.request.get(manifestUrl)
+  assert.match(response.headers()['content-type'], /^application\/manifest\+json/)
+  const manifest = await response.json()
+  assert.equal(manifest.name, await app.title())
+  for (const size of [192, 512]) {
+    const icon = manifest.icons.find(icon => icon.sizes === size + 'x' + size && icon.type === 'image/png')
+    assert.ok(icon, 'Install icon at ' + size + 'px')
+    const dimensions = await app.evaluate(async url => {
+      const image = new Image()
+      image.src = url
+      await image.decode()
+      return [image.naturalWidth, image.naturalHeight]
+    }, new URL(icon.src, manifestUrl).href)
+    assert.deepEqual(dimensions, [size, size])
+  }
   await app.locator('[data-scope="' + scope + '"]').click()
-  await button(app, 'Specification review').click()
+  const featurePicker = app.getByRole('combobox', {name:'Feature conversation'})
+  await featurePicker.click()
+  await app.getByRole('option', {name:'Specification review'}).click()
   await app.locator('.file-event').waitFor()
-  const thread = app.locator('.story.has-feedback').first().locator('.inline-threads')
-  await thread.locator('summary').first().click()
+  const highlight = app.locator('.story [data-review-ids]').first()
+  await highlight.waitFor()
+  assert.equal(await app.locator('.inline-threads').count(),0)
   await app.locator('.feature-meta .pending').getByText('Under review').waitFor()
   await app.locator('.doc-footer').getByText('2 unresolved · Under review').waitFor()
   assert.ok(await button(app, 'Approve').isDisabled())
@@ -106,9 +125,9 @@ test('production views match the desktop demo frame with a populated feature und
     await app.locator('.readiness').filter({hasText:/Missing/}).waitFor({state:'attached'})
     const reference = await bounds(demo, demoSelector)
     const production = await bounds(app, appSelector)
-    near(production.width, reference.width, name + ' width')
-    // An additional registration is centered over the entire workspace.
-    const center = name === 'onboarding' ? viewport.width / 2 : reference.x + reference.width / 2
+    const tool = appSelector === '.tool-dialog'
+    near(production.width, tool ? 1040 : reference.width - (name === 'workspace' ? 26 : 0), name + ' width')
+    const center = tool || name === 'onboarding' ? viewport.width / 2 : reference.x + reference.width / 2
     near(production.x + production.width / 2, center, name + ' center')
     comparisons.push({name, state, viewport, theme:'dark', reference, production})
     for (const [kind, page] of [['demo',demo], ['production',app]]) {
@@ -122,26 +141,50 @@ test('production views match the desktop demo frame with a populated feature und
       }
     }
   }
-  await capture('workspace', 'Specification review, two open questions, first inline thread expanded, plan gated', '.mainpanes', '.panes')
-  for (const [ref, live] of [['.sidebar','.sidebar'], ['.featurehead','.feature-head'], ['.workflowbar','.workflow-rail'],
-    ['.chat .panehead','.chat-panel .pane-heading'], ['.docs .panehead','.documents-panel .pane-heading']]) {
-    const a = await bounds(demo,ref), b = await bounds(app,live)
-    for (const prop of ['x','y','width','height']) near(b[prop], a[prop], live + ' ' + prop)
+  await capture('workspace', 'Specification review, two highlighted questions, plan gated', '.mainpanes', '.panes')
+  // The sidebar retains the demo width and now uses the full window height.
+  const sidebar = await bounds(demo, '.sidebar')
+  const actualSidebar = await bounds(app, '.sidebar')
+  for (const prop of ['x','width']) near(actualSidebar[prop], sidebar[prop], 'sidebar ' + prop)
+  const title = await bounds(app,'.inline-feature'), rail = await bounds(app,'.workflow-rail')
+  near(actualSidebar.y,0,'sidebar top')
+  near(actualSidebar.height,viewport.height,'sidebar height')
+  const footer = await bounds(app,'.sidebar-foot')
+  near(footer.y + footer.height,viewport.height,'tools bottom')
+  const chat = await bounds(app,'.chat-panel'), docs = await bounds(app,'.documents-panel')
+  near(title.height,49,'title height')
+  near(rail.height,58,'workflow height')
+  near(title.y + title.height + 12,rail.y,'workflow top')
+  near(rail.x,chat.x,'workflow left')
+  near(rail.x + rail.width,docs.x + docs.width,'workflow right')
+  near(rail.y + rail.height + 12,chat.y,'chat top')
+  near(chat.y,docs.y,'aligned panes')
+  near(chat.x + chat.width + 12,docs.x,'document left')
+  near(chat.width,(title.width - 26) * .36,'chat share')
+  for (const selector of ['.chat-panel .pane-heading','.documents-panel .pane-heading']) {
+    const heading = await bounds(app,selector)
+    near(heading.y + heading.height,chat.y + 48,selector + ' bottom')
   }
-  for (const [ref, live] of [['.composer','.composer'], ['.docfooter','.doc-footer']]) {
-    const a = await bounds(demo,ref), b = await bounds(app,live)
-    near(b.y + b.height, a.y + a.height, live + ' bottom')
+  for (const selector of ['.composer','.doc-footer']) {
+    const box = await bounds(app,selector)
+    near(box.y + box.height,viewport.height - 13,selector + ' bottom')
   }
-  for (const [ref, live, property] of [
-    ['.featuretitle h1','.feature-title h1','fontSize'], ['.chat .panehead strong','.chat-panel .pane-heading h2','fontSize'],
-    ['.featurehead','.feature-head','paddingLeft'], ['.sidebtn.active','[data-scope][aria-current=true]','backgroundColor'],
-    ['.docfooter .primary','.doc-footer .primary','backgroundColor'], ['.featuremeta .amber','.feature-meta .pending','color'],
-  ]) {
-    const style = (page, selector) => page.locator(selector).first().evaluate((el, key) => getComputedStyle(el)[key], property)
-    assert.equal(await style(app, live), await style(demo, ref), live + ' ' + property)
+  for (const [selector,size] of [['.inline-feature h1','14px'],['.chat-panel .conversation-trigger','13px']]) {
+    assert.equal(await app.locator(selector).evaluate(el => getComputedStyle(el).fontSize),size)
   }
+  async function checkReviewColors(theme) {
+    for (const [selector, property, dark, light] of [
+      ['[data-scope][aria-current=true]', 'backgroundColor', 'rgb(4, 57, 94)', 'rgb(232, 232, 232)'],
+      ['.doc-footer .primary', 'backgroundColor', 'rgb(0, 120, 212)', 'rgb(0, 95, 184)'],
+      ['.feature-meta .pending', 'color', 'rgb(226, 192, 141)', 'rgb(137, 85, 3)'],
+    ]) {
+      const actual = await app.locator(selector).first().evaluate((el, key) => getComputedStyle(el)[key], property)
+      assert.equal(actual, theme === 'dark' ? dark : light, theme + ' ' + selector + ' ' + property)
+    }
+  }
+  await checkReviewColors('dark')
   const reader = await bounds(app,'.doc-body')
-  for (const locator of [app.locator('.doc-body h1'), app.locator('.review-banner'), thread.locator('p')]) {
+  for (const locator of [app.locator('.doc-body h1'), app.locator('.review-banner'), highlight]) {
     const b = await locator.boundingBox()
     assert.ok(b && b.y >= reader.y && b.y + b.height <= reader.y + reader.height, 'Initial reading pane shows ' + locator)
   }
@@ -160,18 +203,46 @@ test('production views match the desktop demo frame with a populated feature und
   for (const name of ['Workflows','Git','Settings']) {
     await button(demo, name).click()
     await button(app, name).click()
-    await app.getByRole('heading', {name, level:1, exact:true}).waitFor()
+    await app.getByRole('dialog', {name, exact:true}).waitFor()
     if (name === 'Git') {
       await app.locator('.git-paths').getByRole('button').filter({hasText:file}).click()
       await app.locator('.git-comparison pre').filter({hasText:'+## US-01'}).waitFor()
     } else if (name === 'Settings') await app.getByLabel('Model', {exact:true}).waitFor()
     else await app.getByLabel('Stage name', {exact:true}).waitFor()
-    await capture(name.toLowerCase(), {Workflows:'Published feature workflow and stage properties', Git:'Selected unstaged specification diff', Settings:'Project defaults and permissions'}[name], '.pagegrid', '.page-inner')
+    await capture(name.toLowerCase(), {Workflows:'Published feature workflow and stage properties', Git:'Selected unstaged specification diff', Settings:'Project defaults and permissions'}[name], '.pagegrid', '.tool-dialog')
+    await button(app, 'Close dialog').click()
   }
   await button(demo, 'Add project').last().click()
+  await app.getByRole('button', { name: /^Switch project,/ }).click()
   await button(app, 'Register another project').click()
   await app.locator('.readiness-card dd').first().waitFor()
   await capture('onboarding', 'Register existing project with local readiness results', '.pagegrid', 'dialog[open]')
+  await app.keyboard.press('Escape')
+  await button(app, 'Settings').click()
+  await app.getByLabel('Appearance').selectOption('light')
+  await button(app, 'Save settings').click()
+  await app.waitForFunction(() => document.documentElement.dataset.theme === 'light')
+  await button(app, 'Close dialog').click()
+  await app.locator('.doc-body h1').filter({hasText:'Notification preferences'}).waitFor()
+  await checkReviewColors('light')
+  if (output) await app.screenshot({path:path.join(output, 'workspace-light-production.png'), animations:'disabled', caret:'hide'})
+  const draft = app.getByRole('textbox', {name:'Message', exact:true})
+  await draft.fill('Keep this while reviewing')
+  const specTab = button(app, 'Specification')
+  assert.equal(await specTab.getAttribute('aria-description'), '2 unresolved')
+  await button(app, 'Reviews').click()
+  const reviews = app.getByRole('group', {name:'Document reviews'})
+  await reviews.getByRole('button', {name:/spec\.md.*Under review/}).click()
+  await app.locator('.document-review header strong').filter({hasText:'Under review'}).waitFor()
+  assert.equal(await featurePicker.innerText(), 'Specification review')
+  assert.ok(await reviews.isHidden())
+  assert.equal(await draft.inputValue(), 'Keep this while reviewing')
+  await button(app, 'New conversation').click()
+  const name = app.locator('.chat-panel').getByLabel('New conversation name')
+  assert.ok(await name.evaluate(el => el === document.activeElement))
+  assert.equal(await name.inputValue(), '')
+  await button(app, 'Cancel new conversation').click()
+  assert.equal(await draft.inputValue(), 'Keep this while reviewing')
   if (output) await fs.writeFile(path.join(output,'comparisons.json'), JSON.stringify({
     browser:browser.version(), os:os.version(), release:os.release(), deviceScaleFactor:1, zoom:1, comparisons,
   }, null, 2) + '\n')
