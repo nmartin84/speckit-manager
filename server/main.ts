@@ -5,18 +5,19 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   directory,
+  documentName,
   listDocuments,
   maxBytes,
   readDocument,
   RequestError,
+  resolveFileLink,
   saveDocument,
 } from './repository.ts'
 import { WorkspaceStore } from './store.ts'
 import { skillsApi } from './skill-api.ts'
 import { inNativeSkillDirectory, packageLimits, within } from './skill-packages.ts'
 import { localExecution } from './execution.ts'
-import { openRepositoryLink } from './open-file.ts'
-import { repositoryFiles, repositoryFile } from './repository-files.ts'
+import { repositoryFiles, repositoryFile, repositoryReadOnly, prepareRepositorySave } from './repository-files.ts'
 import { findTool, inspectEnvironment } from './environment.ts'
 import { assignComponent, discussionTask, editFeature, projectWorkspace, updateFeatureStatus } from './feature-workspace.ts'
 import { applySetup, setupPlan } from './framework-setup.ts'
@@ -53,6 +54,13 @@ fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 })
 const store = new WorkspaceStore(path.join(dataDir, 'workspace.sqlite'))
 const chatService = new ChatService(store)
 const skills = skillsApi(store, dataDir)
+
+function managedFileReason(root: string, file: string) {
+  const target = path.resolve(root, file)
+  if (inNativeSkillDirectory(target) || within(path.join(dataDir,'skill-library'),target) || frameworkSkillFile(root,file) ||
+      store.db.prepare('SELECT destination FROM skill_receipts').all().some(r => within(String(r.destination),target)))
+    return 'Edit this package through Skills or its framework setup to review the native location.'
+}
 
 async function input(req: http.IncomingMessage, limit = maxBytes * 6 + 4096) {
   if (req.headers['content-type'] !== 'application/json')
@@ -286,21 +294,35 @@ const server = http.createServer(async (req, res) => {
       }
     }
     const match = route.match(
-      /^\/api\/projects\/([\w-]+)\/(files|branch|document|review|open-file|repository-files|repository-file)$/,
+      /^\/api\/projects\/([\w-]+)\/(files|branch|document|review|repository-files|repository-file)$/,
     )
     if (match) {
       const root = String(store.project(match[1]).root)
-      if (method === 'POST' && match[2] === 'open-file') {
-        const { href, source } = await input(req)
-        await openRepositoryLink(root, href, source)
-        return json(200, {})
-      }
       const file = url.searchParams.get('path') || ''
       if (method === 'GET' && match[2] === 'repository-files')
         return json(200, await repositoryFiles(root, dataDir))
-      if (method === 'GET' && match[2] === 'repository-file')
-        return json(200, await repositoryFile(root, file, dataDir))
       const key: [string,string] = [match[1], file]
+      if (match[2] === 'repository-file' && method === 'GET') {
+        const href = url.searchParams.get('href')
+        const target = href === null ? file : resolveFileLink(root, href, url.searchParams.get('source') ?? undefined)
+        const current = await repositoryFile(root, target, dataDir)
+        const readOnly = current.image ? undefined : managedFileReason(root, target) || repositoryReadOnly(root, target)
+        return json(200, { ...current, readOnly, path: href === null ? undefined : target })
+      }
+      if (match[2] === 'repository-file' && method === 'PUT') {
+        const edit = await input(req)
+        const save = await prepareRepositorySave(root, file, dataDir, edit.content, edit.revision)
+        const saved = store.transaction(() => {
+          store.assertIdle(key[0])
+          const reason = managedFileReason(root, file)
+          if (reason) throw new RequestError(403, reason)
+          if (documentName.test(file)) observeDocument(store, key, readDocument(root, file))
+          const next = save()
+          if (documentName.test(file)) observeDocument(store, key, next)
+          return next
+        })
+        return json(200, { revision: saved.revision, content: saved.content.replace(/^\uFEFF/, '') })
+      }
       if (match[2] === 'review') {
         if (method === 'GET') return json(200, store.transaction(() => {
           observeDocument(store, key, readDocument(root, file))
@@ -323,10 +345,8 @@ const server = http.createServer(async (req, res) => {
         const data = await input(req)
         const saved = store.transaction(() => {
           store.assertIdle(match[1])
-          const target = path.resolve(root,file)
-          if (inNativeSkillDirectory(target) || within(path.join(dataDir,'skill-library'),target) || frameworkSkillFile(root,file) ||
-              store.db.prepare('SELECT destination FROM skill_receipts').all().some(r => within(String(r.destination),target)))
-            throw new RequestError(409, 'Edit this package through Skills or its framework setup to review the native location.')
+          const reason = managedFileReason(root, file)
+          if (reason) throw new RequestError(409, reason)
           if (data.revision !== null) observeDocument(store, key, readDocument(root, file))
           return observeDocument(store, key, saveDocument(root, file, data.content, data.revision))
         })

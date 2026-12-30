@@ -17,7 +17,6 @@ This catalog covers the 2026-12-28 application baseline and subsequent features.
 | 009 | [Native agent execution and permissions](009-agent-execution/spec.md) | [Plan](009-agent-execution/plan.md) | [Tasks](009-agent-execution/tasks.md) | 8/9 | 3, 8, 10 |
 | 010 | [Markdown messages and image attachments](010-chat-content/spec.md) | [Plan](010-chat-content/plan.md) | [Tasks](010-chat-content/tasks.md) | 7/7 | 10, 16 |
 | 011 | [Native document reading and editing](011-document-workspace/spec.md) | [Plan](011-document-workspace/plan.md) | [Tasks](011-document-workspace/tasks.md) | 7/11 | 1, 4, 12 |
-| 012 | [Open repository links on the desktop](012-repository-links/spec.md) | [Plan](012-repository-links/plan.md) | [Tasks](012-repository-links/tasks.md) | 6/6 | 17 |
 | 013 | [Anchored feedback and revision approval](013-document-review/spec.md) | [Plan](013-document-review/plan.md) | [Tasks](013-document-review/tasks.md) | 8/14 | 7, 12, 15 |
 | 014 | [Guided stages and implementation recovery](014-guided-workflows/spec.md) | [Plan](014-guided-workflows/plan.md) | [Tasks](014-guided-workflows/tasks.md) | 7/7 | 5, 11 |
 | 015 | [Custom workflow builder and versions](015-workflow-builder/spec.md) | [Plan](015-workflow-builder/plan.md) | [Tasks](015-workflow-builder/tasks.md) | 6/6 | 6, 11 |
@@ -28,7 +27,7 @@ This catalog covers the 2026-12-28 application baseline and subsequent features.
 | 020 | [Native skills in chat and workflow stages](020-skill-invocation/spec.md) | [Plan](020-skill-invocation/plan.md) | [Tasks](020-skill-invocation/tasks.md) | 8/10 | 18 |
 | 021 | [Group features by component](021-feature-components/spec.md) | [Plan](021-feature-components/plan.md) | [Tasks](021-feature-components/tasks.md) | 5/5 | — |
 | 022 | [Application security scanning](022-security-scanning/spec.md) | [Plan](022-security-scanning/plan.md) | [Tasks](022-security-scanning/tasks.md) | 6/8 | — |
-| 023 | [Repository files](023-repository-files/spec.md) | [Plan](023-repository-files/plan.md) | [Tasks](023-repository-files/tasks.md) | 8/8 | — |
+| 023 | [Repository files](023-repository-files/spec.md) | [Plan](023-repository-files/plan.md) | [Tasks](023-repository-files/tasks.md) | 17/17 | 17 |
 
 ## Reading the baseline
 
@@ -65,5 +64,5 @@ The original notes remain the record of design decisions and historical test res
 | [14 git workspace](../tasks/14-git-workspace.md) | [016](016-git-changes/spec.md), [017](017-git-branches/spec.md) |
 | [15 visual and journey verification](../tasks/15-visual-and-journey-verification.md) | [002](002-workspace-layout/spec.md), [013](013-document-review/spec.md) |
 | [16 chat markdown and theme colors](../tasks/16-chat-markdown-and-theme-colors.md) | [010](010-chat-content/spec.md) |
-| [17 open repository file links](../tasks/17-open-repository-file-links.md) | [012](012-repository-links/spec.md) |
+| 17 open repository file links | [023](023-repository-files/spec.md#user-story-5---follow-a-file-link-from-chat-or-a-document-priority-p1) |
 | [18 skills management](../tasks/18-skills-management.md) | [018](018-skills-library/spec.md), [019](019-skill-installations/spec.md), [020](020-skill-invocation/spec.md) |

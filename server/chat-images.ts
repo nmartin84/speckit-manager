@@ -3,7 +3,7 @@ import { RequestError } from './repository.ts'
 
 export type ChatImage = { mimeType: ImageType; bytes: Buffer }
 
-function matchesType(bytes: Buffer, type: ImageType) {
+export function matchesImageType(bytes: Buffer, type: ImageType) {
   switch (type) {
     case 'image/png': return bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
     case 'image/jpeg': return bytes.subarray(0, 3).toString('hex') === 'ffd8ff'
@@ -22,7 +22,7 @@ export function readChatImages(input: unknown): ChatImage[] {
     if (image.data.length > 4 * Math.ceil(maxImageBytes / 3))
       throw new RequestError(413, 'Each image must be 4 MiB or smaller.')
     const bytes = Buffer.from(image.data, 'base64')
-    if (bytes.toString('base64') !== image.data || !matchesType(bytes, image.mimeType))
+    if (bytes.toString('base64') !== image.data || !matchesImageType(bytes, image.mimeType))
       throw new RequestError(400, 'The pasted data does not match its image format.')
     return { mimeType: image.mimeType, bytes }
   })

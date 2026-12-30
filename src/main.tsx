@@ -35,7 +35,7 @@ import { ReviewMenu, reviewBadge, ReviewBadge, type ReviewSummary } from './Revi
 import { ProjectSwitcher } from './Sidebar'
 import { isRepositoryHref } from '../shared/repository-link'
 import { DocumentPane, hasDocumentDraft } from './DocumentPane'
-import { RepositoryFiles } from './RepositoryFiles'
+import { RepositoryFiles, type RepositoryTarget } from './RepositoryFiles'
 import { SystemHealth } from './SystemHealth'
 import { GitWorkspace } from './GitWorkspace'
 import { FeatureChanges } from './GitChanges'
@@ -283,6 +283,7 @@ function ProjectWorkspace({
   const [file, setFile] = useState(() => localStorage.getItem('file:' + project.id) || '')
   const [artifact, setArtifact] = useState('')
   const [repositoryOpen, setRepositoryOpen] = useState(false)
+  const [repositoryTarget, setRepositoryTarget] = useState<RepositoryTarget>()
   function select(path: string) {
     setRepositoryOpen(false)
     setArtifact('')
@@ -361,7 +362,6 @@ function ProjectWorkspace({
   const selected = useRef(file)
   selected.current = file
   const apiBase = projectApi(project.id)
-  const [linkError, setLinkError] = useState('')
   useEffect(() => {
     let alive = true
     let timer: ReturnType<typeof setTimeout>
@@ -554,9 +554,11 @@ function ProjectWorkspace({
       const href = anchor.getAttribute('href')!
       if (!isRepositoryHref(href)) return
       event.preventDefault()
-      setLinkError('')
       const source = anchor.closest('.documents-panel') ? displayed : undefined
-      void api(apiBase + '/open-file', 'POST', { href, source }).catch(e => setLinkError(message(e)))
+      if (anchor.closest('.project-chat.overlay')) closeProjectChat()
+      setRepositoryTarget({ href, source })
+      setRepositoryOpen(true)
+      shell.reveal('documents')
     }}
       navigation={<>
         {navigation}
@@ -639,7 +641,6 @@ function ProjectWorkspace({
           <span ref={setRailAction} className="thread-workflow" />
         </section>
         {error && <p role="alert">{error}</p>}
-        {linkError && <p role="alert">{linkError}</p>}
       </div>}
       projectChat={{open: projectOpen, close: closeProjectChat, render: menu => <>
         <header className="pane-heading project-chat-heading">
@@ -680,7 +681,7 @@ function ProjectWorkspace({
             {!files.length && !repositoryOpen && <span>Document workspace</span>}
           </nav>
         </div>
-        <RepositoryFiles project={project.id} visible={repositoryOpen} />
+        <RepositoryFiles project={project.id} visible={repositoryOpen} target={repositoryTarget} select={setRepositoryTarget} />
         <div className="document-view" hidden={repositoryOpen}>
         {currentTab && currentTab.paths.length > 1 && <select className="artifact-picker" aria-label={currentTab.label + ' file'}
           value={displayed} onChange={e => select(e.target.value)}>{currentTab.paths.map(p => <option key={p}>{p}</option>)}</select>}

@@ -51,27 +51,44 @@
 }
 .repo-path strong { color: var(--text); font-weight: 600; }
 .repo-footer { margin-top: auto; border-top: 1px solid var(--line); padding: 7px 13px; font-size: 11.5px; flex-wrap: wrap; }
-.repo-footer span { margin-left: auto; }
+.repo-footer small { margin-right: auto; font-size: 11.5px; }
+.repo-footer button, .repo-conflict button { font-size: 12px; padding: 5px 8px; gap: 6px; }
+.repo-conflict { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; overflow: auto; max-height: 40%; }
+.repo-conflict p { width: 100%; margin: 0; font-size: 12px; color: var(--amber); }
 .repo-note { padding: 6px 10px; margin: 0; font-size: 12px; color: var(--muted); }
 .repo-empty { margin: auto; text-align: center; color: var(--muted); padding: 20px; max-width: 320px; overflow: auto; }
 .repo-empty > svg { width: 30px; height: 30px; }
 .repo-empty h3 { color: var(--text); margin: 8px 0; }
 .repo-empty p { margin: 6px 0 12px; }
-.repo-source { overflow: auto; flex: 1; padding: 10px 0; }
-.repo-source pre {
-  position: relative; margin: 0; padding: 0; width: max-content; min-width: 100%; white-space: pre;
-  tab-size: 2; font: 13px/22px 'Cascadia Mono', Consolas, monospace; color: var(--code-ink);
-  --gutter: 54px;
+.repo-image {
+  flex: 1; min-height: 0; display: flex; overflow: auto; padding: 16px;
+  background: color-mix(in srgb, var(--side) 55%, var(--bg));
 }
-.repo-source .repo-wrap { width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
-.repo-line { display: block; min-height: 22px; padding: 0 12px 0 var(--gutter); position: relative; }
-.repo-line:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.repo-image img {
+  flex: none; margin: auto; max-width: 100%; max-height: 100%; width: auto; height: auto;
+  background: repeating-conic-gradient(#d5d5d5 0 25%, #fff 0 50%) 0 0 / 16px 16px;
+  box-shadow: 0 0 0 1px var(--line), 0 3px 12px #0001;
+}
+.repo-actual img { max-width: none; max-height: none; }
+.repo-surface { flex: 1; min-height: 0; overflow: hidden; position: relative; --gutter: 54px; }
+.repo-surface pre, .repo-surface textarea {
+  position: absolute; top: 0; left: 0; margin: 0; padding: 10px 12px 10px var(--gutter);
+  tab-size: 2; font: 13px/22px 'Cascadia Mono', Consolas, monospace; white-space: pre;
+  border: none; border-radius: 0; background: transparent; color: var(--code-ink);
+}
+.repo-surface pre { user-select: none; pointer-events: none; }
+.repo-surface textarea { width: 100%; height: 100%; resize: none; overflow: auto; caret-color: var(--code-ink); }
+.repo-wrap pre, .repo-wrap textarea { white-space: pre-wrap; overflow-wrap: anywhere; }
+.repo-line { display: block; min-height: 22px; position: relative; }
+.repo-line::before { margin-left: calc(-1 * var(--gutter)); }
+.repo-surface:not(.repo-large) textarea:not(:focus) { color: transparent; }
+.repo-surface:focus-within .repo-line, .repo-surface:focus-within .repo-line span { color: transparent; }
+.repo-surface.repo-large { --gutter: 72px; }
 .repo-line::before, .repo-gutter {
   position: absolute; left: 0; width: calc(var(--gutter) - 14px); user-select: none; text-align: right;
   font-size: 12px; color: var(--muted); pointer-events: none;
 }
 .repo-line::before, .repo-gutter::before { content: attr(data-number); }
-.repo-source pre:has(.repo-gutter) { padding-left: 72px; --gutter: 72px; overflow: clip; }
 .repo-comment { color: light-dark(#247145, #82b47a); }
 .repo-keyword { color: var(--purple); }
 .repo-value { color: var(--accent); }
@@ -80,7 +97,7 @@
 
 @container documents (max-width: 720px) {
   .tabs .repository-tab svg { display: none; }
-  .repo-source pre { font-size: 12.5px; --gutter: 46px; }
+  .repo-surface { --gutter: 46px; }
 }
 @container documents (max-width: 554px) {
   .repo-browser { flex-basis: 100%; border: none; }
@@ -89,6 +106,10 @@
   .repo-toolbar { padding: 3px 6px; gap: 2px; }
   .repo-toolbar button:first-child { color: var(--accent); font-size: 12px; }
   .repo-path { font-size: 12px; }
+  .repo-footer { padding: 5px 8px; gap: 4px; }
+  .repo-footer button { padding: 4px 6px; }
+  .repo-footer button svg { display: none; }
+  .repo-surface pre, .repo-surface textarea { font-size: 16px; }
 }
 @container documents (max-width: 510px) {
   .documents-panel .tabs { flex-wrap: wrap; max-height: 92px; }

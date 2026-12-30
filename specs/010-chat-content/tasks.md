@@ -40,10 +40,10 @@ Checked items describe existing implementation or regression coverage. Source no
 - [x] T008 [US3] Reproduce the General bug in a temporary project with `docs/mockups/component-picker.html` and the [saved marker format](plan.md#3-follow-inline-links-in-chat-history). Assert that reopening the stored reply shows one `component-picker.html` link and no marker or JSON — `tests/repository-links.test.mjs`
 - [x] T009 [US3] Parse complete `visualize` references in agent prose into escaped filename links using the existing repository link policy. Preserve the source, Markdown labels, surrounding punctuation, code examples and inert previews — `src/ChatMessage.tsx`, `src/repository-links.ts`
 - [x] T010 [US3] Stream a reference split inside the path and before the closing delimiter. Check the incomplete state, final link, unchanged stored text and reopened history in both themes. Cover adjacent Markdown links, malformed markers followed by valid links, code and unsafe schemes — `tests/foundation.test.mjs`
-- [x] T011 [US3] Verify click and Enter with a recording opener in General and feature chat. Compare absolute and project-relative targets, including spaces and `#`. Assert one correct handoff per activation, visible errors for missing or outside files and zero desktop opens for rejected targets or web links — `tests/repository-links.test.mjs`
+- [x] T011 [US3] Verify click and Enter in General and feature chat. Compare absolute and project-relative targets, including spaces and `#`. Check the file shown in Repository files, visible errors for missing or outside files and normal browser navigation for web links — `tests/repository-links.test.mjs`
 
 ## Dependencies & Execution Order
 
 Complete the foundation before US1. Use US1 as the first working slice. Verify US2 against its own acceptance scenarios before running the combined regression checks. [Plan and upstream dependencies](plan.md#technical-context).
 
-US3 builds on US1 and the [repository link handler](../012-repository-links/plan.md). T008 reproduced the missing link before T009. T010 and T011 cover streaming and activation in the [combined checks](plan.md#verification).
+US3 builds on US1 and the [repository link handler](../023-repository-files/plan.md#links-from-chat-and-documents). T008 reproduced the missing link before T009. T010 and T011 cover streaming and activation in the [combined checks](plan.md#verification).

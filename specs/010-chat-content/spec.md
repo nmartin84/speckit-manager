@@ -51,7 +51,7 @@ As a developer, I want to open an HTML file from an agent reply, even when I ret
 1. **Given** the saved General reply, **When** I reopen it, **Then** I see one underlined, focusable `component-picker.html` link in place of the marker and its metadata, with surrounding prose intact.
 2. **Given** a reply split inside the reference, **When** the closing delimiter arrives, **Then** the incomplete text becomes one link with the same label and target after reload.
 3. **Given** an agent reply containing `[View mockup](docs/mockups/component-picker.html)` and a file reference, **When** I read it, **Then** I see two distinct links labeled `View mockup` and `component-picker.html`. Surrounding punctuation stays outside the links.
-4. **Given** either link to the mockup, **When** I click it or press Enter, **Then** the project host opens the intended file once and my conversation stays in place.
+4. **Given** either link to the mockup, **When** I click it or press Enter, **Then** Repository files shows the HTML source and my conversation stays in place.
 
 ### Edge Cases
 
@@ -68,7 +68,7 @@ Incomplete or malformed references, unsupported markers and examples in inline o
 - **FR-003** The system MUST support removable PNG, JPEG, WebP and GIF previews and image-only submission with at most four images, 4 MiB each and 8 MiB combined.
 - **FR-004** The system MUST reject malformed or empty images and scope stored image access to the original project, chat, turn and position.
 - **FR-005** Project and feature chats MUST render complete `visualize` file references in agent replies as inline links labeled with the filename. Preserve authored Markdown labels, automatic links and original message text during streaming and when reading existing history.
-- **FR-006** Local links MUST use the [repository link rules](../012-repository-links/spec.md) on explicit activation only. Keep browser links working, reject unsafe destinations and never embed or execute the referenced HTML in chat.
+- **FR-006** Local links MUST use the [Repository files link rules](../023-repository-files/spec.md#user-story-5---follow-a-file-link-from-chat-or-a-document-priority-p1) on explicit activation only. Keep browser links working, reject unsafe destinations and never embed or execute the referenced HTML in chat.
 
 ### Key Entities
 
@@ -81,4 +81,4 @@ Incomplete or malformed references, unsupported markers and examples in inline o
 
 - **SC-001** The same transcript renders identical final table rows and code content before and after reload in both themes, with zero active HTML supplied by the message.
 - **SC-002** A valid image-only turn round-trips its bytes. Five images, an oversized image and a combined payload above 8 MiB each start zero turns.
-- **SC-003** In both themes each valid example yields exactly one link before and after reopening, with no visible marker metadata. Rendering makes zero open requests. Each activation of a valid local link makes one desktop handoff to the expected file. Rejected targets make none.
+- **SC-003** In both themes each valid example yields exactly one link before and after reopening, with no visible marker metadata. Rendering makes zero open requests. Activating a valid local link shows the expected file in Repository files. Rejected targets show an error.

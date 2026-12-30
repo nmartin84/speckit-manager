@@ -69,7 +69,8 @@ Open **Changes** beside the conversation for a diff limited to the feature’s f
 <summary>More workspace controls</summary>
 
 - **Agent activity** shows recent actions while a turn runs. Select **Show all** to review the history. When Codex or Devin shares a plan, the current step appears during the turn. The feed omits token counts, raw commands and tool output.
-- **Feature documents** lets you preview and edit source, inspect structured stories and acceptance criteria, and check off Markdown tasks directly in the file. Repository file links in chat and document previews open in the associated desktop app.
+- **Feature documents** lets you preview and edit source, inspect structured stories and acceptance criteria, and check off Markdown tasks directly in the file.
+- **Repository files** opens local file links from chat and document previews in the web app. Browse or filter the working tree, preview images, and edit text directly. Use **Save changes** or Ctrl/Cmd+S to write a draft to disk.
 - **Workflows**, **Skills**, **Git**, **Framework & dependencies** and **Settings** open from the bottom of the sidebar. On a phone, tap **Menu** to reach them. Close a dialog with **×** or Escape to return to where you left off.
 - **Settings** lets you choose the project agent, model, reasoning effort and workspace edit permission. **Feature settings** can override the model and reasoning effort for one feature. Native permission requests appear in the conversation that raised them.
 - **Feature details** shows the stage, task counts, clarifications, and review state. You can associate a branch or link additional SpecDD contracts across directories.

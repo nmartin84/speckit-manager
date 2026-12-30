@@ -1,66 +1,77 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft, ChevronDown, ChevronRight, FileCode2, FileText, Folder, FolderOpen,
-  LockKeyhole, PanelLeft, RefreshCw, Search, WrapText, X,
+  ImageIcon, PanelLeft, RefreshCw, Search, WrapText, X,
 } from 'lucide-react'
+import { repositoryImageType, type RepositoryImage } from '../shared/repository-images'
 import { api, message, projectApi } from './api'
+import { RepositoryEditor, repositoryDraft, type RepositoryVersion } from './RepositoryEditor'
 import './repository-files.css'
 
 function FileIcon({ path }: { path: string }) {
+  if (repositoryImageType(path)) return <ImageIcon className="repo-code-icon" />
   if (/\.[cm]?[jt]sx?$/i.test(path)) return <span className="repo-type" aria-hidden="true">
     {/tsx?$/i.test(path) ? 'TS' : 'JS'}</span>
   if (/\.(json|css|html|xml|py|rs|go|sh|yaml|yml)$/i.test(path)) return <FileCode2 className="repo-code-icon" />
   return <FileText />
 }
 
-// React text nodes only. Nothing in a source file becomes markup or a link.
-function tokens(line: string) {
-  const pattern = /(\/\/.*)|('[^']*'|"[^"]*")|(\b(?:import|from|export|return|await|if|else|for|of|try|catch|throw|class|interface|type)\b)|(\b(?:const|let|new|true|false|null|function|async|\d+)\b)|(\b\w+(?=\())/g
-  const parts = []
-  let start = 0
-  for (const match of line.matchAll(pattern)) {
-    const kind = ['comment','string','keyword','value','call'][match.slice(1).findIndex(Boolean)]
-    parts.push(line.slice(start, match.index), <span key={match.index} className={'repo-' + kind}>{match[0]}</span>)
-    start = match.index + match[0].length
+export type RepositoryTarget = { path: string } | { href: string; source?: string }
+type ImagePreview = { src: string; format: string; width: number; height: number; size: number }
+type Preview = { path: string } & ((RepositoryVersion & { count: number }) | { image: ImagePreview } | { error: string })
+
+async function decodeImage(image: RepositoryImage): Promise<ImagePreview> {
+  const source = new Image()
+  source.src = 'data:' + image.mimeType + ';base64,' + image.data
+  try {
+    await source.decode()
+  } catch {
+    throw new Error('The image is damaged or could not be decoded.')
   }
-  parts.push(line.slice(start))
-  return parts
+  return {
+    src: source.src, format: image.mimeType.slice(6).toUpperCase(),
+    width: source.naturalWidth, height: source.naturalHeight, size: image.size,
+  }
 }
 
-const Source = memo(function Source({ path, text, count, wrap }: { path: string; text: string; count: number; wrap: boolean }) {
-  const large = count > 10000
-  const [first, setFirst] = useState(0)
-  const lines = useMemo(() => {
-    if (large) return text
-    const color = text.length < 100000 && /\.(?:[cm]?[jt]sx?|json)$/i.test(path)
-    return text.split('\n').map((line, index) =>
-      <span className="repo-line" key={index} data-number={index+1}>
-        {color && line.length < 2000 ? tokens(line) : line}{index < count - 1 ? '\n' : ''}
-      </span>)
-  }, [large, text, path, count])
-  // Very newline-heavy files keep a single selectable text node. Only the
-  // visible gutter needs numbering, regardless of the number of blank lines.
-  return <div className="repo-source" role="region" aria-label="Read-only source" tabIndex={0}
-    onScroll={large ? event => setFirst(Math.floor(event.currentTarget.scrollTop / 22)) : undefined}>
-    <pre className={wrap && !large ? 'repo-wrap' : ''}>
-      {large && <span className="repo-gutter" aria-hidden="true" style={{ top: first * 22 }}
-        data-number={Array.from({length: Math.min(180, count-first)}, (_,i) => first + i + 1).join('\n')} />}
-      {lines}
-    </pre>
-  </div>
-})
+function ImageViewer({ image, path }: { image: ImagePreview; path: string }) {
+  const [actual, setActual] = useState(false)
+  const size = image.size < 1024 ? image.size + ' B' : Math.ceil(image.size / 1024).toLocaleString() + ' KiB'
+  return <>
+    <div className={'repo-image' + (actual ? ' repo-actual' : '')} role="region" aria-label="Image preview" tabIndex={0}>
+      <img src={image.src} alt={path} />
+    </div>
+    <div className="repo-footer">
+      <small role="status">{image.format} · {image.width} × {image.height} · {size}</small>
+      <button onClick={() => setActual(!actual)}>{actual ? 'Fit to view' : 'Actual size'}</button>
+    </div>
+  </>
+}
 
-type Preview = { path: string } & ({ content: string; count: number } | { error: string })
+function previewOf(path: string, version: RepositoryVersion) {
+  const content = version.content.replace(/\r\n?/g, '\n')
+  let count = 1
+  for (let i = 0; i < content.length; i++) if (content[i] === '\n') count++
+  return { ...version, path, content, count }
+}
 
-export const RepositoryFiles = memo(function RepositoryFiles({ project, visible }: { project: string; visible: boolean }) {
+export const RepositoryFiles = memo(function RepositoryFiles({ project, visible, target, select }: {
+  project: string
+  visible: boolean
+  target?: RepositoryTarget
+  select(target: RepositoryTarget): void
+}) {
   const base = projectApi(project)
   const [paths, setPaths] = useState<string[]>()
   const [listError, setListError] = useState('')
   const [version, setVersion] = useState(0)
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState(new Set<string>())
-  const [selected, setSelected] = useState('')
   const [preview, setPreview] = useState<Preview>()
+  const selected = target && 'path' in target ? target.path : preview?.path ?? ''
+  // Drafts and writes always use the resolved path, including for links.
+  const url = base + '/repository-file?path=' + encodeURIComponent(selected)
+  const resolvedLink = useRef<{ target: RepositoryTarget; path: string } | undefined>(undefined)
   const [refresh, setRefresh] = useState(0)
   const [reading, setReading] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
@@ -94,22 +105,49 @@ export const RepositoryFiles = memo(function RepositoryFiles({ project, visible 
     return () => request.abort()
   }, [base, visible, version])
 
+  useLayoutEffect(() => {
+    if (!target) return
+    setPreview(undefined)
+    setReading(true)
+    const frame = requestAnimationFrame(() => {
+      if ('href' in target || panel.current!.clientWidth < 555) back.current?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [target])
+
   useEffect(() => {
-    if (!selected || !visible) return
+    if (!target || !visible) return
     const request = new AbortController()
-    api<{ content: string }>(base + '/repository-file?path=' + encodeURIComponent(selected), 'GET', undefined, request.signal)
-      .then(({ content }) => {
+    // Resolve a new link once. Refreshes and tab switches use the same
+    // project-relative path as the tree, without reopening collapsed folders.
+    const lookup = resolvedLink.current?.target === target ? resolvedLink.current : target
+    const params = new URLSearchParams()
+    if ('href' in lookup) {
+      params.set('href', lookup.href)
+      if (lookup.source) params.set('source', lookup.source)
+    } else params.set('path', lookup.path)
+    type FileResponse = { path?: string } & (RepositoryVersion | { image: RepositoryImage })
+    api<FileResponse>(base + '/repository-file?' + params, 'GET', undefined, request.signal)
+      .then(async file => {
         if (request.signal.aborted) return
-        content = content.replace(/\r\n?/g, '\n')
-        let count = 1
-        for (let i = 0; i < content.length; i++) if (content[i] === '\n') count++
-        setPreview({ path: selected, content, count })
+        const path = 'path' in lookup ? lookup.path : file.path
+        if (!path) throw new Error('The repository link could not be resolved.')
+        const next = 'image' in file ? { path, image: await decodeImage(file.image) } : previewOf(path, file)
+        if (request.signal.aborted) return
+        setPreview(next)
+        if ('path' in lookup) return
+        resolvedLink.current = { target, path }
+        setExpanded(previous => {
+          const folders = new Set(previous)
+          for (let i = path.indexOf('/'); i >= 0; i = path.indexOf('/', i+1)) folders.add(path.slice(0,i+1))
+          return folders
+        })
       })
       .catch(error => {
-        if (!request.signal.aborted) setPreview({ path: selected, error: message(error) })
+        if (!request.signal.aborted) setPreview({ path: 'path' in lookup ? lookup.path : '', error: message(error) })
       })
     return () => request.abort()
-  }, [base, selected, refresh, visible, version])
+  }, [base, target, refresh, visible, version])
 
   const folders = useMemo(() => {
     const result = new Map<string, string[]>()
@@ -127,11 +165,7 @@ export const RepositoryFiles = memo(function RepositoryFiles({ project, visible 
     !p.endsWith('/') && p.toLowerCase().includes(filter)) : undefined, [filter, paths])
 
   function open(path: string) {
-    setPreview(undefined)
-    setSelected(path)
-    setRefresh(v => v+1)
-    setReading(true)
-    if (narrow) requestAnimationFrame(() => back.current?.focus())
+    select({ path })
   }
   function toggleFiles() {
     if (narrow) setReading(false)
@@ -165,7 +199,8 @@ export const RepositoryFiles = memo(function RepositoryFiles({ project, visible 
     })
   }
   const current = preview?.path === selected ? preview : undefined
-  const lineCount = current && 'count' in current ? current.count : 0
+  const file = current && 'content' in current ? current : undefined
+  const draft = repositoryDraft(url)
   const label = narrow ? (filter ? 'Results' : 'Files') : showFiles ? 'Hide file tree' : 'Show file tree'
   return <div ref={panel} hidden={!visible} className="repository-files">
     <div className="repo-browser" hidden={!showFiles}>
@@ -182,7 +217,7 @@ export const RepositoryFiles = memo(function RepositoryFiles({ project, visible 
       </div>
       <div className="repo-heading"><strong>{filter ? 'Results' : 'Files'}</strong>
         <small role="status">{matches && matches.length + (matches.length === 1 ? ' file' : ' files')}</small>
-        {narrow && selected && <button className="icon-btn" onClick={() => setReading(true)}>Done</button>}
+        {narrow && target && <button className="icon-btn" onClick={() => setReading(true)}>Done</button>}
         <button className="icon-btn" aria-label="Refresh file list" title="Refresh file list" onClick={() => setVersion(v => v+1)}><RefreshCw /></button>
       </div>
       <div className="repo-list" ref={list} onKeyDown={event => {
@@ -203,20 +238,24 @@ export const RepositoryFiles = memo(function RepositoryFiles({ project, visible 
         <button className="icon-btn" ref={back} aria-label={label} title={label} aria-expanded={showFiles}
           onClick={toggleFiles}>{narrow ? <><ArrowLeft />{label}</> : <PanelLeft />}</button>
         <div className="repo-path">{selected.slice(0,selected.lastIndexOf('/')+1)}<strong>{selected.split('/').pop()}</strong></div>
-        {lineCount > 0 && lineCount <= 10000 && <button className="icon-btn" aria-pressed={wrap}
+        {file && file.count <= 10000 && <button className="icon-btn" aria-pressed={wrap}
           aria-label="Wrap long lines" title="Wrap long lines" onClick={() => setWrap(!wrap)}><WrapText /></button>}
-        {selected && <button className="icon-btn" aria-label="Refresh file" title="Refresh file"
-          onClick={() => { open(selected); setVersion(v => v+1) }}><RefreshCw /></button>}
+        {target && <button className="icon-btn" aria-label="Refresh file" title="Refresh file"
+          onClick={() => { select(selected ? { path: selected } : { ...target }); setVersion(v => v+1) }}><RefreshCw /></button>}
       </div>
-      {!selected ? <div className="repo-empty"><FolderOpen /><h3>Select a file</h3>
-        <p>Browse folders or filter by path to read a saved file.</p></div> :
+      {!target ? <div className="repo-empty"><FolderOpen /><h3>Select a file</h3>
+        <p>Browse folders or filter by path to open a file.</p></div> :
         !current ? <p className="repo-note" role="status">Loading file…</p> :
-        'error' in current ? <div className="repo-empty" role="alert"><FileText /><h3>Preview unavailable</h3>
+        'image' in current ? <ImageViewer key={url} path={selected} image={current.image} /> :
+        'error' in current && !draft ? <div className="repo-empty" role="alert"><FileText /><h3>Preview unavailable</h3>
           <p>{current.error}</p>{!showFiles && <button onClick={toggleFiles}>Browse files</button>}</div> :
-        <Source path={selected} text={current.content} count={lineCount} wrap={wrap} />}
-      <div className="repo-footer"><LockKeyhole size={13} /> Read-only
-        {!!lineCount && <span>{lineCount.toLocaleString()} {lineCount === 1 ? 'line' : 'lines'} · UTF-8</span>}
-      </div>
+        <RepositoryEditor key={url} url={url} path={selected} disk={file} wrap={wrap}
+          readError={'error' in current ? current.error : ''}
+          refresh={() => setRefresh(v => v+1)}
+          onSaved={saved => {
+            setPreview(prev => prev?.path === selected ? previewOf(selected, saved) : prev)
+            setVersion(v => v+1)
+          }} />}
     </div>
   </div>
 })

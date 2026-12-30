@@ -11,7 +11,7 @@ Read formatted prompts and streamed replies, follow inline file links and send s
 - **Runtime** TypeScript on Node.js 24.13+ with a React 19 and Vite web client.
 - **Platform** Single-user local host and browser. Windows and Linux verification are tracked independently.
 - **Storage** Persist original message text and image bytes in SQLite. Render Markdown and temporary previews in the browser.
-- **Dependencies** [Project and feature conversations](../008-conversations/plan.md) · [Native agent execution and permissions](../009-agent-execution/plan.md) · [Repository links](../012-repository-links/plan.md)
+- **Dependencies** [Project and feature conversations](../008-conversations/plan.md) · [Native agent execution and permissions](../009-agent-execution/plan.md) · [Repository files](../023-repository-files/plan.md#links-from-chat-and-documents)
 - **Boundary** Agents differ in image support. An unsupported request must produce actionable feedback instead of dropping its images.
 
 ## Constitution Check
@@ -46,13 +46,13 @@ const reference = '\uE200visualize\uE202{"path":"C:/Repo/docs/mockups/component-
 
 In [ChatMessage](../../src/ChatMessage.tsx), recognize complete markers in agent prose during inline Markdown parsing. Parse the JSON before Markdown can alter path escapes. Use a nonempty local `path` for the destination and its basename for escaped link text. Ignore `mode`. Leave incomplete or invalid input literal, skip code and existing links, and keep the inert preview unchanged. Render from the accumulated source on every update so historical turns need no migration.
 
-Reuse [local link validation](../../src/repository-links.ts) and the [existing activation handler](../../src/main.tsx). Preserve path separators and encode filename characters such as spaces and `#` without double encoding. Resolve chat links from the selected project, independent of the open document. Keep containment checks and desktop launch decisions on the server.
+Reuse [local link validation](../../src/repository-links.ts) and the [existing activation handler](../../src/main.tsx). Preserve path separators and encode filename characters such as spaces and `#` without double encoding. Resolve chat links from the selected project, independent of the open document. Use the server’s repository file checks and show the result in Repository files.
 
 **Traceability** US3 · FR-005, FR-006 · SC-003
 
 ## Verification
 
-Stream incomplete Markdown blocks in both themes and round-trip a pasted image through its originating chat. Compare the streamed and stored General examples with a feature chat, using a recording opener to verify the target without launching a real application.
+Stream incomplete Markdown blocks in both themes and round-trip a pasted image through its originating chat. Compare the streamed and stored General examples with a feature chat and verify the path and contents in Repository files.
 
 [`tests/foundation.test.mjs`](../../tests/foundation.test.mjs) · [`tests/integrations.test.mjs`](../../tests/integrations.test.mjs) · [`tests/repository-links.test.mjs`](../../tests/repository-links.test.mjs)
 

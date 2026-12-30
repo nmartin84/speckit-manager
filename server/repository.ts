@@ -12,7 +12,7 @@ export class RequestError extends Error {
   }
 }
 
-const documentName = /\.(md|markdown|sdd)$/i
+export const documentName = /\.(md|markdown|sdd)$/i
 const ignored = new Set([
   '.git',
   'node_modules',
@@ -88,15 +88,12 @@ export function resolveFileLink(root: string, href: unknown, source?: unknown) {
     base = root
     name = name.slice(1)
   }
-  const target = path.resolve(base, name)
-  const local = path.relative(root, target).split(path.sep).join('/')
-  const file = resolveRepositoryPath(root, local)
-  const stat = fs.statSync(file)
-  if (!stat.isFile()) throw new RequestError(400, 'Choose a regular repository file.')
-  if (/\.(exe|com|bat|cmd|lnk|url|desktop|command|appimage|appref-ms|msi|scr|workflow)$/i.test(file) ||
-      (process.platform !== 'win32' && (stat.mode & 0o111) !== 0))
-    throw new RequestError(415, 'This link points to a runnable file or launcher.')
-  return file
+  // Return a repository name only. The same reader as a tree selection checks
+  // eligibility, links, regular files, size and content before returning bytes.
+  const local = path.relative(root, path.resolve(base, name))
+  if (!local || path.isAbsolute(local) || local === '..' || local.startsWith('..' + path.sep))
+    throw new RequestError(400, 'Choose a file inside the registered repository.')
+  return local.split(path.sep).join('/')
 }
 
 export function checkNewDocument(root: string, name: string) {
@@ -189,7 +186,7 @@ export async function listDocuments(root: string): Promise<string[]> {
   return result.sort()
 }
 
-function snapshot(bytes: Buffer) {
+export function snapshot(bytes: Buffer) {
   return {
     content: bytes.toString('utf8'),
     revision: createHash('sha256').update(bytes).digest('hex'),
@@ -207,6 +204,24 @@ export function readDocument(root: string, name: string) {
   return snapshot(bytes)
 }
 
+// Keep the revision check and replacement synchronous inside the project's
+// write transaction. The temporary file must be on the destination volume.
+export function replaceExistingFile(file: string, bytes: Buffer, validate: () => void) {
+  const temp = path.join(path.dirname(file), '.spec-manager-' + randomUUID() + '.tmp')
+  const mode = fs.statSync(file).mode & 0o777
+  const fd = fs.openSync(temp, 'wx', 0o600)
+  try {
+    try {
+      fs.writeFileSync(fd, bytes)
+      if (process.platform !== 'win32') fs.fchmodSync(fd, mode)
+    } finally { fs.closeSync(fd) }
+    validate()
+    fs.renameSync(temp, file)
+  } finally {
+    fs.rmSync(temp, { force: true })
+  }
+}
+
 export function saveDocument(
   root: string,
   name: string,
@@ -220,21 +235,10 @@ export function saveDocument(
   if (revision === null) {
     fs.writeFileSync(file, bytes, { flag: 'wx' })
   } else {
-    const temp = path.join(
-      path.dirname(file),
-      '.spec-manager-' + randomUUID() + '.tmp',
-    )
-    try {
-      fs.writeFileSync(temp, bytes, {
-        flag: 'wx',
-        mode: fs.statSync(file).mode,
-      })
+    replaceExistingFile(file, bytes, () => {
       if (readDocument(root, name).revision !== revision)
         throw new RequestError(409, 'This file has changed on disk.')
-      fs.renameSync(temp, file)
-    } finally {
-      fs.rmSync(temp, { force: true })
-    }
+    })
   }
   return snapshot(bytes)
 }

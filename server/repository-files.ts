@@ -1,7 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import ignore, { type Ignore } from 'ignore'
-import { excludedSegment, maxBytes, RequestError, resolveRepositoryPath, verifyRoot } from './repository.ts'
+import { maxImageBytes } from '../shared/chat-images.ts'
+import { repositoryImageType, type RepositoryImage } from '../shared/repository-images.ts'
+import { matchesImageType } from './chat-images.ts'
+import { excludedSegment, maxBytes, replaceExistingFile, RequestError, resolveRepositoryPath, snapshot, verifyRoot } from './repository.ts'
 
 const privateNames = new Set([
   '.aws', '.azure', '.ssh', '.gnupg', '.kube', '.docker', '.config', '.npmrc', '.yarnrc', '.yarnrc.yml',
@@ -10,7 +13,7 @@ const privateNames = new Set([
   'auth.json', 'kubeconfig', 'application_default_credentials.json', 'local.settings.json',
 ])
 function excluded(name: string) {
-  return excludedSegment(name) || privateNames.has(name.toLowerCase()) ||
+  return excludedSegment(name) || privateNames.has(name.toLowerCase()) || /^\.spec-manager-.*\.tmp$/i.test(name) ||
     /^\.env[._-]/i.test(name) || /^id_(?:rsa|dsa|ecdsa|ed25519|ed448)(?:$|[._-])/i.test(name) ||
     /(?:^|[._-])(?:credentials?|secrets?|private[_-]?key|service[_-]?account|(?:access[_-]?)?tokens?)(?:$|[._-])/i.test(name) ||
     /\.(?:pem|key|p12|pfx|ppk|jks|keystore|kdbx|gpg|asc)$/i.test(name)
@@ -22,23 +25,25 @@ function unavailable() {
 
 // Check the opened handle against the validated file. Bound the read even if
 // another process appends data between stat and read.
-async function bytes(file: string, headerOnly = false) {
+async function bytes(file: string, headerOnly = false, limit = maxBytes) {
+  const tooLarge = () => new RequestError(413, `This file exceeds the ${limit / 1024 / 1024} MiB preview limit.`)
   const before = await fs.promises.lstat(file)
   if (!before.isFile() || before.nlink !== 1) throw unavailable()
-  if (!headerOnly && before.size > maxBytes) throw new RequestError(413, 'This file exceeds the 2 MiB preview limit.')
+  if (!headerOnly && before.size > limit) throw tooLarge()
   const handle = await fs.promises.open(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0))
   try {
     const stat = await handle.stat()
-    if (!stat.isFile() || stat.dev !== before.dev || stat.ino !== before.ino ||
-        stat.nlink !== 1 || path.relative(file, fs.realpathSync.native(file)) !== '') throw unavailable()
-    const buffer = Buffer.alloc(headerOnly ? Math.min(stat.size, 256) : Math.min(stat.size, maxBytes) + 1)
+    if (!stat.isFile() || stat.nlink > 1 || path.relative(file, fs.realpathSync.native(file)) !== '') throw unavailable()
+    if (!stat.nlink || stat.dev !== before.dev || stat.ino !== before.ino)
+      throw new RequestError(409, 'The file was replaced while reading. Refresh to try again.')
+    const buffer = Buffer.alloc(headerOnly ? Math.min(stat.size, 256) : Math.min(stat.size, limit) + 1)
     let length = 0
     while (length < buffer.length) {
       const { bytesRead } = await handle.read(buffer, length, buffer.length - length)
       if (!bytesRead) break
       length += bytesRead
     }
-    if (length > maxBytes) throw new RequestError(413, 'This file exceeds the 2 MiB preview limit.')
+    if (length > limit) throw tooLarge()
     if (!headerOnly && length !== stat.size) throw new RequestError(409, 'The file changed while reading. Refresh to try again.')
     return buffer.subarray(0, length)
   } finally {
@@ -131,7 +136,7 @@ export async function repositoryFiles(root: string, dataDir: string) {
   return result.sort()
 }
 
-export async function repositoryFile(root: string, name: string, dataDir: string) {
+async function eligibleFile(root: string, name: string, dataDir: string) {
   const parts = name.split('/')
   if (parts.some(excluded)) throw unavailable()
   let folder = '', rules: Rule[] = []
@@ -142,12 +147,69 @@ export async function repositoryFile(root: string, name: string, dataDir: string
       throw new RequestError(404, 'The file was removed or is no longer accessible.')
     rules = current.rules
   }
-  const data = await bytes(resolveRepositoryPath(root, name))
-  resolveRepositoryPath(root, name)
+  return resolveRepositoryPath(root, name)
+}
+
+function textVersion(data: Buffer) {
   if (data.includes(0)) throw new RequestError(415, 'Binary files cannot be previewed as text.')
-  let content: string
-  try { content = new TextDecoder('utf-8', { fatal: true }).decode(data) }
-  catch { throw new RequestError(415, 'This file uses an unsupported encoding. Only UTF-8 text can be previewed.') }
-  if (privateKey.test(content.trimStart())) throw unavailable()
-  return { content }
+  const version = snapshot(data)
+  if (!Buffer.from(version.content).equals(data))
+    throw new RequestError(415, 'This file uses an unsupported encoding. Only UTF-8 text can be previewed.')
+  if (privateKey.test(version.content.trimStart())) throw unavailable()
+  return version
+}
+
+export async function repositoryFile(root: string, name: string, dataDir: string) {
+  const mimeType = repositoryImageType(name)
+  const data = await bytes(await eligibleFile(root, name, dataDir), false, mimeType ? maxImageBytes : maxBytes)
+  resolveRepositoryPath(root, name)
+  if (mimeType) {
+    if (privateKey.test(data.toString('latin1').trimStart())) throw unavailable()
+    if (!matchesImageType(data, mimeType))
+      throw new RequestError(415, 'The image is damaged or does not match its file extension.')
+    const image: RepositoryImage = { mimeType, data: data.toString('base64'), size: data.length }
+    return { image }
+  }
+  const { content, revision } = textVersion(data)
+  return { content: content.replace(/^\uFEFF/, ''), revision }
+}
+
+export function repositoryReadOnly(root: string, name: string) {
+  const file = resolveRepositoryPath(root, name)
+  try {
+    const stat = fs.lstatSync(file)
+    if (!stat.isFile() || stat.nlink !== 1 || !(stat.mode & 0o222)) return 'This file is read-only.'
+    fs.accessSync(file, fs.constants.W_OK)
+    fs.accessSync(path.dirname(file), fs.constants.W_OK)
+  } catch { return 'You don’t have permission to save this file.' }
+}
+
+// Resolve ignore rules before taking the SQLite write lock. Open, check and
+// replace the target inside the synchronous transaction, with no intervening
+// await that could leave a competing save holding the file open on Windows.
+export async function prepareRepositorySave(root: string, name: string, dataDir: string, content: unknown, revision: unknown) {
+  const file = await eligibleFile(root, name, dataDir)
+  if (repositoryImageType(name)) throw new RequestError(403, 'Repository images are read-only.')
+  if (typeof content !== 'string' || Buffer.from(content).toString('utf8') !== content ||
+      content.includes('\0') || privateKey.test(content.trimStart()))
+    throw new RequestError(400, 'Enter valid UTF-8 text without binary data or private keys.')
+  if (typeof revision !== 'string' || !revision) throw new RequestError(400, 'Open the file before saving.')
+  function check() {
+    const reason = repositoryReadOnly(root, name)
+    if (reason) throw new RequestError(403, reason)
+    if (fs.statSync(file).size > maxBytes) throw new RequestError(413, 'This file exceeds 2 MiB.')
+    const current = textVersion(fs.readFileSync(file))
+    if (current.revision !== revision)
+      throw new RequestError(409, 'The file changed on disk. Review the saved version before saving again.')
+    return current
+  }
+  return () => {
+    const previous = check()
+    const bom = previous.content.startsWith('\uFEFF') ? '\uFEFF' : ''
+    const ending = previous.content.match(/\r\n?|\n/)?.[0] ?? '\n'
+    const bytes = Buffer.from(bom + content.replace(/\r\n?|\n/g, ending))
+    if (bytes.length > maxBytes) throw new RequestError(413, 'The edited file exceeds the 2 MiB limit.')
+    replaceExistingFile(file, bytes, check)
+    return snapshot(bytes)
+  }
 }
